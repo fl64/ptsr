@@ -405,6 +405,29 @@ impl super::App {
         }
     }
 
+    /// Knob 1 outside Step Edit: select the next shown row without sound (175).
+    /// The rows are the pads with visible hits and the selected pad, in bank order.
+    pub(super) fn move_pattern_row(&mut self, steps: i32) {
+        if !self.pattern_view.overview || self.transport_input_blocked() || self.help_open {
+            return;
+        }
+        let selected = self.pads.selected_abs();
+        let active = self
+            .step_model()
+            .map(|model| model.overview_page_cells(0, 0).1)
+            .unwrap_or_default();
+        let rows = (0..super::PADS)
+            .filter(|&abs| {
+                active[abs / super::PADS_PER_BANK] & (1 << (abs % super::PADS_PER_BANK)) != 0
+                    || abs == selected
+            })
+            .collect::<Vec<_>>();
+        let at = rows.iter().position(|&abs| abs == selected).unwrap_or(0) as i64;
+        let to = rows[(at + i64::from(steps)).clamp(0, rows.len() as i64 - 1) as usize];
+        self.pads.bank = to / super::PADS_PER_BANK;
+        self.pads.selected = to % super::PADS_PER_BANK;
+    }
+
     pub(super) fn move_pattern_position(&mut self, steps: i32, bars: bool) {
         if !self.pattern_view.overview || self.transport_input_blocked() || self.help_open {
             return;
@@ -656,6 +679,7 @@ impl super::App {
             mode: self.pattern_mode_badge(recording),
             detail: None,
             setup: String::new(),
+            setup_focus: false,
             empty: None,
         };
         let key = |action: input::Action| {
@@ -721,15 +745,39 @@ impl super::App {
             "{bars} {}  {bpm} BPM",
             if bars == 1 { "bar" } else { "bars" }
         );
-        view.setup = format!(
-            "bars {bars} · tempo {bpm} · grid {} · record quantize {quantize} · metronome {} · count-in 1 bar",
-            model.division.grid(),
-            if self.transport.metronome {
-                "on"
+        let record = if raw.quantize == "off" {
+            "Off".to_string()
+        } else {
+            raw.quantize.clone()
+        };
+        let metronome = if self.transport.metronome {
+            "on"
+        } else {
+            "off"
+        };
+        // Focus rows follow the setup rows: bars, quantize, strength, clear (175).
+        let focus = self.pattern_panel;
+        let field = |row: usize, text: String| {
+            if focus == Some(row) {
+                format!("[{text}]")
             } else {
-                "off"
+                text
             }
-        );
+        };
+        let mut fields = vec![
+            field(0, format!("bars {bars}")),
+            format!("tempo {bpm}"),
+            format!("grid {}", model.division.grid()),
+            field(1, format!("record quantize {record}")),
+            field(2, format!("strength {} %", raw.strength)),
+            format!("metronome {metronome}"),
+            "count-in 1 bar".into(),
+        ];
+        if focus.is_some() {
+            fields.push(field(super::pattern_record::CLEAR_ROW, "clear".into()));
+        }
+        view.setup = fields.join(" · ");
+        view.setup_focus = focus.is_some();
         view.status = match clock {
             Some(state) if state.playing => {
                 let (bar, beat) = state.bar_beat();
@@ -757,7 +805,7 @@ impl super::App {
         view.first_cell = cursor / page * page;
         if !view.editing && self.pattern_panel.is_none() && !self.key_notice_blocked() {
             if self.input_sources.last_is_smc() {
-                view.cursor_hint = Some("E1 step · ◀ ▶ bar".into());
+                view.cursor_hint = Some("E1 row · ◀ ▶ bar".into());
             } else {
                 use input::Action;
                 let cue = |actions: [Action; 2], label: &str| {
@@ -818,6 +866,30 @@ impl super::App {
             .get(selected)
             .filter(|name| name.as_str() != "empty")
             .map_or_else(|| format!("pad {}", selected + 1), Clone::clone);
+        if let Some(row) = self.pattern_panel {
+            let (limit, refused) = self.pattern_controls_restriction(row);
+            let keys = [
+                (input::Action::PatternControls, "leave"),
+                (input::Action::ParamPrev, "field"),
+                (
+                    input::Action::EditValue {
+                        up: true,
+                        fine: false,
+                    },
+                    "change",
+                ),
+            ]
+            .into_iter()
+            .filter_map(|(action, label)| key(action).map(|key| format!("{key} {label}")))
+            .collect::<Vec<_>>()
+            .join(" · ");
+            view.detail = Some(if refused {
+                format!("setup: {limit}")
+            } else {
+                format!("setup · {keys}")
+            });
+            return view;
+        }
         view.detail = Some(format!(
             "step {}.{} · {name} · {content}",
             cursor / per_bar + 1,

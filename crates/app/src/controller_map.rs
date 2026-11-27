@@ -124,7 +124,7 @@ impl App {
             let action = profile.control_action_context(
                 self.screen,
                 self.edit_keys(),
-                self.pattern_panel.is_some(),
+                self.pattern_knobs(),
                 &format!("c{}", index + 1),
             )?;
             (action != "panel.cell").then(|| input::short_label(action).to_string())
@@ -143,7 +143,7 @@ impl App {
         let action = device.profile.control_action_context(
             self.screen,
             self.edit_keys(),
-            self.pattern_panel.is_some(),
+            self.pattern_knobs(),
             &name,
         )?;
         if action != "panel.cell" {
@@ -397,6 +397,9 @@ impl App {
             ("Paths", "Folder", "folder")
         } else if self.pattern_panel.is_some() {
             ("Transport", "Page", "param")
+        } else if self.pattern_knobs() {
+            // Outside Step Edit, knob 1 selects the pad row (175).
+            ("Pattern", "Bar", "row")
         } else {
             match self.panel_view() {
                 View::Pads => (self.pads.page().0, "Bank", ""),
@@ -444,7 +447,7 @@ impl App {
                     .unwrap_or_else(|| (input::short_label(action), false));
                 (label, !unavailable)
             }
-            None if name == "e6" && self.pattern_panel.is_some() => ("swing", false),
+            None if name == "e6" && self.pattern_knobs() => ("swing", false),
             None => ("-", false),
         }
     }
@@ -459,6 +462,7 @@ impl App {
                 "" => short,
                 "param" if self.screen == input::Screen::Pads && self.edit => short,
                 "step" => "select a step in the row",
+                "row" if self.pattern_view.overview => "select a pad row",
                 "select" => "select a project",
                 "param" => "select a parameter",
                 position => position,
@@ -522,9 +526,8 @@ impl App {
             .find(|profile| profile.name == "SMC-PAD")
             .filter(|_| connected)?;
         let edit = self.edit_keys();
-        let action = |name| {
-            profile.control_action_context(self.screen, edit, self.pattern_panel.is_some(), name)
-        };
+        let action =
+            |name| profile.control_action_context(self.screen, edit, self.pattern_knobs(), name);
         let (page, list, _) = self.smc_context();
         // A visible panel takes LEFT and RIGHT for its views (127); the hint says so (134).
         let (page, list) = if self.panel.visible()
@@ -664,7 +667,7 @@ impl App {
         let profile = &devices[index].profile;
         let edit = self.edit_keys();
         let action = |name: &str| {
-            profile.control_action_context(self.screen, edit, self.pattern_panel.is_some(), name)
+            profile.control_action_context(self.screen, edit, self.pattern_knobs(), name)
         };
         let panel_role = |name: &str| {
             let cell = name.strip_prefix('c')?.parse::<u8>().ok()?;

@@ -33,6 +33,8 @@ pub struct PatternOverview {
     pub detail: Option<String>,
     /// The always visible setup values.
     pub setup: String,
+    /// The setup line has the input focus.
+    pub setup_focus: bool,
     /// Two lines for a pattern with no visible hits.
     pub empty: Option<[String; 2]>,
 }
@@ -340,7 +342,11 @@ fn footer(frame: &mut Frame, area: Rect, view: &PatternOverview, y: u16) {
     let line = |y: u16| Rect::new(area.x, y, area.width, 1);
     frame.render_widget(Line::from(clip_label(&detail, width)).fg(CYAN), line(y));
     frame.render_widget(
-        Line::from(clip_label(&format!(" setup  {}", view.setup), width)).fg(DIM),
+        Line::from(clip_label(&format!(" setup  {}", view.setup), width)).fg(if view.setup_focus {
+            CYAN
+        } else {
+            DIM
+        }),
         line(y + 1),
     );
 }

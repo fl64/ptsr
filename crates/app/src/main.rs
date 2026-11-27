@@ -1689,7 +1689,7 @@ fn main() -> std::io::Result<()> {
             learn: learn_lines.as_ref(),
         };
         let value = app.current_value_at(Instant::now());
-        let pattern_controls = app.pattern_controls_view(&keymap);
+        let pattern_controls = app.pattern_side_panel(&keymap);
         let cell_px = if graphics {
             match terminal::window_size() {
                 Ok(s) if s.columns > 0 && s.rows > 0 => (s.width / s.columns, s.height / s.rows),
@@ -11017,11 +11017,11 @@ Enter = "browser.hold"
                 }
                 assert!(!left.contains(&k), "{k} is on the left half ({screen:?})");
                 // the direction letters act like the arrows: their meaning follows the screen;
-                // M is the marker key: a pad mark here, a cut marker there;
+                // M marks pads and cuts; N focuses Pattern setup and snaps Chop (175);
                 // 83a: H is the pad mode here and hits there, O picks the play mode and
                 // turns the bank
                 if k.chars().all(|c| c.is_ascii_alphabetic())
-                    && !"JLIKMHOU".contains(&k)
+                    && !"JLIKMHOUN".contains(&k)
                     && let Some(was) = letters.insert(k.clone(), a)
                 {
                     assert_eq!(was, a, "{k} means two things");

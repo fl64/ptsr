@@ -624,6 +624,15 @@ impl App {
         })
     }
 
+    /// The setup side panel; the Pattern screen shows setup on its own line (175).
+    pub(super) fn pattern_side_panel(
+        &self,
+        keymap: &input::Keymap,
+    ) -> Option<tui::PatternControls> {
+        self.pattern_controls_view(keymap)
+            .filter(|_| !self.pattern_view.overview)
+    }
+
     pub(super) fn pattern_controls_view(
         &self,
         keymap: &input::Keymap,

@@ -154,6 +154,7 @@ Right = "edit.value_inc"
 "Alt+Left" = "pad.select_left"
 "Alt+Right" = "pad.select_right"
 Enter = "pad.edit"     # the pad edit on / off
+N = "pattern.controls"   # Pattern screen: focus the setup line; on Pads, open it (175)
 H = "pad.mode_next"    # one-shot / gate ("hold"); commands stay off the left half
 Backspace = "pad.clear"
 Tab = "edit.page_next"        # the panel's blocks, with the edit closed too (70)

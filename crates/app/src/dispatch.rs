@@ -988,6 +988,8 @@ impl App {
             Action::Back if self.a1_overview_count_in() => {
                 self.finish_pattern_record();
             }
+            // A pass ends before the Pattern screen closes, as count-in does (175).
+            Action::Back if self.pattern_view.overview && self.finish_pattern_record() => {}
             Action::Back if self.pattern_view.overview => self.pattern_view.overview = false,
             // the edit mode is the innermost layer of the screen: Esc closes it, the screen stays
             Action::Back if self.edit => self.edit = false,
@@ -1398,7 +1400,7 @@ impl App {
                 pattern_pads: self.pattern_routes_pads(),
                 erase_pads: self.erase_pads,
                 step_edit: self.pattern_view.edit,
-                pattern_controls: self.pattern_panel.is_some(),
+                pattern_controls: self.pattern_knobs(),
             },
         }
     }
@@ -2888,7 +2890,12 @@ impl App {
         }
         if self.screen == Screen::Pads && self.pattern_view.overview && self.pattern_panel.is_none()
         {
-            self.move_pattern_position(steps, false);
+            // Outside Step Edit, knob 1 selects a row; in Step Edit, it moves the step (175).
+            if self.pattern_view.edit {
+                self.move_pattern_position(steps, false);
+            } else {
+                self.move_pattern_row(steps);
+            }
             return;
         }
         let right = steps > 0;
@@ -3095,7 +3102,7 @@ impl App {
                 Some(Action::MasterVolume(if right { 1 } else { -1 }))
             }
             StepTarget::Param(Param::Tempo)
-                if self.pattern_panel.is_some()
+                if self.pattern_knobs()
                     && port.contains("SMC-PAD-Master")
                     && matches!(control, "e2" | "cc 31") =>
             {

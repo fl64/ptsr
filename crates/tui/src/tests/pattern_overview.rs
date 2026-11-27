@@ -27,6 +27,7 @@ fn view(rows: Vec<Vec<PatternCell>>, beat_cells: usize, total: usize) -> Pattern
         event_velocity: None,
         detail: Some("step 1.1 · sample · no hit".into()),
         setup: "bars 1 · tempo 120".into(),
+        setup_focus: false,
         empty: None,
     }
 }

@@ -775,6 +775,14 @@ impl Capture {
 }
 
 impl crate::App {
+    /// The knobs use the pattern context in setup and on the Pattern screen (175).
+    pub(super) fn pattern_knobs(&self) -> bool {
+        self.pattern_panel.is_some()
+            || (self.screen == input::Screen::Pads
+                && self.pattern_view.overview
+                && !self.pattern_view.edit)
+    }
+
     pub(super) fn pattern_setup_refusal(&self) -> Option<&'static str> {
         self.pattern_view.edit.then_some("Close Step Edit first.")
     }
@@ -792,7 +800,12 @@ impl crate::App {
                 self.pattern_notice(text);
                 return;
             }
-            if self.pattern_panel.take().is_some() {
+            // Setup lives on the Pattern screen; other screens open it with focus.
+            if !(self.screen == input::Screen::Pads && self.pattern_view.overview) {
+                self.goto(input::Screen::Pads);
+                self.pattern_view.overview = true;
+                self.pattern_view.browse_cell = None;
+            } else if self.pattern_panel.take().is_some() {
                 return;
             }
             self.flush_audio();

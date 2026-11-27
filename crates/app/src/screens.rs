@@ -1611,7 +1611,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
             }
         }
         _ => assert!(
-            rows[1].contains(case.screen.title()),
+            rows[1].contains(case.screen.title()) || rows[1].contains("F5 PATTERN"),
             "{} loses screen identity: {}",
             case.name(),
             rows[1]
@@ -2683,143 +2683,6 @@ L="none"
         }
     }
 
-    /// Scenario "Pattern controls replace the pad panel".
-    #[test]
-    fn pattern_controls_replace_the_pad_panel() {
-        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
-        let rows = |buffer: &Buffer, area: Rect| -> String {
-            (area.y..area.bottom())
-                .map(|y| {
-                    (area.x..area.right())
-                        .map(|x| buffer[(x, y)].symbol())
-                        .collect::<String>()
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        };
-        for screen in [Screen::Pads, Screen::Chop, Screen::Files, Screen::Fx] {
-            for size in SIZES {
-                let case = Case {
-                    screen,
-                    size,
-                    mode: Mode::Normal,
-                };
-                let now = Instant::now();
-                let mut closed = fixture(case, now);
-                closed.apply(Action::PatternControls);
-                closed.apply(Action::Back);
-                let (_, closed) = render_app(case, &keymap, closed, now);
-                let mut app = fixture(case, now);
-                app.apply(Action::PatternControls);
-                let area = {
-                    let screen_view = match screen {
-                        Screen::Fx => tui::Screen::Fx(app.fx_view()),
-                        _ => {
-                            let pads = pads_view(&mut app.pads, None, None, vec![], None, 48000);
-                            tui::Screen::Pads(app.mark_pads(pads))
-                        }
-                    };
-                    tui::pattern_controls_area(Rect::new(0, 0, size.0, size.1), &screen_view)
-                };
-                let (_, open) = render_app(case, &keymap, app, now);
-                check_frame(case, &open);
-                let text = rows(&open, area);
-                for label in [
-                    "A1 PATTERN",
-                    "bars",
-                    "quantize",
-                    "strength",
-                    "CLEAR",
-                    "close",
-                ] {
-                    assert!(text.contains(label), "{screen:?} {size:?}:\n{text}");
-                }
-                for pad in ["volume", "attack", "cutoff", "TONE", "ENV"] {
-                    assert!(!text.contains(pad), "{screen:?} {size:?} {pad}:\n{text}");
-                }
-                if screen == Screen::Pads {
-                    assert!(
-                        rows(&closed, area).contains("volume"),
-                        "closing restores the pad panel"
-                    );
-                }
-                // every cell outside the column stays; the help rows name the controls keys
-                for y in 0..size.1 - 3 {
-                    for x in 0..size.0 {
-                        if !area.contains((x, y).into()) && screen != Screen::Chop {
-                            assert_eq!(open[(x, y)], closed[(x, y)], "{screen:?} {size:?} {x},{y}");
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// Scenario "Pattern controls use the pad edit frame".
-    #[test]
-    fn pattern_controls_use_the_pad_edit_frame() {
-        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
-        for size in SIZES {
-            let case = Case {
-                screen: Screen::Pads,
-                size,
-                mode: Mode::Normal,
-            };
-            let now = Instant::now();
-            let mut edit = fixture(case, now);
-            edit.edit = true;
-            let (_, edit) = render_app(case, &keymap, edit, now);
-            let mut app = fixture(case, now);
-            app.apply(Action::PatternControls);
-            let area = {
-                let pads = pads_view(&mut app.pads, None, None, vec![], None, 48000);
-                tui::pattern_controls_area(
-                    Rect::new(0, 0, size.0, size.1),
-                    &tui::Screen::Pads(app.mark_pads(pads)),
-                )
-            };
-            let title = |buffer: &Buffer| -> String {
-                (area.x..area.right())
-                    .map(|x| buffer[(x, area.y)].symbol())
-                    .collect()
-            };
-            let lit = |buffer: &Buffer, word: &str| {
-                let row = title(buffer);
-                let x = row.find(word).unwrap_or_else(|| panic!("{word} in {row}"));
-                let x = area.x + row[..x].chars().count() as u16;
-                buffer[(x, area.y)].bg
-            };
-            let frame_fg = |buffer: &Buffer| buffer[(area.x, area.y)].fg;
-            let (_, bars) = render_app(case, &keymap, app, now);
-            assert!(
-                title(&bars).contains("PATTERN"),
-                "{size:?}: {}",
-                title(&bars)
-            );
-            assert_ne!(lit(&bars, "PATTERN"), lit(&bars, "CLEAR"), "{size:?}");
-            // the pad edit frame: the same colour on its own panel corner
-            let edit_corner = (0..size.1)
-                .flat_map(|y| (0..size.0).map(move |x| (x, y)))
-                .find(|&(x, y)| edit[(x, y)].symbol() == "┌" && edit[(x, y)].fg == frame_fg(&bars));
-            assert!(
-                edit_corner.is_some(),
-                "{size:?}: the pad edit frame has the same colour"
-            );
-            let mut app = fixture(case, now);
-            app.apply(Action::PatternControls);
-            for _ in 0..3 {
-                app.apply(Action::PatternParamNext);
-            }
-            let (_, clear) = render_app(case, &keymap, app, now);
-            assert_eq!(
-                lit(&clear, "CLEAR"),
-                lit(&bars, "PATTERN"),
-                "{size:?}: CLEAR lit"
-            );
-            assert_eq!(lit(&clear, "PATTERN"), lit(&bars, "CLEAR"), "{size:?}");
-        }
-    }
-
     #[test]
     fn long_assignment_target_names_stay_in_the_sidebar() {
         let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
@@ -3558,7 +3421,7 @@ L="none"
                     "{text}"
                 );
                 assert!(
-                    text.contains("grid 1/16 · record quantize 1/8 70%"),
+                    text.contains("grid 1/16 · record quantize 1/8 · strength 70 %"),
                     "{text}"
                 );
             }

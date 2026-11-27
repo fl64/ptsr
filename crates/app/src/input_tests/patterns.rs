@@ -875,7 +875,6 @@ fn pattern_panel_keyboard_edits_only_the_shown_setting_on_every_screen() {
             drive.app.pads.selected = 3;
             let before = drive.app.before();
             let chop = drive.app.chop.as_ref().unwrap().saved();
-            let page = drive.app.pads.page().0;
             let settings = (drive.app.settings_row, drive.app.settings_tab);
             drive.tap(KeyCode::Char('n'), M::ALT);
             assert_eq!(drive.app.pattern_panel, Some(0));
@@ -909,10 +908,10 @@ fn pattern_panel_keyboard_edits_only_the_shown_setting_on_every_screen() {
             assert!(drive.app.current_value_at(Instant::now()).is_none());
             drive.tap(close.0, close.1);
             assert!(drive.app.pattern_panel.is_none());
-            assert_eq!(drive.app.screen, screen);
+            // Setup lives on the Pattern screen; closing it keeps that screen (175).
+            assert_eq!(drive.app.screen, Screen::Pads, "{screen:?}");
+            assert!(drive.app.pattern_view.overview, "{screen:?}");
             assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (7, 3));
-            assert!(drive.app.edit);
-            assert_eq!(drive.app.pads.page().0, page);
             assert_eq!((drive.app.settings_row, drive.app.settings_tab), settings);
             assert_eq!(drive.app.chop.as_ref().unwrap().saved(), chop);
             assert_eq!(drive.app.pads.pattern.as_ref().unwrap().hits, raw);
@@ -955,7 +954,7 @@ fn pattern_panel_raw_buttons_require_controls_and_keep_releases_silent() {
             assert_eq!(drive.app.pads.pattern.as_ref().unwrap().bars, 2);
             drive.registry_command(source, KeyCode::Null, M::NONE, 90);
             assert!(drive.app.pattern_panel.is_none());
-            assert_eq!(drive.app.screen, screen);
+            assert!(drive.app.pattern_view.overview, "{screen:?}");
             assert!(drive.app.pads.pattern.as_ref().unwrap().hits.is_empty());
             assert!(drive.app.history.is_empty());
         }
@@ -1356,7 +1355,7 @@ fn pattern_panel_all_commands_confirm_clear_restart_and_execute_on_every_screen(
             assert_eq!((p.quantize.as_str(), p.strength), ("1/16", 100));
             assert!(p.hits.is_empty());
             assert!(drive.app.history.is_empty());
-            assert_eq!(drive.app.screen, screen);
+            assert!(drive.app.pattern_view.overview, "{screen:?}");
             assert!(drive.app.recording.is_none());
             assert_eq!(drive.app.learned, expected);
             drive.tap(KeyCode::F(1), M::NONE);
@@ -2309,6 +2308,8 @@ fn recording_feedback_phase_help_and_f1_keep_effective_keys_and_fallbacks() {
                 .any(|k| ["Ctrl+R", "Alt+R", "Ctrl+T"].contains(&k))
         }));
     }
+    // Alt+N in the loop above leaves the Pattern screen open (175); start from Pads.
+    drive.app.goto(Screen::Pads);
     drive.tap(KeyCode::F(8), M::NONE);
     app_capture_frames(&mut drive, 0);
     let help = |drive: &Drive| {
@@ -8363,7 +8364,8 @@ fn complete_recording_keys_use_real_layout_events_and_do_not_retoggle_on_repeat_
                     record_controls_idle(&mut drive);
                     assert!(drive.app.pads.pattern.as_ref().unwrap().hits.is_empty());
                     assert!(drive.app.history.is_empty());
-                    assert_eq!(drive.app.screen, screen);
+                    // Alt+N opens the Pattern screen from any screen (175).
+                    assert!(drive.app.screen == screen || drive.app.pattern_view.overview);
                     assert!(drive.app.recording.is_none());
                 }
             }
@@ -12911,7 +12913,7 @@ fn pattern_keys_follow_the_effective_binding() {
             .find(|(_, text)| text == "pattern keys")
             .cloned()
     };
-    assert_eq!(shown(&drive), Some(("Alt N".into(), "pattern keys".into())));
+    assert_eq!(shown(&drive), Some(("Alt N/N".into(), "pattern keys".into())));
     assert!(
         drive
             .app
