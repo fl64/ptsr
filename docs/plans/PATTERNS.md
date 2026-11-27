@@ -555,6 +555,7 @@ keyboard and SMC-PAD path until a later change replaces it.
 
 Do them in this order. Each change gets the next free OpenSpec number, its own branch and its own PR.
 Write the specifications first. Add catalogue fixtures at 120×40 and 80×26, and keyboard and raw MIDI tests.
+The owner allowed the five changes as one batch on 2026-11-27, without acceptance between them.
 The owner checks the batch later (decision of 2026-11-28).
 
 1. `pattern-screen-layout` (174): F5 as its own screen with the layout above. The setup line
@@ -562,8 +563,9 @@ The owner checks the batch later (decision of 2026-11-28).
    live record, erase and tap tempo keep their current keys on the new screen.
    The empty screen names F7 for steps. Pads keeps the mini lane with the hint `F5 pattern`.
 2. `pattern-setup-line` (175): `N` moves the focus to the setup line. It replaces the `Alt+N` panel.
-   SMC-PAD knobs on F5 change bars, tempo, view grid, record quantize and strength directly.
-   Clear moves to the pattern screen.
+   `Alt+N` opens F5 with that focus. The SMC-PAD knobs on F5 change position, tempo, record quantize,
+   strength and bars without the setup cell. Clear moves to the setup line.
+   Change 177 sets the final knob pairs, including the view grid.
 3. `pattern-step-input` (176): step edit with pads = steps and pads = sounds,
    the pattern screen keys and one undo.
 4. `pattern-smc` (177): the rest of the SMC-PAD model of
