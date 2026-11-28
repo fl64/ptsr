@@ -25,5 +25,5 @@
 
 ## 3. Documents
 
-- [ ] 3.1 (change 177 writes these routes in the same PR) Add the routes «write four kicks» and «delete a hit» for the keyboard and the SMC-PAD to `docs/CONTROLLER-PATHS.md` with press counts.
+- [x] 3.1 (change 177 writes these routes in the same PR) Add the routes «write four kicks» and «delete a hit» for the keyboard and the SMC-PAD to `docs/CONTROLLER-PATHS.md` with press counts.
 - [x] 3.2 Update `docs/VISION.md` section 12 for pads = steps.
