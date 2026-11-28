@@ -795,8 +795,44 @@ impl App {
         if self.pattern_panel.is_some() {
             return self.setup_key_help(keymap, kitty);
         }
+        if self.screen == Screen::Settings && self.path_picker.is_some() {
+            return self.settings_key_help(keymap);
+        }
         let mut rows =
             super::help::keys_tab(keymap, self.screen, self.pattern_view.overview, kitty);
+        if self.screen == Screen::Settings {
+            // The active tab block (157) replaces the generic Settings rows (178).
+            let generic: Vec<String> = [
+                Action::SettingsRow(-1),
+                Action::SettingsRow(1),
+                Action::SettingsValue(-1),
+                Action::SettingsValue(1),
+                Action::SettingsLearn,
+                Action::SettingsClear,
+                Action::SettingsTab,
+            ]
+            .into_iter()
+            .flat_map(|action| {
+                [super::describe(action)]
+                    .into_iter()
+                    .chain(super::pair(action).map(|(text, _)| text))
+            })
+            .collect();
+            rows.retain(|(keys, text)| keys.is_empty() || !generic.contains(text));
+            // drop a section header that has lost all its rows
+            let headers: Vec<bool> = rows.iter().map(|(keys, _)| keys.is_empty()).collect();
+            let mut index = 0;
+            rows.retain(|_| {
+                let keep = !headers[index] || headers.get(index + 1).is_some_and(|next| !next);
+                index += 1;
+                keep
+            });
+            rows = self
+                .settings_key_help(keymap)
+                .into_iter()
+                .chain(rows)
+                .collect();
+        }
         if self.pattern_view.overview {
             let pad_keys: std::collections::HashSet<_> = keymap
                 .bindings(self.screen)

@@ -268,9 +268,21 @@ fn every_current_action_appears_in_f1() {
             let mut drive = Drive::new();
             drive.app.goto(screen);
             drive.app.pattern_view.overview = overview;
-            let keys = drive.app.full_help_keys(&drive.keymap, true);
-            let tasks = drive.app.task_rows(&drive.keymap);
-            let shown = format!("{} {}", shown_keys(&keys), shown_keys(&tasks));
+            // Settings help follows the active tab (157): an action shows on the tab where it acts.
+            let tabs = if screen == Screen::Settings {
+                0..4
+            } else {
+                0..1
+            };
+            let mut shown = String::new();
+            for tab in tabs {
+                if screen == Screen::Settings {
+                    drive.app.settings_tab = tab;
+                }
+                let keys = drive.app.full_help_keys(&drive.keymap, true);
+                let tasks = drive.app.task_rows(&drive.keymap);
+                shown.push_str(&format!(" {} {}", shown_keys(&keys), shown_keys(&tasks)));
+            }
             for (key, action) in drive.keymap.bindings(screen) {
                 if matches!(action, Action::BankSelect(n) if n > 0)
                     || (!overview && crate::help_tasks::pattern_only(action))
