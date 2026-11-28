@@ -4825,7 +4825,11 @@ L="none"
             .map(|row| row.iter().map(|cell| cell.symbol()).collect())
             .collect();
         let all = rows.join("\n");
-        let (apply, cancel) = if line.contains("PAD BANK") {
+        let (apply, cancel) = if line.contains("Pad B2") {
+            ("P4×2 apply", "P1×2 cancel")
+        } else if line.contains("P4 apply") {
+            ("P4 apply", "P1 cancel")
+        } else if line.contains("PAD BANK") {
             ("4 apply", "1 cancel")
         } else {
             ("Enter apply", "Esc cancel")

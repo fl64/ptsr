@@ -1224,9 +1224,79 @@ fn panel_entry_and_editor_close_follow_the_available_route() {
     }
 }
 
-/// The save failure answers keep the words of its question in the line and the cells (F33).
+fn assert_mode_controls(drive: &mut Drive, controls: &[&str]) {
+    for (width, height) in [(80, 26), (120, 40)] {
+        let rows = strip_rows(drive, width, height);
+        assert!(
+            rows.iter()
+                .any(|row| controls.iter().all(|control| row.contains(control))),
+            "{width}x{height} {controls:?}\n{}",
+            rows.join("\n")
+        );
+    }
+}
+
+/// Scenario "Assign hints name the active panel route" (screen-help).
 #[test]
-fn the_save_failure_answers_use_back_and_retry_save() {
+fn assign_hints_name_the_active_panel_route() {
+    for (can_hold, failed_hold) in [(true, false), (false, false), (false, true)] {
+        let mut drive = if can_hold { hold_drive() } else { smc_drive() };
+        if failed_hold {
+            drive.app.midi_gestures.smc_pad_bank_opens_panel = true;
+            drive.midi().set_pad_bank_shortcut(true);
+            drive.midi().recorded_smc_failure();
+            drive.frame();
+        }
+        drive.prepare_chop(tone(), 4);
+        drive.tap(KeyCode::Char('p'), M::NONE);
+        assert!(!drive.app.panel.visible());
+        assert_mode_controls(&mut drive, &["ASSIGN", "Enter apply", "Esc cancel"]);
+
+        button(&mut drive, RIGHT);
+        if can_hold {
+            assert_mode_controls(&mut drive, &["ASSIGN", "PAD BANK", "4 apply", "1 cancel"]);
+            hold(&mut drive, true);
+        } else {
+            assert_mode_controls(
+                &mut drive,
+                &["ASSIGN", "Pad B2", "P4×2 apply", "P1×2 cancel"],
+            );
+            cell(&mut drive, panel_note(13));
+            assert!(drive.app.plan.is_some(), "the first press only reveals");
+        }
+        assert_mode_controls(&mut drive, &["ASSIGN", "P4 apply", "P1 cancel"]);
+        cell(&mut drive, panel_note(13));
+        assert!(drive.app.plan.is_none());
+        assert!(drive.app.pads.link.iter().all(Option::is_none));
+    }
+}
+
+/// Scenario "Assign menu names the way back to targets" (screen-help).
+#[test]
+fn assign_menu_names_the_way_back_to_targets() {
+    let mut drive = hold_drive();
+    drive.prepare_chop(tone(), 4);
+    drive.tap(KeyCode::Char('p'), M::NONE);
+    drive.bytes(SMC, &[0x99, 36, 100]);
+    drive.bytes(SMC, &[0x89, 36, 0]);
+    drive.frame();
+    let targets = drive.app.plan.as_ref().unwrap().targets(4);
+    assert_eq!(targets.len(), 1);
+    hold(&mut drive, true);
+    cell(&mut drive, panel_note(15));
+    assert_mode_controls(&mut drive, &["ASSIGN", "P1 back to targets"]);
+    assert!(!line(&drive).contains("P4 apply"));
+    cell(&mut drive, panel_note(13));
+    assert_eq!(drive.app.plan.as_ref().unwrap().targets(4), targets);
+    assert_mode_controls(&mut drive, &["ASSIGN", "P4 apply", "P1 cancel"]);
+    cell(&mut drive, panel_note(16));
+    assert!(drive.app.plan.is_none());
+    assert_eq!(drive.app.pads.link.iter().flatten().count(), 1);
+}
+
+/// Scenario "Exit save recovery line names its direct answers" (screen-help).
+#[test]
+fn exit_save_recovery_line_names_its_direct_answers() {
     let mut drive = hold_drive();
     turn(&mut drive, 37, 65); // An SMC-PAD input.
     drive.app.ask = Some(Ask::ExitRecovery {
@@ -1234,10 +1304,10 @@ fn the_save_failure_answers_use_back_and_retry_save() {
         offered_at: Instant::now(),
     });
     drive.frame();
-    assert_eq!(
-        line(&drive),
-        "ASK · PAD BANK + 4 retry save · PAD BANK + 1 back"
-    );
+    assert_mode_controls(&mut drive, &["ASK", "P4 retry save", "P1 back"]);
+    assert!(!line(&drive).contains("PAD BANK"));
+    drive.tap(KeyCode::Left, M::NONE);
+    assert_mode_controls(&mut drive, &["ASK", "Enter retry save", "Esc back"]);
     hold(&mut drive, true);
     let panel = drive.app.panel_snapshot().unwrap();
     assert_eq!(panel.labels[12].as_deref(), Some("back"));

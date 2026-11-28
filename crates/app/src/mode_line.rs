@@ -9,15 +9,9 @@ use std::time::Instant;
 impl App {
     pub(super) fn mode_line(&self, now: Instant) -> Option<String> {
         let smc = self.input_sources.last_is_smc();
-        let (cancel, apply) = if smc {
-            ("PAD BANK + 1 cancel", "PAD BANK + 4 apply")
-        } else {
-            ("Esc cancel", "Enter apply")
-        };
         if matches!(self.ask, Some(super::Ask::ExitRecovery { .. })) {
-            // the save failure answers keep the words of its question (F33)
             return Some(if smc {
-                "ASK · PAD BANK + 4 retry save · PAD BANK + 1 back".into()
+                "ASK · P4 retry save · P1 back".into()
             } else {
                 "ASK · Enter retry save · Esc back".into()
             });
@@ -69,7 +63,20 @@ impl App {
         if self.screen == input::Screen::Chop
             && let (Some(plan), Some(chop)) = (&self.plan, &self.chop)
         {
-            return Some(assign_line(plan, chop, apply, cancel));
+            let controls = if !smc {
+                "Enter apply · Esc cancel"
+            } else if self.panel.visible() {
+                if self.panel.target_menu.is_some() {
+                    "P1 back to targets"
+                } else {
+                    "P4 apply · P1 cancel"
+                }
+            } else if self.smc_panel_hold_available() {
+                "PAD BANK + 4 apply · PAD BANK + 1 cancel"
+            } else {
+                "Pad B2: P4×2 apply, P1×2 cancel"
+            };
+            return Some(assign_line(plan, chop, controls));
         }
         let place = |what: String| {
             let cancel = if !smc {
@@ -220,7 +227,7 @@ fn bank_pad(abs: usize) -> String {
     format!("B{}/{prefix}{tag}", abs / PADS_PER_BANK + 1)
 }
 
-fn assign_line(plan: &chop::Plan, chop: &chop::Chop, apply: &str, cancel: &str) -> String {
+fn assign_line(plan: &chop::Plan, chop: &chop::Chop, controls: &str) -> String {
     let count = chop.slices().len();
     let placed = plan.targets(count).len();
     let next = match plan {
@@ -241,5 +248,5 @@ fn assign_line(plan: &chop::Plan, chop: &chop::Chop, apply: &str, cancel: &str) 
             })
         }
     };
-    format!("ASSIGN {placed}/{count} · {next} · {apply} · {cancel}")
+    format!("ASSIGN {placed}/{count} · {next} · {controls}")
 }
