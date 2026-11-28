@@ -74,18 +74,18 @@ The system SHALL, while no pad holds a sample, say on the pads screen how to put
 - **THEN** the hint is not shown anymore
 
 ### Requirement: Grouped full help
-The system SHALL show the full help (F1) grouped under headings by purpose, with keys of one kind on one row, fitting the screen; no line is cut and a text does not repeat its own key.
+The `KEYS` tab SHALL group keys under task headings, with keys of one kind on one row, fitting the screen; no line is cut and a text does not repeat its own key.
 
 #### Scenario: Banks in one row
-- **WHEN** the owner opens F1 on the pads screen
-- **THEN** banks 1–8 are one row "Ctrl+1…8", rows are under headings such as PADS, BANK, SCREENS
+- **WHEN** the owner opens the `KEYS` tab on the pads screen
+- **THEN** banks 1–8 are one row "Ctrl+1…8" under the NAVIGATE heading
 
 #### Scenario: Pairs in one row
-- **WHEN** the owner opens F1 on the settings screen
+- **WHEN** the owner opens the `KEYS` tab on the settings screen
 - **THEN** "← →" is one row, "↑ ↓" is one row, "PgUp PgDn" is one row
 
 #### Scenario: Nothing is cut
-- **WHEN** the owner opens F1 on any screen of a 140×34 terminal
+- **WHEN** the owner opens the `KEYS` tab on any screen of a 140×34 terminal
 - **THEN** every row is whole, and the microphone row reads "record the microphone: hold" next to its key
 
 ### Requirement: Help line per settings tab
@@ -477,7 +477,7 @@ Queue removal SHALL NOT remove an entry from the separate history.
 
 ### Requirement: F1 message history
 
-F1 SHALL open normal help first and provide a Messages page with the latest 50 notices, newest first, including level and origin.
+F1 SHALL open `THIS SCREEN` first and provide a `MESSAGES` tab with the latest 50 notices, newest first, including level and origin.
 History SHALL be in memory only and empty after restart.
 Messages SHALL remain readable and scrollable at both supported catalogue sizes.
 Leaving help SHALL reveal the underlying screen without editing work, dirtying the session or issuing sound commands.
@@ -494,10 +494,10 @@ Leaving help SHALL reveal the underlying screen without editing work, dirtying t
 
 ### Requirement: Stable F1 window
 
-Help, Messages and Controller SHALL use the same frame across the available body between status, notice and bottom help rows.
-At a fixed terminal size, frame position and size SHALL NOT depend on the page, help rows or message count.
-All page labels and the shared page/close hints SHALL retain their positions. Only Messages SHALL advertise its scroll controls.
-Terminal resizing SHALL adapt all pages to the same body without changing existing message scroll rules or input behavior.
+All F1 tabs SHALL use one frame across the available body between status, notice and bottom help rows.
+At a fixed terminal size, frame position and size SHALL NOT depend on the tab, help rows or message count.
+All tab labels and the shared page and close hints SHALL retain their positions. Only Messages SHALL advertise its scroll controls.
+Terminal resizing SHALL adapt all tabs to the same body without changing message scroll rules or input behavior.
 
 #### Scenario: F1 pages keep stable geometry
 - **WHEN** the owner switches between Help and empty or populated Messages at 80×26 or 120×40
@@ -521,7 +521,7 @@ Terminal resizing SHALL adapt all pages to the same body without changing existi
 
 ### Requirement: F1 history view lifecycle
 
-Each opening SHALL select Help and reset the Messages position. Closing help SHALL retain history.
+Each opening SHALL select `THIS SCREEN`, close all `more` lines and reset the Messages position. Closing help SHALL retain history.
 Redraws SHALL NOT add entries. Long text and origins SHALL remain readable through wrapping and scrolling.
 New results SHALL appear newest first while Messages is open.
 The view SHALL retain its screen-row offset and clamp it after content or terminal size changes.
@@ -529,7 +529,7 @@ The view SHALL retain its screen-row offset and clamp it after content or termin
 #### Scenario: F1 history handles empty and changing content
 - **WHEN** the owner opens an empty Messages page, receives new results while scrolled, or resizes the terminal
 - **THEN** the page shows an empty-state label or the current history without an invalid scroll position
-- **AND** closing and reopening help selects Help and resets the Messages position without removing entries
+- **AND** closing and reopening help selects `THIS SCREEN` and resets the Messages position without removing entries
 
 #### Scenario: Long message text remains readable
 - **WHEN** a result or its origin contains long Unicode text at 80×26 or 120×40
@@ -538,11 +538,10 @@ The view SHALL retain its screen-row offset and clamp it after content or termin
 
 ### Requirement: Local F1 page controls
 
-Within F1, Tab SHALL select the next page and Shift+Tab the previous page of Help, Messages and Controller.
+Within F1, Tab SHALL select the next tab and Shift+Tab the previous tab. The order SHALL be `THIS SCREEN`, `KEYS`, `CONTROLLER` and `MESSAGES`.
 On Messages, Up/Down and PageUp/PageDown SHALL scroll entries. On Controller, the arrows SHALL select controls. F1/Esc SHALL close help.
 These local controls SHALL NOT change global bindings or values behind the overlay.
-Existing pad press/release behavior under help SHALL remain.
-This change SHALL NOT invent a factory controller binding for history navigation.
+Pad press and release under help SHALL keep their behavior.
 
 #### Scenario: F1 navigation stays inside the overlay
 - **WHEN** the owner changes F1 pages or scrolls Messages at either supported size
@@ -636,21 +635,21 @@ Removed or rebound keys SHALL NOT appear as zoom controls.
 
 ### Requirement: Pitch Gate help separates settings from sound
 
-Pads help SHALL state that Pitch Gate acts only on A1 notes, not manual hits or previews. On but inapplicable feedback SHALL explain the source or pitch restriction in text. F1 SHALL explain linked slices, positive pitch and the next-grid cut. Toggle popups SHALL retain pad identity, saved state and applicability. Help SHALL use effective keyboard and learned-button controls without new bindings or audio behavior.
+Pads help SHALL state that Pitch Gate acts only on pattern notes, not manual hits or previews. On but inapplicable feedback SHALL explain the source or pitch restriction in text. The `more` line of the Pitch Gate recipe SHALL explain linked slices, positive pitch and the next-grid cut. F1 SHALL NOT open with that explanation. Toggle popups SHALL keep pad identity, saved state and applicability.
 
 #### Scenario: Pitch Gate help explains an inaudible manual toggle
 - **WHEN** keyboard or raw MIDI toggles Pitch Gate while the owner plays manual pads with edit open or closed
 - **THEN** visible help explains unchanged manual sound and the popup identifies the pad, saved setting and applicability
-- **AND** F1 explains A1-only linked-slice positive-pitch cuts with effective controls and the source or pitch reason when inapplicable
+- **AND** the Pitch Gate `more` line explains pattern-only linked-slice positive-pitch cuts with effective controls
 
 ### Requirement: Pattern help names the current next step
 
-Count-in help SHALL name cancellation and state that pad hits are not recorded yet. With A1 and no active pass, help SHALL name recording and pass Undo. Recording help SHALL name end, erasure and pass Undo. Erasure help SHALL name silent pad targets and the return to playing. Pattern controls SHALL name selection, value changes and closing. F1 SHALL include actions omitted from compact help. Existing effective-key, modifier and fixed three-row rules SHALL remain.
+Count-in help SHALL name cancellation and state that pad hits are not recorded yet. With A1 and no active pass, help SHALL name recording and pass Undo. Recording help SHALL name end, erasure and pass Undo. Erasure help SHALL name silent pad targets and the return to playing. The setup focus SHALL name field selection, value changes and the end of the focus. F1 SHALL include actions omitted from compact help. Existing effective-key, modifier and fixed three-row rules SHALL remain.
 
 #### Scenario: Recording help changes with the accepted phase
-- **WHEN** count-in, recording, erasure and pattern controls appear in separate fixtures
+- **WHEN** count-in, recording, erasure and the setup focus appear in separate fixtures
 - **THEN** help names the working next step and effective keys for that phase
-- **AND** closing a panel or erasure returns to the applicable previous help without moving screen rows
+- **AND** the end of the setup focus or erasure returns to the applicable previous help without moving screen rows
 
 #### Scenario: Count-in and idle help name hidden rules
 - **WHEN** count-in runs, then the pass ends and A1 stays without an active pass
@@ -752,9 +751,9 @@ F1 SHALL wrap descriptions and keys at spaces. A word wider than its column SHAL
 
 ### Requirement: F1 controller tab
 
-F1 SHALL have a `Controller` tab after `Messages`. It SHALL draw the `[layout]` of one connected device inside the F1 frame.
+F1 SHALL have a `CONTROLLER` tab after `KEYS`. It SHALL draw the `[layout]` of one connected device inside the F1 frame.
 Each control SHALL show a label of not more than 6 cells. The label SHALL be the action that the control does now on the screen under F1, with the open edit layer and the learned bindings.
-A free control SHALL show `-`. A binding to an action that the program does not have does nothing, so it SHALL show `-` too. Each control kind SHALL have its own brackets.
+A free control SHALL show `-`. A binding to an action that the program does not have SHALL show `-` too. Each control kind SHALL have its own brackets.
 
 #### Scenario: Controller tab draws the device top
 - **WHEN** the X-Session Pro is connected and the owner opens the F1 `Controller` tab at 80x26 or 120x40
@@ -882,11 +881,11 @@ Only a successful addition, removal, or Undo SHALL report a changed event. The r
 
 ### Requirement: Pattern help names its action
 
-The Pads help group for A1 SHALL say `PATTERN`. The action that opens pattern controls SHALL use the visible text `pattern keys` with its effective binding. With the default binding, it SHALL say `Alt+N: pattern keys`. A missing or disabled binding SHALL NOT show a false key. MIDI learn SHALL show `pattern` for the existing pattern screen action without changing its saved action ID or group.
+The Pads help group for the pattern SHALL say `PATTERN`. The action that moves the setup focus SHALL use the visible text `pattern setup` with its effective binding. On the Pattern screen with the default bindings, it SHALL name `N`. A missing or disabled binding SHALL NOT show a false key. MIDI learn SHALL show `pattern` for the existing pattern screen action without changing its saved action ID or group.
 
 #### Scenario: Pattern keys follow the effective binding
-- **WHEN** the owner opens Pads and F1 with the default, moved, or disabled pattern-controls binding
-- **THEN** the help group says `PATTERN` and names only the effective key for `pattern keys`
+- **WHEN** the owner opens the Pattern screen and F1 with the default, moved, or disabled setup binding
+- **THEN** the help group says `PATTERN` and names only the effective key for `pattern setup`
 - **AND** MIDI learn shows `pattern` while old saved assignments still work
 
 ### Requirement: Help explains current SMC-PAD panel roles
@@ -1061,17 +1060,17 @@ At 80x26 with an SMC-PAD, the Pattern screen footer SHALL use one status row and
 
 ### Requirement: A1 Setup shows the controls that apply
 
-The Pattern screen SHALL show the Setup route when the pattern is absent and Step Edit when the pattern exists with no hits. The Setup footer SHALL show selection, value and exit controls, also with Help open. At 80x26, Setup SHALL use the work area below the header line. On the Pattern screen and in Setup, Full Help SHALL cover the command panel at both sizes. Full Help SHALL show Setup keys first and omit blocked edit actions. When Enter is bound, the current row SHALL determine its action.
+The Pattern screen SHALL show the setup route when the pattern is absent and Step Edit when the pattern exists with no hits. While the setup focus is on, the footer SHALL show the select, change and close controls, also with Help open. On the Pattern screen and with the setup focus, Full Help SHALL cover the command panel at both sizes. Full Help SHALL show the setup keys first and omit blocked edit actions. When Enter is bound, the selected field SHALL determine its action.
 
 #### Scenario: Absent A1 offers Setup
 - **WHEN** the owner opens the Pattern screen before the pattern exists
-- **THEN** the screen says how to record and names the Setup route
+- **THEN** the screen says how to record and names the setup route
 - **AND** if the pattern exists with no hits, Step Edit remains available
 
 #### Scenario: A1 Setup shows only applicable edit actions
-- **WHEN** the owner opens Setup and reads the footer or F1
-- **THEN** the instructions show the Setup controls and omit blocked pad editing actions
-- **AND** the Setup controls appear at the start of Full Help and stay in the footer
+- **WHEN** the owner moves the setup focus and reads the footer or F1
+- **THEN** the instructions show the setup controls and omit blocked pad editing actions
+- **AND** the setup controls appear at the start of Full Help and stay in the footer
 - **AND** the command panel leaves Full Help readable when the panel is active
 
 ### Requirement: The A1 clear question shows its own controls
@@ -1141,3 +1140,103 @@ The Settings help row for Tab SHALL name Audio, Input, MIDI and Paths.
 
 - **WHEN** the owner opens the key help on Settings
 - **THEN** the Tab action names Paths with the other Settings tabs
+
+### Requirement: Step Edit help names the pads mode keys
+
+In Step Edit, the short help SHALL name the pad action of the current pads mode, the Tab switch and the exit key.
+After an SMC-PAD input, it SHALL name the SMC-PAD controls. Full Help SHALL list the Pattern screen keys of change 176 in the PATTERN group.
+
+#### Scenario: Step Edit help follows the pads mode
+- **WHEN** the owner opens Step Edit, reads the short help, presses Tab and reads it again after a key and after an SMC-PAD hit
+- **THEN** the help says `pads = steps` or `pads = sounds`, names Tab and Enter, and names the SMC-PAD controls after an SMC-PAD hit
+- **AND** F1 lists J/L, I/K, U/O, Y/H, Backspace and Ctrl+Backspace in the PATTERN group
+
+### Requirement: No pattern cue names the SMC-PAD record control
+
+Without a pattern on the Pattern screen, the mode line and the second line of the absent state SHALL name the way to make the first pattern.
+After a key, they SHALL name the setup key. After SMC-PAD input, they SHALL name RECORD and no panel cell, because no cell opens the setup focus.
+The texts SHALL fit at 80x26 and 120x40.
+
+#### Scenario: No pattern cue names RECORD after SMC-PAD input
+- **WHEN** the owner opens the Pattern screen without a pattern after SMC-PAD input, then after a key, at 80x26 and 120x40
+- **THEN** after the SMC-PAD input the mode line says «No pattern · RECORD record» and the second line says «RECORD makes the first pattern»
+- **AND** no text names a setup cell
+- **AND** after the key the lines name the record key and the setup key
+
+### Requirement: Pattern help names the controls of the last input
+
+On the Pattern screen after SMC-PAD input, the short help and the mode line SHALL name SMC-PAD controls only: cells by their label and knobs by number and role.
+After a key, they SHALL name keys only.
+The lines SHALL fit at 80x26 and 120x40.
+
+#### Scenario: Pattern help follows the last input device
+- **WHEN** the owner enters Step Edit from the `step` cell and turns knob 2, then presses Enter and Tab on the Pattern screen, at 80x26 and 120x40
+- **THEN** after the SMC-PAD input the help names the `steps / sounds` cell and knob 2 as `row`, and names no Enter, Tab or letter key
+- **AND** after the keys the help names Enter and Tab, and names no pad number or knob
+
+### Requirement: F1 opens on the tasks of the current screen
+
+F1 SHALL open on the `THIS SCREEN` tab. The tab SHALL list the tasks of the current screen and mode as short recipes of one to three lines. Each recipe SHALL name its controls in the order of use. The recipes SHALL use the effective bindings. A recipe SHALL NOT name a removed or rebound key. The Pattern screen SHALL have the recipes "Record a beat", "Write steps", "Change one hit", "Erase a pad", "Length, tempo and grid" and "Undo".
+
+#### Scenario: F1 opens on the tasks of the current screen
+- **WHEN** the owner presses F1 on Pads, Chop, Files, FX, Settings and the Pattern screen
+- **THEN** each F1 opens on `THIS SCREEN` with the recipes of that screen and mode
+- **AND** the Pattern screen shows the six Pattern recipes in their order
+
+#### Scenario: Recipes follow the effective bindings
+- **WHEN** the owner keymap removes the record key and binds it to another key
+- **THEN** the "Record a beat" recipe names the new key
+- **AND** no recipe names the removed key
+
+### Requirement: Recipes name the controls of the last input
+
+After an SMC-PAD input, the recipes SHALL name the SMC-PAD controls of each step: pads, buttons, knobs and panel cells with their printed numbers. After a key input, the recipes SHALL name the keys. A step without a controller path SHALL name the key and say that it needs the keyboard.
+
+#### Scenario: Recipes name SMC-PAD controls after a controller input
+- **WHEN** the owner turns an SMC-PAD knob and then opens F1 on the Pattern screen
+- **THEN** "Record a beat" names RECORD and the pads, and "Length, tempo and grid" names the knobs
+- **AND** after a key press the same recipes name the keys
+
+### Requirement: Recipe details open on request
+
+A recipe MAY have a `more` line with a long explanation. The `more` line SHALL be closed when F1 opens. Up and Down SHALL select a recipe on `THIS SCREEN`. Enter SHALL open or close the `more` line of the selected recipe. On the SMC-PAD, knob 1 SHALL select a recipe and P4 SHALL open or close its `more` line. Opening details SHALL NOT change work behind F1.
+
+#### Scenario: Pitch Gate details open under its recipe
+- **WHEN** the owner opens F1 on Pads, selects the Pitch Gate recipe and presses Enter, then repeats with knob 1 and P4
+- **THEN** the linked-slice, positive-pitch and next-grid explanation shows under that recipe and closes on the next press
+- **AND** the explanation is not shown when F1 opens
+
+### Requirement: Keys tab groups keys by task
+
+The `KEYS` tab SHALL list the keys of the current screen first, then the global keys. Both parts SHALL use the task groups PLAY, RECORD, EDIT, NAVIGATE and PROJECT. Undo and redo SHALL be global EDIT keys. Tap tempo SHALL be a Pattern key. At 120 columns the tab SHALL use two columns. It SHALL NOT show paragraphs.
+
+#### Scenario: Undo and tap tempo sit in their task groups
+- **WHEN** the owner opens the `KEYS` tab on Pads and on the Pattern screen
+- **THEN** undo and redo are under the global EDIT group on both screens
+- **AND** tap tempo shows with the Pattern screen keys and not under another screen
+
+#### Scenario: Keys tab uses two columns at 120 columns
+- **WHEN** the owner opens the `KEYS` tab at 120x40 and at 80x26
+- **THEN** the tab uses two columns at 120x40 and one column at 80x26 without cut words
+- **AND** the current screen keys come before the global keys
+
+### Requirement: Help lists each current action once
+
+Each action that the current screen and mode accept SHALL appear in `THIS SCREEN` or in `KEYS`. An action of another screen SHALL NOT appear in the current screen part of `KEYS`. A text-only or controller-only action MAY be absent when it has no key.
+
+#### Scenario: Every current action appears in F1
+- **WHEN** the test walks each current screen and mode and lists its accepted actions
+- **THEN** each action with a key appears in a recipe or in `KEYS`
+
+#### Scenario: No action appears under another screen
+- **WHEN** the test reads the current screen part of `KEYS` on each screen
+- **THEN** no listed action belongs only to another screen
+
+### Requirement: Catalogue includes the F1 tabs
+
+The offline screen catalogue SHALL include `THIS SCREEN` and `KEYS` for Pads and the Pattern screen at 80x26 and 120x40. Generation SHALL NOT open devices or change projects.
+
+#### Scenario: Catalogue covers help tasks and keys
+- **WHEN** the offline catalogue runs
+- **THEN** both sizes include `THIS SCREEN` and `KEYS` for Pads and the Pattern screen
+- **AND** a missing entry fails coverage

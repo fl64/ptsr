@@ -530,12 +530,12 @@ Count-in SHALL show `COUNT` and descending digits 4, 3, 2, 1 with each accepted 
 
 ### Requirement: Pattern work keeps the shared frame
 
-Pattern feedback SHALL keep the fixed title, status, strip, grid and three-row help positions. Compact pattern controls SHALL show Bars, Quantize and Strength with a selected row and applicable edit restrictions. Count digits SHALL use available content space without covering questions or text input. Safety indicators SHALL retain their existing width priority.
+Pattern feedback SHALL keep the fixed title, status, strip, grid and three-row help positions. The setup line SHALL show bars, quantize and strength with the focused field and its edit restriction. Count digits SHALL use available content space without covering questions or text input. Safety indicators SHALL retain their existing width priority.
 
 #### Scenario: Pattern controls fit without moving the pads
-- **WHEN** pattern controls open and close on each current screen at 80×26 and 120×40
-- **THEN** the selected setting, current values and close controls remain readable
-- **AND** screen identity, pad rows, save failures and audio warnings retain their fixed frame
+- **WHEN** the setup focus opens and closes from each current screen at 80×26 and 120×40
+- **THEN** the Pattern screen shows the focused field, current values and the clear field
+- **AND** the title, save failures and audio warnings retain their fixed frame
 
 ### Requirement: Erasure has a distinct visible pad role
 
@@ -652,31 +652,13 @@ In whole-pad erasure, the Pads title SHALL show `ERASE`. Each pad of the open ba
 - **THEN** the title shows `ERASE`, pad Q shows `4 hits`, pad W shows `2 hits`, and pad E shows no count
 - **AND** after a press on pad Q its count goes away, and leaving erasure restores the mode lines
 
-### Requirement: Pattern controls take the side panel
-
-While pattern controls are open, the right column SHALL show only the A1 controls in the style of the pad panel. Block lines SHALL name `A1 PATTERN` and `CLEAR`. Labels SHALL be lowercase, and the selected row SHALL be bright. The keys SHALL show dim at the bottom of the column. The pad panel SHALL NOT show under the controls. Closing SHALL restore the screen's own column. Title, bank, pad grid, strip and help SHALL keep their positions.
-
-#### Scenario: Pattern controls replace the pad panel
-- **WHEN** the owner opens pattern controls on Pads, Chop, Files and FX at 80x26 and 120x40
-- **THEN** the right column shows the A1 PATTERN and CLEAR blocks and the keys, and no pad parameter
-- **AND** closing restores the pad panel and every other position stays
-
-### Requirement: Pattern controls use the pad edit frame
-
-Pattern controls SHALL use the frame of the pad edit: the edit color and the title `EDIT ·` with the block names `PATTERN` and `CLEAR`. The block of the selected row SHALL be lit, as the open page of the pad edit is. A narrow column SHALL drop `EDIT ·` before the block names, as the pad edit does.
-
-#### Scenario: Pattern controls use the pad edit frame
-- **WHEN** the owner opens pattern controls and selects Bars, then Clear A1, at 80x26 and 120x40
-- **THEN** the column has the edit frame with `PATTERN` lit, then with `CLEAR` lit
-- **AND** the frame has the color of the pad edit frame
-
 ### Requirement: Pattern controls show restrictions in place
 
-The edit restriction of the selected row SHALL show dim next to its value. A refused edit SHALL show the restriction in the warning color.
+The edit restriction of the selected setup field SHALL show dim on the detail line. A refused edit SHALL show the restriction in the warning color.
 
 #### Scenario: Pattern controls show restrictions in place
-- **WHEN** the owner selects Strength, then tries to change Bars during Recording
-- **THEN** `step 10` shows dim next to Strength, and the Bars refusal shows in the warning color
+- **WHEN** the owner selects strength on the setup line, then tries to change bars during Recording
+- **THEN** `step 10` shows dim on the detail line, and the bars refusal shows in the warning color
 
 ### Requirement: The Chop slice line keeps each value whole
 
@@ -689,12 +671,12 @@ The Chop slice line SHALL wrap only between its ` · ` parts. A number SHALL sta
 
 ### Requirement: Pattern labels and hints stay whole
 
-The A1 strip SHALL show the pad row label `pad` with its key whole at 80x26 and 120x40. In pattern controls, a row hint that does not fit beside its value SHALL take its own line under the value. If Enter is bound, the key line SHALL name close on a value row and clear on the clear row.
+The pattern strip SHALL show the pad row label `pad` with its key whole at 80x26 and 120x40. With the setup focus on, the hint of the selected field SHALL show whole on the detail line. If Enter is bound, the short help SHALL name close on a value field and clear on the clear field.
 
 #### Scenario: Pattern labels and hints stay whole
-- **WHEN** the owner selects pad Q with A1 hits, opens pattern controls and selects quantize, strength and clear A1 at 80x26 and 120x40
+- **WHEN** the owner selects pad Q with hits, moves the focus to the setup line and selects quantize, strength and clear at 80x26 and 120x40
 - **THEN** the strip shows `pad Q`, and `next hits`, `next hits, step 10` and `Enter` show whole
-- **AND** the key line names close on value rows and clear on the clear row
+- **AND** the short help names close on value fields and clear on the clear field
 
 ### Requirement: A1 overview fits bank sections at supported sizes
 
@@ -857,7 +839,7 @@ A first reveal SHALL not show an action result. A disconnect or first-bank hit S
 
 ### Requirement: Panel cells show what they can do
 
-An action cell that replaces or removes work SHALL use the orange warning color. An action cell that cannot act now SHALL be grey. An empty cell SHALL show no label.
+An action cell that replaces or removes work SHALL use the orange warning color. An action cell that cannot act now SHALL be grey. An empty cell SHALL show no label. A display cell SHALL show its name and its value in dim.
 
 #### Scenario: Grey, orange and empty cells look different
 - **WHEN** the panel shows Pads with an empty selected pad, and then Chop with cuts, at either supported size
@@ -1010,19 +992,20 @@ Each active mode SHALL have a mode line on the screen where it starts. The slice
 
 ### Requirement: A1 modes show their state on A1
 
-A1 SHALL show `COUNT N` during the count-in and `REC A1` with its stop control during the recording. The step edit SHALL name the step, that a pad hit adds or removes a hit, and its close control. A1 setup SHALL name the knobs of its values and its close control.
+The Pattern screen SHALL show `COUNT N` during the count-in and `REC A1` with its stop control during the recording. The step edit SHALL name the step, that a pad hit adds or removes a hit, and its close control. With the SMC-PAD, the setup focus SHALL name the knobs of its values and its close control.
 
 #### Scenario: A1 shows the count-in and the recording
-- **WHEN** the owner presses RECORD on A1
-- **THEN** the A1 screen shows `COUNT 4` and then `REC A1` with the stop control
+- **WHEN** the owner presses RECORD on the Pattern screen
+- **THEN** the Pattern screen shows `COUNT 4` and then `REC A1` with the stop control
 
 #### Scenario: Step edit names its next step and close control
-- **WHEN** the owner opens the step edit on A1 with the SMC-PAD
+- **WHEN** the owner opens the step edit on the Pattern screen with the SMC-PAD
 - **THEN** the mode line names the step, says that a pad hit adds or removes a hit and ends with «PAD BANK + 1 close»
+- **AND** the line names «P16 next hit» when the cell holds more than one hit
 
 #### Scenario: A1 setup names its knobs
-- **WHEN** the owner opens A1 setup with the SMC-PAD
-- **THEN** the mode line names knob 3 quantize, knob 4 strength, knob 5 bars and «PAD BANK + 1 close»
+- **WHEN** the setup focus is on and the last input is from the SMC-PAD
+- **THEN** the mode line names knob 3 bars, knob 4 tempo, knob 6 quantize, knob 7 strength and «PAD BANK + 1 close»
 
 ### Requirement: Sound strip shows pad sample regions
 
@@ -1111,3 +1094,43 @@ At 80x26, the Pads screen SHALL show Rhythm and the full pad grid with SMC-PAD c
 - **WHEN** the owner opens Pads Rhythm at 80x26 with the grid visible and an SMC-PAD connected
 - **THEN** Rhythm, all sixteen pads, the notice and both MIDI banks are visible
 - **AND** Pad Edit takes the strip until it closes
+
+### Requirement: Setup line accepts focus
+
+On the Pattern screen, the setup line SHALL accept a focus on bars, record quantize, strength and clear, in this order.
+The selected field SHALL be bright and in brackets. During the focus, the line SHALL show only these four fields, so they fit at 80x26. The other values SHALL return when the focus ends.
+During the focus, the header badge SHALL say `SETUP` and the short help SHALL name the keys.
+The Pattern screen SHALL NOT show a setup side panel.
+
+#### Scenario: Setup line focus selects and changes a field
+- **WHEN** the owner presses N on the Pattern screen, selects each field with K and changes bars with L
+- **THEN** the selected field is bright, the bars value changes on the line and no side panel shows
+- **AND** Esc ends the focus and the line shows the new value
+
+#### Scenario: Setup line focus shows its badge and keys
+- **WHEN** the setup focus is on at 80x26 and 120x40
+- **THEN** the header shows `[SETUP]` and the short help names N, I/K, J/L and Esc
+- **AND** the selected field stays visible on the line
+
+### Requirement: Step Edit shows the pads mode
+
+In Step Edit, the header badge SHALL say `STEP · pads = steps of <pad>` or `STEP · pads = sounds`.
+In pads = steps, the beat row SHALL show the pad key over each step that a pad reaches.
+At 80x26 and 120x40, the badge and the keys SHALL fit. A long pad name SHALL end with `…` at a word boundary.
+
+#### Scenario: Step Edit badge and pad keys show the pads mode
+- **WHEN** the owner opens Step Edit on a long-named row at 80x26 and 120x40 and switches the pads mode
+- **THEN** the badge names the mode and the row, and pads = steps shows `1 2 3 4 Q W E R A S D F Z X C V` over the steps
+- **AND** pads = sounds shows the beat numbers again
+
+### Requirement: Pattern knob strip names plain roles
+
+At 120x40, the knob strip on the Pattern screen SHALL name the eight roles of bank 1 in plain words: `step` on knob 1 in Step Edit, `row` on knob 1 outside Step Edit and on knob 2, and `bars`, `tempo`, `grid`, `quantize`, `strength` and `master` on knobs 3 to 8.
+Each name SHALL show whole. No role SHALL read `STEP`.
+At 80x26, the status row SHALL name the knob 1 role with the same word.
+
+#### Scenario: Knob strip names the pattern roles in plain words
+- **WHEN** the owner opens the Pattern screen with the SMC-PAD at 120x40 and at 80x26, outside Step Edit and inside it
+- **THEN** at 120x40 the strip shows `row`, `row`, `bars`, `tempo`, `grid`, `quantize`, `strength` and `master` on knobs 1 to 8 outside Step Edit, and `step` on knob 1 inside it
+- **AND** each name shows whole and no role reads `STEP`
+- **AND** at 80x26 the status row says «E1 row» outside Step Edit and «E1 step» inside it

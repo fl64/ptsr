@@ -978,11 +978,8 @@ PLAY's tap SHALL act on release before 300 ms. Its metronome hold SHALL act once
 
 New SMC-PAD profiles SHALL use the shipped roles.
 An existing map SHALL show old and proposed roles before it changes.
-The review SHALL know the roles before and after change 124.
-It SHALL keep owner bindings, removals and empty knobs unless the owner accepts a role.
-An old role of unknown origin SHALL need approval.
-Only approved changes SHALL persist. Cancel or save failure SHALL keep the old map.
-Other devices and USB preset records SHALL keep their state.
+The review SHALL know the roles of change 124 and the FX return knob of change 111. It SHALL propose a shipped role that the map lacks. A notice on connection SHALL name a review with changes.
+Owner bindings, removals and empty knobs SHALL stay unless the owner accepts a role. Cancel or save failure SHALL keep the old map. Other devices and USB presets SHALL keep their state.
 
 #### Scenario: Saved SMC-PAD roles survive the layout review
 - **WHEN** the owner reviews a saved map with a personal, removed or ambiguous assignment
@@ -1004,6 +1001,16 @@ Other devices and USB preset records SHALL keep their state.
 - **WHEN** the owner reviews a saved map with the change 124 bank 2 roles and applies all changes
 - **THEN** bank 2 knobs 1–6 have no role after restart
 - **AND** bank 2 knob 8 still changes master volume
+
+#### Scenario: The layout review offers a missing shipped role
+- **WHEN** the owner connects the SMC-PAD with a saved map that has no FX return knob
+- **THEN** a notice names the SMC-PAD layout review
+- **AND** the review proposes the FX return role for knob 5 on FX
+
+#### Scenario: A new role waits for the owner
+- **WHEN** the owner keeps the old map in the review
+- **THEN** the FX return knob stays without a role after restart
+- **AND** accepting the role makes knob 5 change the FX return
 
 ### Requirement: The SMC-PAD layout update says that it has no undo
 
