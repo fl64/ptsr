@@ -4,8 +4,8 @@
 - [x] 1.2 Add the pads = steps mode as the default and the `pattern.pads_mode` action on Tab.
 - [x] 1.3 Map the 16 keyboard and SMC-PAD pads to the first 16 cells of the page. Add one step with the hit velocity and play it once. Remove one step silently.
 - [ ] 1.4 Give the resolved Pads actions their Pattern screen meaning: step, row, bar page, coarser view, delete and Step Edit.
-- [ ] 1.5 Bind Y, B and Ctrl+Backspace in `config/keymap.toml`. Add `pattern.row_delete` with its question.
-- [ ] 1.6 Show moved-key notices for Alt+E, Alt+N, Alt+B, Alt+Up, Alt+Down, Alt+Z and F7 unless the owner keymap binds them.
+- [ ] 1.5 Bind Y and Ctrl+Backspace in `config/keymap.toml`. Add `pattern.row_delete` with its question.
+- [ ] 1.6 Show moved-key notices for Alt+E, Alt+N, Alt+Up, Alt+Down, Alt+Z and F7 unless the owner keymap binds them.
 - [ ] 1.7 Use one time-ordered history for Ctrl+Z and Ctrl+Y on the Pattern screen. Name the newer edit in a refusal.
 - [x] 1.8 Show the pads mode badge and the pad keys over the steps.
 

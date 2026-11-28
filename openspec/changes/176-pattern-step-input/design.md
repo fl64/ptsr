@@ -40,7 +40,7 @@ The Pattern screen gives the resolved Pads actions their Pattern meaning, as the
 | `pad.clear` | Backspace | delete the hit at the cursor |
 | `pad.edit` | Enter | Step Edit on / off |
 
-New bindings in `[screens.pads]`: `Y = "pattern.view_next"`, `B = "transport.tap"`, `"Ctrl+Backspace" = "pattern.row_delete"`,
+New bindings in `[screens.pads]`: `Y = "pattern.view_next"`, `"Ctrl+Backspace" = "pattern.row_delete"`,
 `Tab = "pattern.pads_mode"` stays screen-local through the Pattern screen. `pattern.row_delete` ends in `delete`,
 so keymap rule 2 holds with `marker.delete` on Chop.
 An owner binding moves the Pattern meaning with the action. `none` removes it.
@@ -49,8 +49,8 @@ Up/Down select an event in a cell with several hits of the selected row, because
 
 ### Old keys
 
-Alt+E, Alt+N, Alt+B, Alt+Up, Alt+Down, Alt+Z and F7 keep their action for one release.
-After the action, the notice row names the new key, for example `· tap tempo moved to B`.
+Alt+E, Alt+N, Alt+Up, Alt+Down, Alt+Z and F7 keep their action for one release.
+After the action, the notice row names the new key, for example `· step edit moved to Enter`. An action that shows its own result keeps that notice.
 A key that the owner's `keymap.toml` binds shows no notice.
 
 ### One Undo
@@ -69,3 +69,9 @@ The test uses generated sounds.
 
 - Should pads = sounds stay the mode after the project changes? Default: no, Step Edit opens in pads = steps after a project change.
 - Should the extra pads on a page with fewer than 16 cells show a dim mark? Default: no mark, the beat row shows only the used keys.
+
+## B stays off the left half
+
+The owner task named B for tap tempo. The repository rule "No command on the left half"
+(test `no_command_on_the_left_half`) counts B as a left-half key. Tap tempo stays on Alt+B
+with no moved-key notice. Open question: the owner can pick another right-hand key later.

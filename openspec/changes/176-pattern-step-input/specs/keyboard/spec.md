@@ -3,33 +3,33 @@
 ### Requirement: Pattern screen keys use the right hand
 
 On the Pattern screen, J/L SHALL move the step, I/K SHALL select the row and U/O SHALL move the bar page.
-Y SHALL select a finer view and H a coarser view. B SHALL tap the tempo.
+Y SHALL select a finer view and H a coarser view. Alt+B SHALL tap the tempo.
 Backspace SHALL delete the hit at the cursor. Ctrl+Backspace SHALL ask to clear the selected row.
 The keys SHALL follow owner bindings of their actions. Pad keys SHALL stay pads.
 
 #### Scenario: Pattern screen keys act with the right hand
-- **WHEN** the owner presses J, L, I, K, U, O, Y, H and B on the Pattern screen in both layouts
+- **WHEN** the owner presses J, L, I, K, U, O, Y, H and Alt+B on the Pattern screen in both layouts
 - **THEN** the step, the row, the bar page, the view and the tempo change as named
 - **AND** no pad parameter, bank or pad sound changes
 
 #### Scenario: Pattern screen keys follow owner bindings
 - **WHEN** the owner moves `bank.next` to another key and sets `transport.tap` to `none`
-- **THEN** the new key moves the bar page and B does not tap
+- **THEN** the new key moves the bar page and Alt+B does not tap
 - **AND** the help shows the effective keys
 
 ### Requirement: Old pattern keys name their new keys
 
-Alt+E, Alt+N, Alt+B, Alt+Up, Alt+Down, Alt+Z and F7 SHALL keep their action for one release.
+Alt+E, Alt+N, Alt+Up, Alt+Down, Alt+Z and F7 SHALL keep their action for one release.
 After the action, the notice row SHALL name the new key. A key that the owner's keymap binds SHALL show no notice.
 
 #### Scenario: Old pattern keys act and name the new key
-- **WHEN** the owner presses Alt+B, Alt+Up and F7 on the Pattern screen
+- **WHEN** the owner presses Alt+N, Alt+Up and F7 on the Pattern screen
 - **THEN** each key does its old action
-- **AND** the notice row names B, Y and Enter
+- **AND** the notice row names N, Y and Enter, unless the action shows its own result
 
 #### Scenario: Owner bindings hide the moved-key notice
-- **WHEN** the owner's keymap binds Alt+B to `transport.tap` and the owner presses Alt+B
-- **THEN** the tempo tap works and the notice row shows no moved-key text
+- **WHEN** the owner's keymap binds Alt+Up to `pattern.view_next` and the owner presses Alt+Up
+- **THEN** the view changes and the notice row shows no moved-key text
 
 ### Requirement: Tab switches the Step Edit pads mode
 

@@ -12,10 +12,10 @@ Pattern work also uses Alt chords and a separate pattern Undo key. The owner mus
   Keyboard Shift gives full velocity. The SMC-PAD gives the hit velocity.
 - `Tab` switches to pads = sounds, the current mode: J/L move the time column and a pad changes its own hit there.
 - The badge says `STEP · pads = steps of kick` or `STEP · pads = sounds`. In pads = steps, the beat row shows the pad key over each step.
-- Right-hand keys on the Pattern screen: J/L step, I/K row, U/O bar page, Y/H finer or coarser view and B tap tempo.
+- Right-hand keys on the Pattern screen: J/L step, I/K row, U/O bar page, Y/H finer or coarser view. Tap tempo stays on Alt+B.
   Backspace deletes the hit at the cursor. Backspace held with a pad erases that pad.
   Ctrl+Backspace clears the selected row after a question.
-- Alt+E, Alt+N, Alt+B, Alt+Up, Alt+Down, Alt+Z and F7 still work for one release. Each shows its new key in the notice row.
+- Alt+E, Alt+N, Alt+Up, Alt+Down, Alt+Z and F7 still work for one release. Each shows its new key in the notice row.
 - Ctrl+Z and Ctrl+Y undo and redo the latest owner action on the Pattern screen, passes and steps included, in time order.
 - In Step Edit, SMC-PAD knob 1 moves the step. Outside Step Edit it selects the row (175).
 
