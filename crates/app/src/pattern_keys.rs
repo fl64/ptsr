@@ -1,5 +1,5 @@
-//! The Pattern screen keys of change 176: the pads mode, pads = steps, and the notices
-//! for keys that keep their old action for one release.
+//! The Pattern screen keys of change 176: pads = steps, the right-hand keys, and the
+//! notices for keys that keep their old action for one release.
 
 use super::{
     Action, App, Command, Instant, Keymap, Level, PADS_PER_BANK, Screen, event,
@@ -14,6 +14,20 @@ const MOVED_KEYS: &[(Option<Screen>, &str, &str)] = &[
     (Some(Screen::Pads), "J", "previous bank moved to U"),
     (Some(Screen::Pads), "L", "next bank moved to O"),
 ];
+
+// The pattern keys that keep their action for one release, and the key that replaces
+// each on the Pattern screen. Remove them with their bindings after that release.
+const OLD_PATTERN_KEYS: [(&str, &str); 6] = [
+    ("Alt+E", "erase hits moved to Bksp with a pad"),
+    ("Alt+N", "setup moved to N"),
+    ("Alt+↑", "finer view moved to Y"),
+    ("Alt+↓", "coarser view moved to H"),
+    ("Alt+Z", "pattern undo moved to Ctrl+Z"),
+    ("F7", "step edit moved to Enter"),
+];
+
+/// How long a pressed Backspace counts as held: a terminal can lose the release.
+const BACKSPACE_HOLD: Duration = Duration::from_secs(30);
 
 impl App {
     pub(super) fn key_notice_blocked(&self) -> bool {
@@ -51,9 +65,69 @@ impl App {
         false
     }
 
+    /// An old pattern key keeps its action for one release. After the action, the notice
+    /// row names the new key. The file of the owner can still bind the old key: then no
+    /// notice replaces what the action says.
+    pub(super) fn old_pattern_key_notice(&mut self, keymap: &Keymap, k: &event::KeyEvent) {
+        if k.kind != event::KeyEventKind::Press
+            || !self.pattern_view.overview
+            || self.screen != Screen::Pads
+            || self.key_notice_blocked()
+        {
+            return;
+        }
+        let key = input::key_name(k);
+        let Some((_, message)) = OLD_PATTERN_KEYS.iter().find(|(old, _)| *old == key) else {
+            return;
+        };
+        if keymap.owner_binds(self.screen, self.edit_keys(), &key) {
+            return;
+        }
+        self.post_notice(Level::Info, ((*message).into(), Instant::now()));
+    }
+
+    /// The newest notice, to see if an action posted one.
+    pub(super) fn notice_mark(&self) -> (usize, Option<String>) {
+        let history = self.notices.history();
+        (
+            history.len(),
+            history.front().map(|notice| notice.text.clone()),
+        )
+    }
+
+    /// The Pattern screen is open and its keys are free for the pattern: the setup line
+    /// has no focus.
+    pub(super) fn pattern_screen(&self) -> bool {
+        self.screen == Screen::Pads && self.pattern_view.overview && self.pattern_panel.is_none()
+    }
+
     /// Step Edit is open on the Pattern screen.
     pub(super) fn pattern_step_edit(&self) -> bool {
         self.screen == Screen::Pads && self.pattern_view.overview && self.pattern_view.edit
+    }
+
+    /// Why a step edit waits. `Some("")`: the keys, Help or a pass owns the input, and
+    /// the mode already says why. `Some(text)`: another edit owns the pads.
+    pub(super) fn step_edit_wait(&self) -> Option<&'static str> {
+        if self.edit
+            || self.pads.marking
+            || self.pad_in_hand.is_some()
+            || self.copy_in_hand.is_some()
+            || self.browser.in_hand.is_some()
+        {
+            return Some("Finish the current edit before step correction.");
+        }
+        if self.transport_input_blocked() || self.help_open || self.pattern_tidy_refusal().is_some()
+        {
+            return Some("");
+        }
+        None
+    }
+
+    pub(super) fn say_step_edit_wait(&mut self, text: &str) {
+        if !text.is_empty() {
+            self.post_notice(Level::Warn, (text.into(), Instant::now()));
+        }
     }
 
     /// `pattern.pads_mode`: Step Edit changes between pads = steps and pads = sounds.
@@ -85,6 +159,142 @@ impl App {
             return Action::PatternPadsMode;
         }
         action
+    }
+
+    /// I and K select the row on the Pattern screen. The arrows keep their roles: they
+    /// browse a bar, and in Step Edit they pick the hit of a cell.
+    pub(super) fn pattern_row_key(&self, k: &event::KeyEvent, action: Action) -> Action {
+        if !self.pattern_screen()
+            || self.edit
+            || matches!(k.code, event::KeyCode::Up | event::KeyCode::Down)
+        {
+            return action;
+        }
+        match action {
+            Action::ParamPrev => Action::PadSelect(input::Dir::Up),
+            Action::ParamNext => Action::PadSelect(input::Dir::Down),
+            action => action,
+        }
+    }
+
+    /// U and O move a bar page on the Pattern screen. PageUp and PageDown keep the bank.
+    pub(super) fn pattern_bar_key(&mut self, k: &event::KeyEvent, action: Action) -> bool {
+        if !self.pattern_screen()
+            || !matches!(action, Action::BankPrev | Action::BankNext)
+            || matches!(k.code, event::KeyCode::PageUp | event::KeyCode::PageDown)
+        {
+            return false;
+        }
+        if k.kind != event::KeyEventKind::Release {
+            self.move_pattern_position(if action == Action::BankNext { 1 } else { -1 }, true);
+        }
+        true
+    }
+
+    /// Backspace counts as held from its press to its release. A terminal without key
+    /// releases cannot show a hold.
+    pub(super) fn note_backspace_key(&mut self, k: &event::KeyEvent, kitty: bool) {
+        if !kitty || k.code != event::KeyCode::Backspace {
+            return;
+        }
+        if k.kind == event::KeyEventKind::Press {
+            self.pattern_view.backspace = Some(Instant::now());
+        } else if k.kind == event::KeyEventKind::Release {
+            self.pattern_view.backspace = None;
+        }
+    }
+
+    /// Backspace held with a pad on the Pattern screen: every hit of that pad goes, as
+    /// the erase mode does (98b), and the pad makes no sound.
+    pub(super) fn erase_pad_with_backspace(&mut self, abs: usize, from_keyboard: bool) -> bool {
+        if !self.pattern_screen()
+            || !self
+                .pattern_view
+                .backspace
+                .is_some_and(|at| at.elapsed() < BACKSPACE_HOLD)
+        {
+            return false;
+        }
+        if from_keyboard {
+            self.silent_pad_keys[abs % PADS_PER_BANK] = true;
+        }
+        if let Some(text) = self.step_edit_wait() {
+            self.say_step_edit_wait(text);
+            return true;
+        }
+        if !self.erase_pads && self.recording.is_none() {
+            self.erase_pad_hits(abs, self.undo_words());
+        }
+        true
+    }
+
+    /// Backspace on the Pattern screen: one hit of the selected row goes at the time
+    /// cursor. An empty cell changes nothing and says so.
+    pub(super) fn delete_step_hit(&mut self) {
+        if !self.pattern_screen() || self.erase_pads || self.recording.is_some() {
+            return;
+        }
+        if let Some(text) = self.step_edit_wait() {
+            self.say_step_edit_wait(text);
+            return;
+        }
+        let row = self.pads.selected_abs();
+        let Ok(model) = self.step_model() else {
+            return;
+        };
+        let cell = self.pattern_cursor(&model);
+        let events = model.events_in_cell(row, cell);
+        match self.step_hit_target(row, &events) {
+            StepHit::Add => {
+                let text = format!("A1 step {}: no hit.", cell + 1);
+                self.post_notice(Level::Info, (text, Instant::now()));
+            }
+            StepHit::Remove(event) => self.step_remove(row, cell, event),
+            StepHit::Choose => {}
+        }
+    }
+
+    /// `pattern.row_delete`: asks before all hits of the selected row go. A pass or a
+    /// count-in refuses and names the next step.
+    pub(super) fn ask_pattern_row_delete(&mut self) {
+        if !self.pattern_screen() {
+            if !self.transport_input_blocked() && !self.help_open {
+                self.post_notice(
+                    Level::Info,
+                    (
+                        "Clear a row on the Pattern screen (F5).".into(),
+                        Instant::now(),
+                    ),
+                );
+            }
+            return;
+        }
+        if self.transport_input_blocked() || self.help_open {
+            return;
+        }
+        self.flush_audio();
+        if let Some(text) = self.pattern_tidy_refusal() {
+            self.post_notice(Level::Warn, (text.into(), Instant::now()));
+            return;
+        }
+        let abs = self.pads.selected_abs();
+        let name = super::pad_label(&self.pads, abs);
+        let count = usize::from(self.pattern_pad_hits()[abs]);
+        if count == 0 {
+            self.post_notice(
+                Level::Info,
+                (format!("A1: {name} has no hits."), Instant::now()),
+            );
+            return;
+        }
+        self.ask_destroy(
+            crate::destroy::Act::ClearPatternRow(abs),
+            format!(
+                "Clear all {} of {name}?",
+                super::pattern_record::hits(count)
+            ),
+            "them",
+        );
     }
 
     /// pads = steps: the pressed pad is the step `local` of the visible page, on the

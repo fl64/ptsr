@@ -372,7 +372,7 @@ fn back_cancels_count_in_on_a1() {
                 frame
             }
         };
-        drive.tap(KeyCode::Char('o'), M::NONE);
+        drive.tap(KeyCode::PageDown, M::NONE);
         assert_eq!(drive.app.pads.bank, 1);
         let sound = tone();
         drive.load_pad(16, sound.clone(), "warm-up");

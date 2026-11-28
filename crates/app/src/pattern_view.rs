@@ -116,6 +116,8 @@ pub(super) struct State {
     pub step_generations: Vec<u64>,
     /// The pad a new step sounds, and when its cell is over: then its release goes out.
     pub audition: Option<(usize, std::time::Instant)>,
+    /// When Backspace went down and is still down: a pad hit then erases that pad.
+    pub backspace: Option<std::time::Instant>,
 }
 
 impl Default for State {
@@ -133,6 +135,7 @@ impl Default for State {
             midi_presses: std::collections::HashSet::new(),
             step_generations: vec![0; MAX_HITS],
             audition: None,
+            backspace: None,
         }
     }
 }
@@ -423,8 +426,9 @@ impl super::App {
     }
 
     /// Knob 1 outside Step Edit: select the next shown row without sound (175).
-    /// The rows are the pads with visible hits and the selected pad, in bank order.
-    pub(super) fn move_pattern_row(&mut self, steps: i32) {
+    /// The rows are the pads with visible hits and the selected pad, in bank order. With
+    /// `sounds`, a pad that has a sound is a row too: it can get its first steps.
+    pub(super) fn move_pattern_row(&mut self, steps: i32, sounds: bool) {
         if !self.pattern_view.overview || self.transport_input_blocked() || self.help_open {
             return;
         }
@@ -437,12 +441,30 @@ impl super::App {
             .filter(|&abs| {
                 active[abs / super::PADS_PER_BANK] & (1 << (abs % super::PADS_PER_BANK)) != 0
                     || abs == selected
+                    || (sounds && self.pads.file[abs].is_some())
             })
             .collect::<Vec<_>>();
         let at = rows.iter().position(|&abs| abs == selected).unwrap_or(0) as i64;
         let to = rows[(at + i64::from(steps)).clamp(0, rows.len() as i64 - 1) as usize];
         self.pads.bank = to / super::PADS_PER_BANK;
         self.pads.selected = to % super::PADS_PER_BANK;
+    }
+
+    /// The time column the Pattern screen marks: the edit cursor, else the browsed cell,
+    /// else the playhead, else the first cell.
+    pub(super) fn pattern_cursor(&self, model: &Model) -> usize {
+        let total = usize::from(model.bars) * model.division.cells_per_bar() as usize;
+        let playhead = position(
+            self.pattern_snapshot(),
+            u32::from(model.bars) * TICKS_PER_BAR,
+        )
+        .map_or(0, |tick| (tick / model.division.spacing()) as usize);
+        (if self.pattern_view.edit {
+            self.pattern_view.cursor_cell
+        } else {
+            self.pattern_view.browse_cell.unwrap_or(playhead)
+        })
+        .min(total.saturating_sub(1))
     }
 
     pub(super) fn move_pattern_position(&mut self, steps: i32, bars: bool) {
@@ -454,18 +476,7 @@ impl super::App {
         };
         let per_bar = model.division.cells_per_bar() as usize;
         let count = usize::from(model.bars) * per_bar;
-        let cursor = if self.pattern_view.edit {
-            self.pattern_view.cursor_cell
-        } else if let Some(cell) = self.pattern_view.browse_cell {
-            cell
-        } else {
-            position(
-                self.pattern_snapshot(),
-                u32::from(model.bars) * TICKS_PER_BAR,
-            )
-            .map_or(0, |tick| (tick / model.division.spacing()) as usize)
-        }
-        .min(count.saturating_sub(1));
+        let cursor = self.pattern_cursor(&model).min(count.saturating_sub(1));
         let next = if bars {
             let bar = cursor / per_bar;
             let next_bar = bar
@@ -520,29 +531,15 @@ impl super::App {
     }
 
     pub(super) fn step_pad_hit(&mut self, abs: usize, velocity: f32, local: usize) {
-        if self.edit
-            || self.pads.marking
-            || self.pad_in_hand.is_some()
-            || self.copy_in_hand.is_some()
-            || self.browser.in_hand.is_some()
-        {
-            self.post_notice(
-                super::Level::Warn,
-                (
-                    "Finish the current edit before step correction.".into(),
-                    std::time::Instant::now(),
-                ),
-            );
-            return;
-        }
         if !self.pattern_view.edit
-            || self.transport_input_blocked()
-            || self.help_open
-            || self.pattern_tidy_refusal().is_some()
             || self.pattern_panel.is_some()
             || self.erase_pads
             || self.recording.is_some()
         {
+            return;
+        }
+        if let Some(text) = self.step_edit_wait() {
+            self.say_step_edit_wait(text);
             return;
         }
         if self.pattern_view.pads_steps {
@@ -746,12 +743,7 @@ impl super::App {
         view.total_cells = usize::from(model.bars) * per_bar;
         let page =
             tui::pattern_overview_page_cells(width as usize, view.beat_cells, view.total_cells);
-        let cursor = if self.pattern_view.edit {
-            self.pattern_view.cursor_cell
-        } else {
-            self.pattern_view.browse_cell.or(view.playhead).unwrap_or(0)
-        }
-        .min(view.total_cells.saturating_sub(1));
+        let cursor = self.pattern_cursor(&model);
         view.cursor = Some(cursor);
         view.first_cell = cursor / page * page;
         if !view.editing && self.pattern_panel.is_none() && !self.key_notice_blocked() {
@@ -775,7 +767,7 @@ impl super::App {
                     [false, true].map(|up| Action::EditValue { up, fine: false }),
                     "step",
                 );
-                let bar = cue([Action::ParamPrev, Action::ParamNext], "bar");
+                let bar = cue([Action::BankPrev, Action::BankNext], "bar");
                 let hints = step.into_iter().chain(bar).collect::<Vec<_>>().join(" · ");
                 view.cursor_hint = (!hints.is_empty()).then_some(hints);
             }
@@ -793,7 +785,9 @@ impl super::App {
                 ),
                 format!(
                     "{} writes steps",
-                    key(input::Action::PatternStepEdit).unwrap_or_else(|| "Step edit".into())
+                    key(input::Action::PadEdit)
+                        .or_else(|| key(input::Action::PatternStepEdit))
+                        .unwrap_or_else(|| "Step edit".into())
                 ),
             ]);
         }

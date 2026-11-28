@@ -10857,11 +10857,11 @@ Enter = "browser.hold"
                 }
                 assert!(!left.contains(&k), "{k} is on the left half ({screen:?})");
                 // the direction letters act like the arrows: their meaning follows the screen;
-                // M marks pads and cuts; N focuses Pattern setup and snaps Chop (175);
+                // M marks pads and cuts; N: Pattern setup, Chop snap (175); Y: view, parts (176);
                 // 83a: H is the pad mode here and hits there, O picks the play mode and
                 // turns the bank
                 if k.chars().all(|c| c.is_ascii_alphabetic())
-                    && !"JLIKMHOUN".contains(&k)
+                    && !"JLIKMHOUNY".contains(&k)
                     && let Some(was) = letters.insert(k.clone(), a)
                 {
                     assert_eq!(was, a, "{k} means two things");

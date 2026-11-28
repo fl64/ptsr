@@ -4153,7 +4153,7 @@ L="none"
             ),
             (
                 Mode::PatternStepStraight,
-                ["STEP EDIT", "leave", "pads", "add/remove"],
+                ["STEP EDIT", "leave", "Tab", "pads = "],
             ),
         ] {
             let case = Case {

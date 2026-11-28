@@ -277,6 +277,8 @@ fn every_current_keyboard_action_has_a_controller_route() {
                 Action::ChopRegionEnd => {
                     profile.control_action(screen, false, "e6") == Some("chop.region_end_pos")
                 }
+                // A row clears through the erase cell and a hit on its pad (176).
+                Action::PatternRowDelete => slot_of(panel::View::Pattern, "erase hits") > 0,
                 // Knobs 5 and 6 turned to the ends clear the trim (138).
                 Action::ChopRegionClear => {
                     profile.control_action(screen, false, "e5") == Some("chop.region_start_pos")
@@ -2674,9 +2676,18 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
                     for line in &mut result.0.question {
                         *line = line.replace("P2 undo", "Ctrl+Z");
                     }
+                    let mut expected = reach_result(&keyboard, &keyboard_frame);
+                    // An old pattern key also names its new key (176); the cell has none.
+                    if expected
+                        .0
+                        .notice
+                        .as_deref()
+                        .is_some_and(|n| n.contains(" moved to "))
+                    {
+                        expected.0.notice = result.0.notice.clone();
+                    }
                     assert_eq!(
-                        result,
-                        reach_result(&keyboard, &keyboard_frame),
+                        result, expected,
                         "{view:?} cell {slot} {action:?} key {}",
                         key.0
                     );

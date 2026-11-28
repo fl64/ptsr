@@ -80,16 +80,15 @@ fn overview_does_not_change_the_selected_pad() {
     let mut drive = Drive::new();
     drive.load_pad(0, Arc::new(Sample::mono(vec![0.2; 4096])), "tone");
     drive.app.pads.pattern = Some(pattern(vec![[0, 0, 100, 0]]));
-    drive.bind_action(89, "pad.clear");
+    // pad.clear deletes a hit on the Pattern screen (176), so it is not a pad edit here.
     drive.bind_action(90, "pad.edit_only");
     drive.bind_action(91, "pad.volume");
     drive.tap(KeyCode::F(5), M::NONE);
     let pad = drive.app.pads.snapshot(0);
     let raw = drive.app.pads.pattern.clone();
+    // Backspace and H have Pattern screen roles (176): delete a hit and a coarser view.
     for (code, modifiers) in [
-        (KeyCode::Backspace, M::NONE),
         (KeyCode::Tab, M::NONE),
-        (KeyCode::Char('h'), M::NONE),
         (KeyCode::Char('m'), M::NONE),
         (KeyCode::Char('c'), M::CONTROL),
         (KeyCode::Char('x'), M::CONTROL),
@@ -99,7 +98,7 @@ fn overview_does_not_change_the_selected_pad() {
         assert!(frame.commands().is_empty(), "{code:?}");
         assert_eq!(drive.last_notice().text, "F2 opens Pads for pad edits.");
     }
-    for cc in 89..=91 {
+    for cc in 90..=91 {
         drive.bytes(PAD_PORT, &[0xb0, cc, 127]);
         assert!(drive.frame().commands().is_empty(), "CC {cc}");
     }
@@ -339,11 +338,11 @@ fn correction_help_shows_effective_undo_key_and_notice_names_action() {
             .app
             .pattern_help_groups(&drive.keymap, vec![], None, true)
             .into_iter()
-            .find(|group| group.name == "A1")
+            .find(|group| group.name == "STEP EDIT")
             .unwrap()
             .items
             .into_iter()
-            .find(|(_, label)| label == "restore")
+            .find(|(_, label)| label == "undo")
             .unwrap()
             .0
     };
@@ -365,24 +364,22 @@ fn correction_help_names_time_controls_and_pad_toggle() {
     drive.app.pads.pattern = Some(pattern(vec![]));
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    // pads = sounds: a pad key selects its row and toggles its hit at the time step (176).
+    drive.tap(KeyCode::Tab, M::NONE);
     let groups = drive
         .app
         .pattern_help_groups(&drive.keymap, vec![], None, true);
-    let step = groups
-        .iter()
-        .find(|group| group.name == "STEP EDIT")
-        .unwrap();
+    let step = groups.iter().find(|group| group.name == "STEP").unwrap();
     assert!(
         step.items
             .iter()
-            .any(|(key, label)| { label == "time step" && key.contains('J') && key.contains('L') })
+            .any(|(key, label)| { label == "step" && key.contains('J') && key.contains('L') })
     );
-    let target = groups.iter().find(|group| group.name == "TARGET").unwrap();
+    let pads = groups.iter().find(|group| group.name == "PADS").unwrap();
     assert!(
-        target
-            .items
+        pads.items
             .iter()
-            .any(|(key, label)| key == "pads" && label == "add/remove")
+            .any(|(key, label)| key == "Tab" && label == "pads = sounds")
     );
     let full = drive
         .app
@@ -629,7 +626,7 @@ fn step_correction_entry_and_cursor_keep_a1_unchanged() {
     let history = drive.app.history.len();
     drive.tap(KeyCode::Char('l'), M::NONE);
     assert_eq!(drive.app.pattern_view.cursor_cell, 1);
-    drive.tap(KeyCode::Char('o'), M::NONE);
+    drive.tap(KeyCode::PageDown, M::NONE);
     assert_eq!(drive.app.pads.bank, 1);
     assert_eq!(drive.app.pattern_view.cursor_cell, 1);
     drive.tap(KeyCode::Up, M::ALT);
@@ -672,7 +669,7 @@ fn step_correction_removes_one_hit_and_undo_restores_it() {
             .source,
         0
     );
-    drive.tap(KeyCode::Char('k'), M::NONE);
+    drive.tap(KeyCode::Down, M::NONE); // I/K select the row; the arrows pick the hit (176)
     assert_eq!(
         drive
             .app

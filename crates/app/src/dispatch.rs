@@ -304,6 +304,21 @@ impl App {
             {
                 self.toggle_step_edit();
             }
+            // The Pattern screen gives the Pads keys their pattern meaning: a coarser
+            // view, the hit at the cursor, the bar page and the row.
+            Action::PadModeNext if self.pattern_screen() => self.change_pattern_view(false),
+            Action::PadClear if self.pattern_screen() => self.delete_step_hit(),
+            Action::PatternRowDelete => self.ask_pattern_row_delete(),
+            Action::PadSelect(input::Dir::Up | input::Dir::Down) if self.pattern_screen() => {
+                self.move_pattern_row(
+                    if action == Action::PadSelect(input::Dir::Down) {
+                        1
+                    } else {
+                        -1
+                    },
+                    true,
+                );
+            }
             action
                 if self.pattern_view.overview
                     && super::pattern_view::is_pad_edit_action(action) =>
@@ -1546,6 +1561,9 @@ impl App {
             (self.pads.bank * PADS_PER_BANK + pad, pad)
         };
         if self.ask.is_some() {
+            return None;
+        }
+        if self.erase_pad_with_backspace(abs, !from_midi) {
             return None;
         }
         if sound == midi::PadSound::EditUnattempted && !self.pattern_view.edit {
@@ -2928,7 +2946,7 @@ impl App {
             if self.pattern_view.edit {
                 self.move_pattern_position(steps, false);
             } else {
-                self.move_pattern_row(steps);
+                self.move_pattern_row(steps, false);
             }
             return;
         }
@@ -3102,7 +3120,7 @@ impl App {
             StepTarget::List(ListTarget::PatternRow) => {
                 if self.pattern_view.overview && !self.transport_input_blocked() && !self.help_open
                 {
-                    self.move_pattern_row(steps);
+                    self.move_pattern_row(steps, true);
                 }
                 return;
             }
@@ -3299,6 +3317,7 @@ impl App {
         mods: &mut input::HeldModifiers,
     ) -> bool {
         let old = std::mem::replace(&mut self.notice_origin, Origin::Keyboard);
+        self.note_backspace_key(k, kitty);
         let quit = self.keyboard_event_inner(keymap, k, kitty, keys_down, held, mods);
         self.notice_origin = old;
         quit
@@ -3438,8 +3457,13 @@ impl App {
         } else {
             action
         };
-        // In Step Edit a Tab key selects the pads mode group
+        // In Step Edit a Tab key selects the pads mode group. On the Pattern screen, I and
+        // K select the row.
         let action = self.pattern_tab_key(&k, action);
+        let action = self.pattern_row_key(&k, action);
+        if self.pattern_bar_key(&k, action) {
+            return false;
+        }
         if kitty {
             match action {
                 Action::RecordMic(false) => return false,
@@ -3471,7 +3495,15 @@ impl App {
         } else {
             Some(action)
         };
-        action.is_some_and(|action| self.apply(action))
+        action.is_some_and(|action| {
+            let before = self.notice_mark();
+            let quit = self.apply(action);
+            // An action that says its own result keeps that notice in front.
+            if self.notice_mark() == before {
+                self.old_pattern_key_notice(keymap, &k);
+            }
+            quit
+        })
     }
 }
 

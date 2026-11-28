@@ -37,6 +37,9 @@ pub(super) fn describe(a: Action) -> String {
         Action::PatternPadsMode => {
             "Step Edit: pads = steps / pads = sounds; else the next panel block".into()
         }
+        Action::PatternRowDelete => {
+            "Pattern screen: clear the hits of the selected row after a question".into()
+        }
         Action::PadsStripToggle => "Pads: switch between the Sound and Rhythm strips.".into(),
         Action::PadsSourcePin => "Pads: pin the selected sample or follow pad playback.".into(),
         Action::PatternClear => "clear all of A1 after a question. Ctrl+Z restores.".into(),

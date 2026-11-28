@@ -789,6 +789,8 @@ pub enum Action {
     PatternStepEdit,
     /// Step Edit on the Pattern screen: pads = steps or pads = sounds.
     PatternPadsMode,
+    /// Pattern screen: asks, then removes all hits of the selected row.
+    PatternRowDelete,
     /// Asks, then empties A1 (98b).
     PatternClear,
     /// Settings screen: row up/down, value back/forward.
@@ -1022,6 +1024,7 @@ impl Action {
             "pattern.overview_empty_toggle" => Self::PatternOverviewEmptyToggle,
             "pattern.step_edit" => Self::PatternStepEdit,
             "pattern.pads_mode" => Self::PatternPadsMode,
+            "pattern.row_delete" => Self::PatternRowDelete,
             "pattern.clear" => Self::PatternClear,
             "pattern.param_prev" => Self::PatternParamPrev,
             "pattern.param_next" => Self::PatternParamNext,
@@ -1204,6 +1207,7 @@ pub fn short_label(action: &str) -> &'static str {
         "pattern.view_next" => "view>",
         "pattern.overview_empty_toggle" => "rows",
         "pattern.pads_mode" => "pads",
+        "pattern.row_delete" => "clrrow",
         "pattern.clear" => "clrA1",
         "pattern.bars" => "bars",
         "pattern.quantize" => "quant",
@@ -1967,6 +1971,12 @@ pub const ACTIONS: &[ActionInfo] = &[
     ActionInfo {
         name: "pattern.pads_mode",
         label: "Step Edit: pads = steps / pads = sounds",
+        group: Group::Pads,
+        knob: false,
+    },
+    ActionInfo {
+        name: "pattern.row_delete",
+        label: "clear the hits of a row (asks first)",
         group: Group::Pads,
         knob: false,
     },
@@ -2944,6 +2954,14 @@ impl HeldModifiers {
     }
 }
 
+/// One layer of the keymap: the place an entry of a keymap file lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Layer {
+    Global,
+    Edit,
+    Screen(Screen),
+}
+
 pub struct Keymap {
     /// `None` is an explicit `none` of the keymap: it runs nothing and blocks the Shift
     /// and Tab fallbacks, unlike a chord that no entry names.
@@ -2955,6 +2973,8 @@ pub struct Keymap {
     owner_global_enter: Option<Option<Action>>,
     owner_edit_enter: Option<Option<Action>>,
     owner_screen_enter: HashMap<Screen, Option<Action>>,
+    /// The entries of the owner's file over the shipped keymap (64).
+    owner: std::collections::HashSet<(Layer, Chord)>,
     default_velocity: f32,
     shift_velocity: f32,
 }
@@ -2969,6 +2989,7 @@ impl Keymap {
             owner_global_enter: None,
             owner_edit_enter: None,
             owner_screen_enter: HashMap::new(),
+            owner: Default::default(),
             default_velocity: 80.0 / 127.0,
             shift_velocity: 1.0,
         };
@@ -2976,6 +2997,7 @@ impl Keymap {
         k.owner_global_enter = None;
         k.owner_edit_enter = None;
         k.owner_screen_enter.clear();
+        k.owner.clear();
         Ok((k, warnings))
     }
 
@@ -3002,43 +3024,53 @@ impl Keymap {
                 *v = n.clamp(1, 127) as f32 / 127.0;
             }
         }
-        let mut section =
-            |name: &str, table: Option<&toml::Value>, map: &mut HashMap<Chord, Option<Action>>| {
-                for (key, action) in table.and_then(|v| v.as_table()).into_iter().flatten() {
-                    let chord = match parse_chord(key) {
-                        Ok(chord) => chord,
-                        Err(e) => {
-                            warnings.push(format!("keymap [{name}] {key}: {e}"));
-                            continue;
-                        }
-                    };
-                    match action.as_str() {
-                        // `none` is remembered, not removed: it blocks the fallback of
-                        // the shifted twin; a later overlay may bind the key again
-                        Some("none") => {
-                            map.insert(chord, None);
-                        }
-                        a => match a.and_then(Action::parse) {
-                            Some(action) => {
-                                map.insert(chord, Some(action));
-                            }
-                            // a binding to nothing is named, not skipped quietly (71)
-                            None => warnings.push(format!(
-                                "keymap [{name}] {key}: no such action {}",
-                                a.unwrap_or("(not a name)")
-                            )),
-                        },
+        let mut owner = std::mem::take(&mut self.owner);
+        let mut section = |layer: Layer,
+                           name: &str,
+                           table: Option<&toml::Value>,
+                           map: &mut HashMap<Chord, Option<Action>>| {
+            for (key, action) in table.and_then(|v| v.as_table()).into_iter().flatten() {
+                let chord = match parse_chord(key) {
+                    Ok(chord) => chord,
+                    Err(e) => {
+                        warnings.push(format!("keymap [{name}] {key}: {e}"));
+                        continue;
                     }
+                };
+                owner.insert((layer, chord));
+                match action.as_str() {
+                    // `none` is remembered, not removed: it blocks the fallback of
+                    // the shifted twin; a later overlay may bind the key again
+                    Some("none") => {
+                        map.insert(chord, None);
+                    }
+                    a => match a.and_then(Action::parse) {
+                        Some(action) => {
+                            map.insert(chord, Some(action));
+                        }
+                        // a binding to nothing is named, not skipped quietly (71)
+                        None => warnings.push(format!(
+                            "keymap [{name}] {key}: no such action {}",
+                            a.unwrap_or("(not a name)")
+                        )),
+                    },
                 }
-            };
-        section("global", t.get("global"), &mut self.global);
-        section("edit", t.get("edit"), &mut self.edit);
+            }
+        };
+        section(Layer::Global, "global", t.get("global"), &mut self.global);
+        section(Layer::Edit, "edit", t.get("edit"), &mut self.edit);
         let screens_t = t.get("screens");
         for screen in Screen::ALL {
             let name = screen.key();
             let map = self.screens.entry(screen).or_default();
-            section(name, screens_t.and_then(|s| s.get(name)), map);
+            section(
+                Layer::Screen(screen),
+                name,
+                screens_t.and_then(|s| s.get(name)),
+                map,
+            );
         }
+        self.owner = owner;
         let enter = |table: Option<&toml::Value>| {
             table
                 .and_then(|table| table.get("Enter"))
@@ -3233,6 +3265,29 @@ impl Keymap {
     /// Unlike resolution, this does not use Shift or Tab fallback or change action steps.
     pub fn binding_for(&self, screen: Screen, editing: bool, key: &str) -> Option<Option<Action>> {
         self.entry(screen, editing, parse_chord(key).ok()?).copied()
+    }
+
+    /// Whether the file of the owner binds `key` where it acts: the first of the edit,
+    /// screen and global layers that names the chord comes from that file.
+    pub fn owner_binds(&self, screen: Screen, editing: bool, key: &str) -> bool {
+        let Ok(chord) = parse_chord(key) else {
+            return false;
+        };
+        for layer in editing
+            .then_some(Layer::Edit)
+            .into_iter()
+            .chain([Layer::Screen(screen), Layer::Global])
+        {
+            let bound = match layer {
+                Layer::Global => self.global.get(&chord),
+                Layer::Edit => self.edit.get(&chord),
+                Layer::Screen(at) => self.screens.get(&at).and_then(|map| map.get(&chord)),
+            };
+            if bound.is_some() {
+                return self.owner.contains(&(layer, chord));
+            }
+        }
+        false
     }
 
     /// Keys of an action in the edit layer, for the help line of the edit mode.

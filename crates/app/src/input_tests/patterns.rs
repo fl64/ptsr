@@ -7640,7 +7640,7 @@ fn global_pattern_undo_refuses_a_newer_swap_until_normal_undo_restores_addresses
                 .front()
                 .unwrap()
                 .text
-                .contains("normal Undo first")
+                .contains("the newer swap comes first")
         );
         completed_pass_undo(&mut drive, source);
         assert_eq!(drive.app.history.len(), 1);

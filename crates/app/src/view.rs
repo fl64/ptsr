@@ -412,6 +412,7 @@ impl App {
                 crate::destroy::Act::ClearCuts => "remove",
                 crate::destroy::Act::TrimSilence => "trim",
                 crate::destroy::Act::AssignOrder => "switch",
+                crate::destroy::Act::ClearPatternRow(_) => "clear",
                 _ => "replace",
             },
         };
@@ -1397,56 +1398,116 @@ impl App {
             if !compact && !absent {
                 clock.items.push(item(&[Action::HelpToggle], "marks"));
             }
-            let bank_keys = [Action::BankPrev, Action::BankNext]
-                .into_iter()
-                .filter_map(|action| {
-                    self.help_bindings(keymap, action)
-                        .into_iter()
-                        .min_by_key(String::len)
-                })
-                .collect::<Vec<_>>();
-            let bank = (
-                if bank_keys.is_empty() {
-                    "none".into()
-                } else {
-                    bank_keys.join("/")
-                },
-                "bank".into(),
+            // PageUp and PageDown turn banks on the Pattern screen; U and O move a bar.
+            let bank_of = |page: bool| {
+                let keys = [Action::BankPrev, Action::BankNext]
+                    .into_iter()
+                    .flat_map(|action| self.help_bindings(keymap, action))
+                    .filter(|key| key.starts_with("Pg") == page)
+                    .collect::<Vec<_>>()
+                    .join("/");
+                if keys.is_empty() { "none".into() } else { keys }
+            };
+            let bank = (bank_of(true), "bank".into());
+            // The arrows twin the letters on Pads. On the Pattern screen I and K select
+            // the row: only the arrows keep the role they share with the letters.
+            let param = |arrows: bool| {
+                let keys = [Action::ParamPrev, Action::ParamNext]
+                    .into_iter()
+                    .flat_map(|action| self.help_bindings(keymap, action))
+                    .filter(|key| matches!(key.as_str(), "↑" | "↓") == arrows)
+                    .collect::<Vec<_>>()
+                    .join("/");
+                if keys.is_empty() { "none".into() } else { keys }
+            };
+            // The Alt arrows still change the view for one release: the help names Y and H.
+            let plain = |action: Action| {
+                let all = self.help_bindings(keymap, action);
+                let keys = all
+                    .iter()
+                    .filter(|key| !key.contains('+'))
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("/");
+                if keys.is_empty() { all.join("/") } else { keys }
+            };
+            let view = (
+                format!(
+                    "{}/{}",
+                    // H, the pad mode key, is the coarser view on the Pattern screen (176).
+                    if plain(Action::PadModeNext).is_empty() {
+                        plain(Action::PatternViewPrev)
+                    } else {
+                        plain(Action::PadModeNext)
+                    },
+                    plain(Action::PatternViewNext)
+                ),
+                "view".into(),
             );
+            let edit_value = |up: bool| Action::EditValue { up, fine: false };
             if self.pattern_view.edit {
+                let steps = self.pattern_view.pads_steps;
+                let pad_mode = if steps {
+                    "pads = steps"
+                } else {
+                    "pads = sounds"
+                };
+                if self.input_sources.last_is_smc() {
+                    return vec![
+                        tui::HelpGroup {
+                            name: "STEP EDIT",
+                            items: vec![
+                                ("P1".into(), "leave".into()),
+                                ("P2".into(), "undo".into()),
+                            ],
+                        },
+                        tui::HelpGroup {
+                            name: "STEP",
+                            items: vec![
+                                ("E1".into(), "step".into()),
+                                ("◀ ▶".into(), "bar".into()),
+                                ("P14 P15".into(), "event".into()),
+                            ],
+                        },
+                        tui::HelpGroup {
+                            name: "PADS",
+                            items: vec![
+                                ("pads".into(), pad_mode.into()),
+                                ("PAD BANK+P11".into(), "erase hits".into()),
+                            ],
+                        },
+                    ];
+                }
                 return vec![
                     tui::HelpGroup {
                         name: "STEP EDIT",
                         items: vec![
-                            item(&[Action::PatternStepEdit, Action::Back], "leave"),
                             item(
-                                &[
-                                    Action::EditValue {
-                                        up: false,
-                                        fine: false,
-                                    },
-                                    Action::EditValue {
-                                        up: true,
-                                        fine: false,
-                                    },
-                                ],
-                                "time step",
+                                &[Action::PadEdit, Action::PatternStepEdit, Action::Back],
+                                "leave",
                             ),
+                            item(&[Action::Undo], "undo"),
+                        ],
+                    },
+                    // The pads mode comes before the step keys: a narrow footer keeps it.
+                    tui::HelpGroup {
+                        name: "PADS",
+                        items: vec![
+                            item(&[Action::PatternPadsMode], pad_mode),
+                            item(&[Action::PadClear], "delete hit"),
+                            item(&[Action::PatternRowDelete], "clear row"),
                         ],
                     },
                     tui::HelpGroup {
-                        name: "TARGET",
+                        name: "STEP",
                         items: vec![
-                            bank,
-                            ("pads".into(), "add/remove".into()),
-                            item(&[Action::ParamPrev, Action::ParamNext], "event"),
-                        ],
-                    },
-                    tui::HelpGroup {
-                        name: "A1",
-                        items: vec![
-                            item(&[Action::Undo], "restore"),
-                            item(&[Action::PatternViewPrev, Action::PatternViewNext], "view"),
+                            item(&[edit_value(false), edit_value(true)], "step"),
+                            (param(false), "row".into()),
+                            if steps {
+                                (bank_of(false), "bar".into())
+                            } else {
+                                (param(true), "event".into())
+                            },
                         ],
                     },
                 ];
@@ -1458,9 +1519,9 @@ impl App {
                     if absent {
                         item(&[Action::PatternControls], "setup")
                     } else {
-                        item(&[Action::PatternStepEdit], "edit")
+                        item(&[Action::PadEdit, Action::PatternStepEdit], "edit")
                     },
-                    item(&[Action::PatternViewPrev, Action::PatternViewNext], "view"),
+                    view,
                 ],
             };
             if compact || absent {
@@ -1470,6 +1531,7 @@ impl App {
                 pattern,
                 tui::HelpGroup {
                     name: "BANK",
+                    // U/O bar paging is named in the detail line; F1 lists it too.
                     items: vec![
                         bank,
                         item(
