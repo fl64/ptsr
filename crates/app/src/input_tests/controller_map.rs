@@ -678,8 +678,9 @@ fn a_knob_without_a_role_shows_no_name() {
             !shown.iter().any(|label| label.contains("swing")),
             "{shown:?}"
         );
+        // Change 177 gives knob 6 the record quantize on the Pattern screen.
         let knob_6 = shown.iter().find(|label| label.starts_with("e6")).unwrap();
-        assert!(knob_6.contains('-'), "{knob_6}");
+        assert!(knob_6.contains("quantize"), "{knob_6}");
         drive.tap(KeyCode::Esc, M::NONE);
         drive.tap(KeyCode::Esc, M::NONE);
         drive.tap(KeyCode::F(6), M::NONE);
