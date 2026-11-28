@@ -73,11 +73,12 @@ checks in [LIVE-CHECKS.md](../LIVE-CHECKS.md). Planned names do not have OpenSpe
 | `repo-fast-checks` | Merged in [PR #15](https://github.com/fl64/ptsr/pull/15). `master` requires Rust for merge. | None for sampler behavior. |
 | 88 `ui-confirm` | Active on `88-ui-confirm`. Automated keyboard and MIDI checks pass. | Check Enter and a learned button on the physical controller. |
 | `denormals` | Planned in a separate branch | Review the silence render and callback measurements. Keep 94a open. |
-| `pattern-screen-layout` | Active as change 174, [pattern track](UI-UX.md#31-pattern-track) step 1 | Check the F5 screen, live record and the empty state at both sizes. |
-| `pattern-setup-line` | Planned as 175, pattern track step 2 | Check setup focus with `N` and the SMC-PAD setup knobs on F5. |
-| `pattern-step-input` | Planned as 176, pattern track step 3 | Check pads = steps, pads = sounds, the keys and one undo. Listen to the step render. |
-| `pattern-smc` | Planned as 177, pattern track step 4 | Check the six pattern routes on the physical SMC-PAD. |
-| `help-tasks` | Planned as 178, pattern track step 5 | Check that F1 opens on the tasks of the current screen. |
+| `pattern-screen-layout` | Merged and archived as change 174, [pattern track](UI-UX.md#31-pattern-track) step 1 | Check the F5 screen, live record and the empty state at both sizes. |
+| `pattern-setup-line` | 175, in the 175–179 batch PR | Check setup focus with `N` and the SMC-PAD setup knobs on F5. |
+| `pattern-step-input` | 176, in the 175–179 batch PR | Check pads = steps, pads = sounds, the keys and one undo. Listen to the step render. |
+| `pattern-smc` | 177, in the 175–179 batch PR | Check the knob pairs, the actions view and the six pattern routes on the physical SMC-PAD. |
+| `help-tasks` | 178, in the 175–179 batch PR | Check that F1 opens on the tasks of the current screen. |
+| `knob-roles` | 179, in the 175–179 batch PR | Check that knob 1 selects and knobs 2–7 change values on every screen. |
 | `pads-source-view` | Active as change 139. See [the Pads strip plan](UI-UX.md#32-pads-source-view-change-139). | Check positions, sample rows, and the rhythm strip at both sizes. |
 | `compact-help` | Planned | Check one-row help, full help, and the setting at both sizes. |
 | `key-consistency` | Planned | Check bank keys, Files folder-up, and moved-key notices. |

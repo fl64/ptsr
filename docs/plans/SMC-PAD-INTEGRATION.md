@@ -151,7 +151,7 @@ Remove the global roles for project scroll, tempo and bank selection from knobs 
 
 Put tempo on the Pattern transport page with swing, quantize and length.
 The A1 actions use P6 `tap` for Tap Tempo. The keyboard uses Alt+B.
-The pattern track moves tap tempo to `B` on the pattern screen (§2.5).
+Tap tempo stays on Alt+B: `B` is a pad key of the left half (176).
 Files, Chop and Settings have no tempo knob.
 While ptsr Note Repeat is on, bank 1 knobs 1–4 use RATE, SWING, TEMPO and LATCH.
 These roles follow the printed labels. Keep this override tied to change 100.
@@ -254,7 +254,8 @@ It uses the same model as the keyboard.
 - **Pads:** the pads play sounds. In step edit, the pads are steps or sounds, as on the keyboard.
   Step edit is a latched mode with its badge. P1 Back ends it.
 - **Actions view:** `step`, `steps / sounds`, `grid -` and `grid +` (one row), `record`,
-  `erase`, `clear`, `tap`, `metro` and `rows`. Setup has no cell, because the knobs change it.
+  `erase`, `clear`, `tap`, `metro`, `rows`, `next hit` and `count-in`. Setup has no cell, because the knobs change it.
+  `steps / sounds` is grey outside Step Edit. `next hit` selects the next hit of a cell in Step Edit.
 - **LEFT / RIGHT:** bar pages.
 - **Knobs, bank 1, in pairs on one row:**
 
@@ -265,11 +266,10 @@ It uses the same model as the keyboard.
 | Second | 3 Bars | 4 Tempo |
 | Bottom | 1 Step position | 2 Row |
 
-In pads = steps, knob 2 selects the row (owner default, 2026-11-27).
+In Step Edit, knob 2 selects the row (owner default, 2026-11-27). Outside Step Edit,
+knobs 1 and 2 both select the row.
 
-Count-in has a keyboard path on the setup line, but no knob and no cell in the list above.
-The reach test fails without a controller path. The `pattern-smc` design adds a `count-in`
-cell in a free place of the actions view, or gives another path.
+Count-in stays at one bar (owner decision, 2026-11-28). The `count-in` cell only shows «1 bar».
 
 Write six full routes in `docs/CONTROLLER-PATHS.md` for the keyboard and the SMC-PAD.
 The routes are: record a beat, write four kicks, add a ghost snare, delete a hit,
