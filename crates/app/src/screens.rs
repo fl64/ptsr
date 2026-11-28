@@ -104,6 +104,9 @@ enum Mode {
     PatternStepTarget,
     PatternStepAdd,
     PatternStepSafety,
+    PatternStepSteps,
+    PatternStepSounds,
+    PatternStepFinePage,
     PatternErasePads,
     PitchGateOff,
     PitchGateA1,
@@ -215,6 +218,9 @@ impl Mode {
         Self::PatternStepTarget,
         Self::PatternStepAdd,
         Self::PatternStepSafety,
+        Self::PatternStepSteps,
+        Self::PatternStepSounds,
+        Self::PatternStepFinePage,
         Self::PatternErasePads,
         Self::PitchGateOff,
         Self::PitchGateA1,
@@ -326,6 +332,9 @@ impl Mode {
             Self::PatternStepTarget => "pattern-step-target",
             Self::PatternStepAdd => "pattern-step-add",
             Self::PatternStepSafety => "pattern-step-safety",
+            Self::PatternStepSteps => "pattern-step-steps",
+            Self::PatternStepSounds => "pattern-step-sounds",
+            Self::PatternStepFinePage => "pattern-step-fine-page",
             Self::PatternErasePads => "pattern-erase-pads",
             Self::PitchGateOff => "pitch-gate-off",
             Self::PitchGateA1 => "pitch-gate-a1",
@@ -375,6 +384,9 @@ impl Mode {
             | Self::PatternStepTarget
             | Self::PatternStepAdd
             | Self::PatternStepSafety
+            | Self::PatternStepSteps
+            | Self::PatternStepSounds
+            | Self::PatternStepFinePage
             | Self::PatternErasePads
             | Self::PatternControls
             | Self::Tone
@@ -547,6 +559,9 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pattern-step-target",
                         "pattern-step-add",
                         "pattern-step-safety",
+                        "pattern-step-steps",
+                        "pattern-step-sounds",
+                        "pattern-step-fine-page",
                         "pattern-erase-pads",
                         "pitch-gate-off",
                         "pitch-gate-a1",
@@ -1081,7 +1096,10 @@ fn fixture(case: Case, now: Instant) -> App {
         | Mode::PatternStepCursor
         | Mode::PatternStepTarget
         | Mode::PatternStepAdd
-        | Mode::PatternStepSafety => add_pattern_step(&mut app, case.mode),
+        | Mode::PatternStepSafety
+        | Mode::PatternStepSteps
+        | Mode::PatternStepSounds
+        | Mode::PatternStepFinePage => add_pattern_step(&mut app, case.mode),
         Mode::PatternErasePads => {
             add_pattern_view(&mut app, Mode::PatternViewMultiple);
             app.apply(Action::PatternErase);
@@ -1225,8 +1243,10 @@ fn add_pattern_step(app: &mut App, mode: Mode) {
         _ => add_pattern_overview(app, Mode::PatternOverviewOffGrid),
     }
     app.pattern_view.edit = true;
-    // these fixtures show pads = sounds: a pad is a row and the cursor is the cell
-    app.pattern_view.pads_steps = false;
+    // pads = steps is the default of Step Edit; the older fixtures show pads = sounds,
+    // where a pad is a row and the cursor is the cell
+    app.pattern_view.pads_steps =
+        matches!(mode, Mode::PatternStepSteps | Mode::PatternStepFinePage);
     app.pattern_view.cursor_visited = true;
     app.pattern_view.cursor_cell = match mode {
         Mode::PatternStepEmpty => 3,
@@ -1251,9 +1271,19 @@ fn add_pattern_step(app: &mut App, mode: Mode) {
             .hits
             .push([240, 4, 90, 0]);
     }
-    if mode == Mode::PatternStepSafety {
+    if matches!(
+        mode,
+        Mode::PatternStepSafety | Mode::PatternStepSteps | Mode::PatternStepSounds
+    ) {
+        // a row with a long name
         app.pads.bank = 1;
         app.pads.selected = 4;
+    }
+    if mode == Mode::PatternStepFinePage {
+        // 1/32: half a bar is one page at 80 columns
+        for _ in 0..2 {
+            app.pattern_view.division.change(true);
+        }
     }
 }
 
@@ -1625,7 +1655,10 @@ fn check_frame(case: Case, buffer: &Buffer) {
         | Mode::PatternStepCursor
         | Mode::PatternStepTarget
         | Mode::PatternStepAdd
-        | Mode::PatternStepSafety => require("[STEP EDIT]"),
+        | Mode::PatternStepSafety => require("[STEP · pads = sounds]"),
+        Mode::PatternStepSteps => require("[STEP · pads = steps of rec-20261031-200404"),
+        Mode::PatternStepSounds => require("[STEP · pads = sounds]"),
+        Mode::PatternStepFinePage => require("[STEP · pads = steps of kick]"),
         Mode::Help
         | Mode::HelpKeys
         | Mode::PatternHelp
@@ -2749,6 +2782,9 @@ L="none"
                     | Mode::PatternStepTarget
                     | Mode::PatternStepAdd
                     | Mode::PatternStepSafety
+                    | Mode::PatternStepSteps
+                    | Mode::PatternStepSounds
+                    | Mode::PatternStepFinePage
             ) && !app
                 .pattern_record_state()
                 .is_some_and(|state| state.phase != engine::capture::Phase::Idle)
@@ -3191,7 +3227,10 @@ L="none"
                     .chunks(size.0 as usize)
                     .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
                     .collect::<Vec<_>>();
-                assert!(rows.iter().any(|row| row.contains("[STEP EDIT]")));
+                assert!(
+                    rows.iter()
+                        .any(|row| row.contains("[STEP · pads = sounds]"))
+                );
                 assert!(rows.iter().any(|row| row.contains("F5 PATTERN")));
                 if mode == Mode::PatternStepSafety {
                     assert!(
@@ -3215,6 +3254,79 @@ L="none"
             .unwrap();
         let case = missing.remove(gone);
         assert!(validate(&missing).unwrap_err().contains(&case.name()));
+    }
+
+    /// Scenario "Step Edit badge and pad keys show the pads mode".
+    #[test]
+    fn step_edit_badge_and_pad_keys_show_the_pads_mode() {
+        let keymap = Keymap::from_toml(DEFAULT_KEYMAP).unwrap().0;
+        // The header line and the row over the steps, each with runs of spaces as one.
+        let lines = |mode: Mode, size: (u16, u16)| -> (String, String) {
+            let case = Case {
+                screen: Screen::Pads,
+                mode,
+                size,
+            };
+            let (_, buffer) = render(case, &keymap);
+            let rows: Vec<String> = buffer
+                .content()
+                .chunks(size.0 as usize)
+                .map(|row| {
+                    row.iter()
+                        .map(|cell| cell.symbol())
+                        .collect::<String>()
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .collect();
+            let title = rows
+                .iter()
+                .position(|row| row.contains("F5 PATTERN"))
+                .unwrap();
+            (rows[title].clone(), rows[title + 1].clone())
+        };
+        for size in SIZES {
+            let long = if size.0 == 80 {
+                "[STEP · pads = steps of rec-20261031-200404 20…]"
+            } else {
+                "[STEP · pads = steps of rec-20261031-200404 20 minute take]"
+            };
+            let (title, over) = lines(Mode::PatternStepSteps, size);
+            assert!(
+                title.contains(long) && title.contains("F5 PATTERN"),
+                "{size:?}: {title}"
+            );
+            assert!(
+                over.ends_with("1 2 3 4 Q W E R A S D F Z X C V"),
+                "{size:?}: {over}"
+            );
+            let (title, over) = lines(Mode::PatternStepSounds, size);
+            assert!(
+                title.contains("[STEP · pads = sounds]"),
+                "{size:?}: {title}"
+            );
+            assert!(
+                over.ends_with("1 · · · 2 · · · 3 · · · 4 · · ·"),
+                "{size:?}: {over}"
+            );
+            let (title, over) = lines(Mode::PatternStepFinePage, size);
+            assert!(
+                title.contains("[STEP · pads = steps of kick]"),
+                "{size:?}: {title}"
+            );
+            let beyond = if size.0 == 80 {
+                // half a bar: one page of 16 cells
+                String::new()
+            } else {
+                // one bar of 32 cells: the pads reach the first 16
+                " ·".repeat(16)
+            };
+            assert!(
+                over.ends_with(&format!("1 2 3 4 Q W E R A S D F Z X C V{beyond}")),
+                "{size:?}: {over}"
+            );
+        }
     }
 
     /// Scenario "Pattern key names its destination".

@@ -10,6 +10,8 @@ fn view(rows: Vec<Vec<PatternCell>>, beat_cells: usize, total: usize) -> Pattern
         status: "Stopped".into(),
         length: "1 bar  120 BPM".into(),
         mode: None,
+        mode_name: None,
+        pads_steps: false,
         state_label: None,
         next: None,
         rows,
@@ -238,6 +240,66 @@ fn step_cursor_shows_one_time_across_pad_rows() {
         for y in [1, 2, 3] {
             assert_eq!(buffer[(cursor, y)].bg, CYAN);
             assert_eq!(buffer[(cursor, y)].fg, PLATE);
+        }
+    }
+}
+
+/// Scenario "Step Edit badge and pad keys show the pads mode".
+#[test]
+fn step_edit_badge_and_pad_keys_show_the_pads_mode() {
+    let keys = [
+        "1", "2", "3", "4", "Q", "W", "E", "R", "A", "S", "D", "F", "Z", "X", "C", "V",
+    ];
+    for (width, height) in [(80u16, 26u16), (120, 40)] {
+        let (page, label) = overview_page_layout(width as usize, 4, 16);
+        let mut shown = view(vec![vec![PatternCell::default(); page]; 128], 4, 16);
+        shown.editing = true;
+        // pads = steps on a row with a long name: at 80 columns the name ends with an
+        // ellipsis at a word boundary, at 120 columns the whole badge fits
+        shown.mode = Some("STEP · pads = steps of".into());
+        shown.mode_name = Some("rec-20261031-200404 20 minute take of the hats".into());
+        shown.pads_steps = true;
+        let buffer = draw(width, height, &idle_pads(), &shown);
+        let line = row(&buffer, 0);
+        let kept = if width == 80 {
+            "[STEP · pads = steps of rec-20261031-200404 20…]"
+        } else {
+            "[STEP · pads = steps of rec-20261031-200404 20 minute take of the hats]"
+        };
+        assert!(
+            line.contains(kept) && line.contains("F5 PATTERN"),
+            "{width}x{height}: {line}"
+        );
+        assert_eq!(line.chars().count(), usize::from(width));
+        for (index, key) in keys.iter().enumerate() {
+            assert_eq!(
+                buffer[(center(label, width as usize, page, index), 1)].symbol(),
+                *key,
+                "{width}x{height}, pad {key}"
+            );
+        }
+        // a short name stays whole
+        shown.mode_name = Some("kick".into());
+        let buffer = draw(width, height, &idle_pads(), &shown);
+        assert!(
+            row(&buffer, 0).contains("[STEP · pads = steps of kick]"),
+            "{width}x{height}"
+        );
+        // pads = sounds shows the beat numbers again
+        shown.mode = Some("STEP · pads = sounds".into());
+        shown.mode_name = None;
+        shown.pads_steps = false;
+        let buffer = draw(width, height, &idle_pads(), &shown);
+        assert!(
+            row(&buffer, 0).contains("[STEP · pads = sounds]"),
+            "{width}x{height}"
+        );
+        for (index, mark) in [(0, "1"), (1, "·"), (4, "2"), (5, "·"), (12, "4")] {
+            assert_eq!(
+                buffer[(center(label, width as usize, page, index), 1)].symbol(),
+                mark,
+                "{width}x{height}, cell {index}"
+            );
         }
     }
 }

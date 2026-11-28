@@ -611,6 +611,9 @@ impl super::App {
             status: String::new(),
             length: String::new(),
             mode: self.pattern_mode_badge(recording),
+            mode_name: (self.pattern_view.edit && self.pattern_view.pads_steps)
+                .then(|| self.pattern_row_name(self.pads.selected_abs())),
+            pads_steps: self.pattern_view.edit && self.pattern_view.pads_steps,
             detail: None,
             setup: String::new(),
             setup_focus: false,
@@ -810,11 +813,7 @@ impl super::App {
             }
             many => format!("{} hits", many.len()),
         };
-        let name = view
-            .names
-            .get(selected)
-            .filter(|name| name.as_str() != "empty")
-            .map_or_else(|| format!("pad {}", selected + 1), Clone::clone);
+        let name = self.pattern_row_name(selected);
         if let Some(row) = self.pattern_panel {
             let (limit, refused) = self.pattern_controls_restriction(row);
             let keys = [
@@ -876,11 +875,24 @@ impl super::App {
         view
     }
 
+    /// The name of the row of pad `abs`: the pad name, or its number on an empty pad.
+    fn pattern_row_name(&self, abs: usize) -> String {
+        if self.pads.file[abs].is_some() {
+            super::pad_name(&self.pads, abs)
+        } else {
+            format!("pad {}", abs + 1)
+        }
+    }
+
     /// The mode badge of the Pattern screen header.
     fn pattern_mode_badge(&self, recording: Option<engine::capture::Snapshot>) -> Option<String> {
         use engine::capture::Phase;
         if self.pattern_view.edit {
-            return Some("STEP EDIT".into());
+            return Some(if self.pattern_view.pads_steps {
+                "STEP · pads = steps of".into()
+            } else {
+                "STEP · pads = sounds".into()
+            });
         }
         if self.pattern_panel.is_some() {
             return Some("SETUP".into());

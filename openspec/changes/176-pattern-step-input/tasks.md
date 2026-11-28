@@ -7,7 +7,7 @@
 - [ ] 1.5 Bind Y, B and Ctrl+Backspace in `config/keymap.toml`. Add `pattern.row_delete` with its question.
 - [ ] 1.6 Show moved-key notices for Alt+E, Alt+N, Alt+B, Alt+Up, Alt+Down, Alt+Z and F7 unless the owner keymap binds them.
 - [ ] 1.7 Use one time-ordered history for Ctrl+Z and Ctrl+Y on the Pattern screen. Name the newer edit in a refusal.
-- [ ] 1.8 Show the pads mode badge and the pad keys over the steps.
+- [x] 1.8 Show the pads mode badge and the pad keys over the steps.
 
 ## 2. Tests
 
@@ -19,7 +19,7 @@
   - «Step Edit badge and pad keys show the pads mode», «Step Edit help follows the pads mode» and «SMC-PAD pads write steps in Step Edit».
 - [ ] 2.2 Update the tests of the modified scenarios: entry keys, contextual keys, view keys, the pads = sounds add and row target, and the selected position.
 - [ ] 2.3 Offline render test «Pads as steps beat plays on its steps» with `renders/176-pattern-steps.wav` and the automatic checks.
-- [ ] 2.4 Catalogue fixtures at 80x26 and 120x40: `pads-pattern-step-steps`, `pads-pattern-step-sounds` and `pads-pattern-step-fine-page`.
+- [x] 2.4 Catalogue fixtures at 80x26 and 120x40: `pads-pattern-step-steps`, `pads-pattern-step-sounds` and `pads-pattern-step-fine-page`.
 - [x] 2.5 Add pads = steps and pads = sounds to the mode walker in `crates/app/src/input_tests/controller_reach.rs`.
 - [ ] 2.6 Add the keymap consistency entries: `pattern.row_delete` ends in `delete`. Tab in Step Edit selects the pads mode group.
 
