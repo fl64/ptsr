@@ -15,16 +15,21 @@ concurrency:
   group: rust-${{github.event.pull_request.number || github.sha}}
   cancel-in-progress: true
 
+env:
+  HEAD_REF: ${{github.event.pull_request.head.sha || github.sha}}
+  NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz
+
 jobs:
-  rust:
-    name: Rust
+  scope:
+    name: Find the checks
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
+    outputs:
+      scope: ${{steps.scope.outputs.scope}}
     steps:
-      - name: Read the pull request head
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{github.event.pull_request.head.sha || github.sha}}
+          ref: ${{env.HEAD_REF}}
           fetch-depth: 0
           persist-credentials: false
       - name: Find the paths that need Rust checks
@@ -34,44 +39,174 @@ jobs:
           HEAD_SHA: ${{github.event.pull_request.head.sha}}
         run: |
           python3 -B -m unittest discover -s scripts -p test_ci_code_changed.py
-          if [ -z "$BASE_SHA" ]; then echo rust=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$BASE_SHA" ]; then echo scope=full >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 -B scripts/ci_code_changed.py --base "$BASE_SHA" --head "$HEAD_SHA"
+
+  # Only the scenario coverage test reads openspec/, so a spec change runs it alone.
+  spec:
+    name: Scenario coverage
+    needs: scope
+    if: needs.scope.outputs.scope == 'spec'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{env.HEAD_REF}}
+          persist-credentials: false
       - name: Install Rust system libraries
-        if: steps.scope.outputs.rust == 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
-      - name: Cache Rust
-        if: steps.scope.outputs.rust == 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - name: Install test tools
-        if: steps.scope.outputs.rust == 'true'
-        run: |
-          curl --fail --location --silent --show-error --retry 3 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz | sudo tar -xz -C /usr/local/bin cargo-nextest
-          curl --fail --location --silent --show-error --retry 3 https://github.com/go-task/task/releases/download/v3.40.1/task_linux_amd64.tar.gz | sudo tar -xz -C /usr/local/bin task
-          cargo install cargo-deny --version 0.20.2 --locked
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Test check scripts
+        run: python3 -B -m unittest discover -s scripts -p 'test_*.py'
+      - name: Check scenario coverage
+        run: cargo test -p ptsr --test scenarios
+
+  build:
+    name: Build tests
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{env.HEAD_REF}}
+          persist-credentials: false
+      - name: Install Rust system libraries
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Install nextest
+        run: curl --fail --location --silent --show-error --retry 3 "$NEXTEST_URL" | sudo tar -xz -C /usr/local/bin cargo-nextest
+      - name: Build the test archive
+        run: cargo nextest archive --workspace --archive-file nextest.tar.zst
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nextest
+          path: nextest.tar.zst
+          retention-days: 1
+
+  # The same tests as `task test:full`, in three parts from one build.
+  test:
+    name: Tests ${{matrix.part}}/3
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{env.HEAD_REF}}
+          persist-credentials: false
+      - name: Install Rust system libraries
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
+      - name: Install nextest
+        run: curl --fail --location --silent --show-error --retry 3 "$NEXTEST_URL" | sudo tar -xz -C /usr/local/bin cargo-nextest
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nextest
+      - name: Run tests, part ${{matrix.part}}
+        run: cargo nextest run --archive-file nextest.tar.zst --workspace-remap . --partition count:${{matrix.part}}/3
+
+  # The catalogue tests also run in the parts above; this job keeps the named check.
+  screens:
+    name: Screen catalogue
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{env.HEAD_REF}}
+          persist-credentials: false
+      - name: Install Rust system libraries
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
+      - name: Install nextest
+        run: curl --fail --location --silent --show-error --retry 3 "$NEXTEST_URL" | sudo tar -xz -C /usr/local/bin cargo-nextest
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nextest
+      - name: Check screen catalogue
+        run: cargo nextest run --archive-file nextest.tar.zst --workspace-remap . -E 'test(screens::tests::)' --no-capture
+
+  lint:
+    name: Format, warnings and licenses
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{env.HEAD_REF}}
+          persist-credentials: false
+      - name: Install Rust system libraries
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version 0.20.2 --locked
       - name: Check Rust format
-        if: steps.scope.outputs.rust == 'true'
         run: cargo fmt --all --check
       - name: Check Rust warnings
-        if: steps.scope.outputs.rust == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Check dependency licenses
-        if: steps.scope.outputs.rust == 'true'
         run: cargo deny check licenses
       - name: Test check scripts
-        if: steps.scope.outputs.rust == 'true'
         run: python3 -B -m unittest discover -s scripts -p test_test_changed.py && python3 -B -m unittest discover -s scripts -p test_bench_if_changed.py && python3 -B -m unittest discover -s scripts -p test_ci_bench_compare.py
-      - name: Run all tests
-        if: steps.scope.outputs.rust == 'true'
-        run: task test:full
-      - name: Check screen catalogue
-        if: steps.scope.outputs.rust == 'true'
-        run: task screens
+
+  bench:
+    name: Callback benchmark
+    needs: scope
+    if: needs.scope.outputs.scope == 'full' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{env.HEAD_REF}}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Rust system libraries
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Compare callback benchmark
-        if: steps.scope.outputs.rust == 'true' && github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{github.event.pull_request.base.sha}}
           HEAD_SHA: ${{github.event.pull_request.head.sha}}
           BENCH_LABEL: ${{contains(github.event.pull_request.labels.*.name, 'bench')}}
         run: python3 -B scripts/ci_bench_compare.py --base "$BASE_SHA" --head "$HEAD_SHA" --label "$BENCH_LABEL"
+
+  # The one required check. It fails unless each job that the scope needs passed.
+  rust:
+    name: Rust
+    needs: [scope, spec, build, test, screens, lint, bench]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the job results
+        env:
+          SCOPE: ${{needs.scope.outputs.scope}}
+          RESULTS: ${{toJSON(needs)}}
+          EVENT: ${{github.event_name}}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          scope = os.environ.get("SCOPE", "")
+          results = {name: job["result"] for name, job in json.loads(os.environ["RESULTS"]).items()}
+          print(f"scope = {scope!r}; results = {results}")
+          required = {"skip": ["scope"], "spec": ["scope", "spec"],
+                      "full": ["scope", "build", "test", "screens", "lint"]}.get(scope)
+          if required is None:
+              sys.exit("The scope job gave no known scope.")
+          if scope == "full" and os.environ["EVENT"] == "pull_request":
+              required.append("bench")
+          failed = [name for name in required if results.get(name) != "success"]
+          others = [name for name, result in results.items()
+                    if name not in required and result not in ("success", "skipped")]
+          if failed or others:
+              sys.exit(f"Failed or missing jobs: {failed + others}")
+          EOF
