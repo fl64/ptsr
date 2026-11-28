@@ -89,7 +89,7 @@ impl Shown {
 type KnobRole = (&'static str, Option<Param>);
 
 /// Pad edit values follow the screen column from the top knob down.
-pub(super) const PAD_EDIT_KNOBS: [u8; 4] = [7, 5, 3, 1];
+pub(super) const PAD_EDIT_KNOBS: [u8; 4] = [7, 5, 3, 6];
 /// SMC-PAD knobs 2–4 turn the three rows of the selected FX slot.
 /// The parameters of the FX pages in the order of `Param::PadEffect` (56).
 pub(super) const EFFECT_PARAMS: [pads::Param; 12] = [
@@ -644,16 +644,14 @@ impl App {
     }
 
     pub(super) fn smc_page_role(&self, knob: u8) -> Option<KnobRole> {
-        if self.screen != Screen::Pads
-            || !self.edit
-            || self.pattern_view.overview
-            || self.pattern_panel.is_some()
+        // The pad page knobs act with the pad edit closed too, as J and L do (179).
+        if self.screen != Screen::Pads || self.pattern_view.overview || self.pattern_panel.is_some()
         {
             return None;
         }
         let index = PAD_EDIT_KNOBS.iter().position(|&k| k == knob)?;
         let value = *self.pads.page().1.get(index)?;
-        Some((pad_knob_label(value), self.slot_param(index as u8)))
+        Some((pad_knob_label(value), self.pad_page_param(index)))
     }
 
     pub(super) fn smc_page_value(&self, knob: u8) -> Option<Param> {
@@ -673,7 +671,16 @@ impl App {
         }
         let k = k as usize;
         match self.screen {
-            Screen::Pads => Some(match self.pads.page().1.get(k)? {
+            Screen::Pads => self.pad_page_param(k),
+            Screen::Chop => [Param::SliceStart, Param::SliceEnd].get(k).copied(),
+            _ => None,
+        }
+    }
+
+    /// The parameter of row `k` of the current pad page.
+    fn pad_page_param(&self, k: usize) -> Option<Param> {
+        {
+            Some(match self.pads.page().1.get(k)? {
                 pads::Param::Volume => Param::PadVolume,
                 pads::Param::Pitch => Param::PadPitch,
                 pads::Param::Attack => Param::PadAttack,
@@ -689,9 +696,7 @@ impl App {
                     Param::PadShape(pads::SHAPE_PARAMS.iter().position(|e| e == p)? as u8)
                 }
                 p => Param::PadEffect(EFFECT_PARAMS.iter().position(|e| e == p)? as u8),
-            }),
-            Screen::Chop => [Param::SliceStart, Param::SliceEnd].get(k).copied(),
-            _ => None,
+            })
         }
     }
 }

@@ -175,7 +175,7 @@ fn smc_controller_tab_names_a1_encoder_roles_until_the_controls_close() {
         touch(&mut drive, port);
         open(&mut drive, size);
         let knob_1 = role(&mut drive, "e1");
-        assert!(knob_1.contains('-') && !knob_1.contains("pad"), "{knob_1}");
+        assert!(knob_1.contains("pad"), "{knob_1}");
         drive.tap(KeyCode::Esc, M::NONE);
         drive.tap(KeyCode::Char('n'), M::ALT);
         assert!(drive.app.pattern_panel.is_some());
@@ -195,7 +195,7 @@ fn smc_controller_tab_names_a1_encoder_roles_until_the_controls_close() {
         drive.tap(KeyCode::F(2), M::NONE);
         open(&mut drive, size);
         let knob_1 = role(&mut drive, "e1");
-        assert!(knob_1.contains('-') && !knob_1.contains("pad"), "{knob_1}");
+        assert!(knob_1.contains("pad"), "{knob_1}");
     }
 }
 
@@ -645,5 +645,47 @@ fn chop_help_identifies_the_slice_and_region_knobs() {
             let text = screen(&mut drive, size).join("\n");
             assert!(text.contains(detail), "{text}");
         }
+    }
+}
+
+/// Scenario "A knob without a role shows no name" (controller-reach).
+#[test]
+fn a_knob_without_a_role_shows_no_name() {
+    let port = "SINCO SMC-PAD-Master 28:1";
+    let labels = |drive: &mut Drive| -> Vec<String> {
+        match &view(drive).body {
+            tui::ControllerBody::Drawing { rows, .. } => rows
+                .iter()
+                .flatten()
+                .flatten()
+                .map(|cell| format!("{} {}", cell.name, cell.label))
+                .collect(),
+            tui::ControllerBody::List { rows, .. } => rows
+                .iter()
+                .map(|(name, label)| format!("{name} {label}"))
+                .collect(),
+            tui::ControllerBody::Empty { .. } => panic!("no controller"),
+        }
+    };
+    for size in SIZES {
+        let mut drive = Drive::smc_offline();
+        touch(&mut drive, port);
+        drive.tap(KeyCode::Char('n'), M::ALT);
+        assert!(drive.app.pattern_panel.is_some());
+        open(&mut drive, size);
+        let shown = labels(&mut drive);
+        assert!(
+            !shown.iter().any(|label| label.contains("swing")),
+            "{shown:?}"
+        );
+        let knob_6 = shown.iter().find(|label| label.starts_with("e6")).unwrap();
+        assert!(knob_6.contains('-'), "{knob_6}");
+        drive.tap(KeyCode::Esc, M::NONE);
+        drive.tap(KeyCode::Esc, M::NONE);
+        drive.tap(KeyCode::F(6), M::NONE);
+        open(&mut drive, size);
+        let shown = labels(&mut drive);
+        let knob_2 = shown.iter().find(|label| label.starts_with("e2")).unwrap();
+        assert!(knob_2.contains('-'), "{knob_2}");
     }
 }

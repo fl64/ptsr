@@ -410,8 +410,8 @@ impl App {
             )
         } else {
             match self.panel_view() {
-                View::Pads => (self.pads.page().0, "Bank", ""),
-                View::PadEdit => (self.pads.page().0, "Page", "param"),
+                View::Pads => (self.pads.page().0, "Bank", "pad"),
+                View::PadEdit => (self.pads.page().0, "Page", "pad"),
                 View::Pattern => ("Pattern", "Bar", "step"),
                 // before an assign LEFT and RIGHT turn the slice pages (F18)
                 View::Chop | View::ChopEdit if self.slice_keys_shown() => {
@@ -429,10 +429,6 @@ impl App {
         match action {
             Some("smc.position") => match self.smc_context().2 {
                 "" => ("-", false),
-                "param" if self.screen == input::Screen::Pads && self.edit => {
-                    let (label, param) = self.smc_page_role(1).unwrap_or(("-", None));
-                    (label, param.is_some())
-                }
                 position => (position, true),
             },
             Some("master.volume") => ("master", true),
@@ -462,7 +458,6 @@ impl App {
                     .unwrap_or_else(|| (input::short_label(action), false));
                 (label, !unavailable)
             }
-            None if name == "e6" && self.pattern_knobs() => ("swing", false),
             None => ("-", false),
         }
     }
@@ -475,7 +470,7 @@ impl App {
         let purpose = match action {
             Some("smc.position") => match self.smc_context().2 {
                 "" => short,
-                "param" if self.screen == input::Screen::Pads && self.edit => short,
+                "pad" => "select a pad without sound",
                 "step" => "select a step in the row",
                 "row" if self.pattern_view.overview => "select a pad row",
                 "select" => "select a project",

@@ -7,6 +7,9 @@ const DEVICE: &str = "SMC-PAD";
 
 // Known shipped roles of each changed slot: the first complete map, then change 124.
 // None means the slot had no saved role.
+// Roles that a later change added (FX return, 111) show as an empty slot (179).
+const ADDED: &[(Group, u8)] = &[(Group::Fx, 34)];
+
 const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Global, 30, &[Some("projects.scroll")]),
     (Group::Global, 35, &[Some("edit.page")]),
@@ -53,6 +56,7 @@ const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Fx, 31, &[None]),
     (Group::Fx, 32, &[None]),
     (Group::Fx, 33, &[None]),
+    (Group::Fx, 34, &[None]),
     (Group::Fx, 35, &[Some("edit.page")]),
     (Group::Settings, 25, &[Some("settings.row_prev")]),
     (Group::Settings, 26, &[Some("settings.row_next")]),
@@ -118,10 +122,17 @@ impl App {
             || !self.midi_devices.iter().any(|(port, name)| {
                 name == DEVICE && port.contains("SMC-PAD-Master") && !port.contains("(virtual)")
             })
-            || !PREVIOUS.iter().any(|&(group, cc, old)| {
+            || !(PREVIOUS.iter().any(|&(group, cc, old)| {
                 let current = binding(&self.learned, group, &Key::Cc(cc).to_string());
                 current.is_some() && matches_old(current.as_ref(), old)
-            })
+            }) || ADDED.iter().any(|&(group, cc)| {
+                self.learned
+                    .get(DEVICE)
+                    .and_then(|groups| groups.get(group.key()))
+                    .is_some_and(|controls| {
+                        !controls.is_empty() && !controls.contains_key(&Key::Cc(cc).to_string())
+                    })
+            }))
         {
             return Vec::new();
         }
@@ -161,6 +172,23 @@ impl App {
                 })
             })
             .collect()
+    }
+
+    /// One notice on connection when the layout review has changes (179).
+    pub(crate) fn notice_smc_layout(&mut self) {
+        let count = self.smc_layout_slots().len();
+        if count > 0 {
+            let s = if count == 1 { "" } else { "s" };
+            self.post_notice(
+                Level::Info,
+                (
+                    format!(
+                        "SMC-PAD: {count} new knob role{s}. Review them in F12 MIDI · SMC-PAD layout review."
+                    ),
+                    Instant::now(),
+                ),
+            );
+        }
     }
 
     pub(crate) fn ask_smc_layout(&mut self, slot: Option<&Slot>) {

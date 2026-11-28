@@ -1803,6 +1803,10 @@ impl App {
                     if ready { Level::Info } else { Level::Warn },
                     (message, now),
                 );
+                // A ready SMC-PAD names the layout review when it has new roles (179).
+                if ready {
+                    self.notice_smc_layout();
+                }
             }
             midi::Event::Connected { port, profile } => {
                 self.post_system_notice(
@@ -2894,6 +2898,14 @@ impl App {
         if self.transport_input_blocked() || self.help_open {
             return;
         }
+        // On Pads and in pad edit, knob 1 selects a pad of the bank without sound (179).
+        if self.screen == Screen::Pads
+            && !self.pattern_view.overview
+            && self.pattern_panel.is_none()
+        {
+            self.pads.selected = (self.pads.selected as i32 + steps).clamp(0, 15) as usize;
+            return;
+        }
         if self.screen == Screen::Pads && self.pattern_view.overview && self.pattern_panel.is_none()
         {
             // Outside Step Edit, knob 1 selects a row; in Step Edit, it moves the step (175).
@@ -2938,6 +2950,14 @@ impl App {
     ) {
         use input::midi::{ListTarget, StepTarget};
         if steps == 0 || self.ask.is_some() {
+            return;
+        }
+        // Under Help only knob 1 (recipes) and master act on the SMC-PAD (179).
+        if self.help_open
+            && port.contains("SMC-PAD")
+            && !matches!(control, "e1" | "cc 30")
+            && target != StepTarget::Param(Param::MasterVolume)
+        {
             return;
         }
         if self.plan.is_some()
@@ -3057,18 +3077,6 @@ impl App {
                 } else {
                     Action::PagePrev
                 })
-            }
-            StepTarget::List(ListTarget::SmcPosition)
-                if self.screen == Screen::Pads && self.edit && !self.pattern_view.overview =>
-            {
-                // In pad edit, knob 1 is the fourth page value.
-                return self.midi_step(
-                    port,
-                    control,
-                    StepTarget::Param(Param::SmcPageValue(1)),
-                    steps,
-                    fine,
-                );
             }
             StepTarget::List(ListTarget::SmcPosition) => {
                 self.smc_move_position(steps);
