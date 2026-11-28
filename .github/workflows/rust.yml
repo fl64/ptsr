@@ -16,6 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Smaller test builds: file and line stay in backtraces.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
   HEAD_REF: ${{github.event.pull_request.head.sha || github.sha}}
   NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz
 
