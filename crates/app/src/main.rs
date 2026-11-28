@@ -8,6 +8,7 @@ mod diag;
 mod dispatch;
 mod graphics;
 mod help;
+mod help_tasks;
 mod history;
 use history::{Before, Redo, Step, UNDO_JOIN, UNDO_STEPS};
 mod looks;
@@ -23,6 +24,7 @@ mod pads;
 mod pads_source;
 use pads_source::{BIG_COLS, file_name};
 mod panel;
+mod pattern_keys;
 mod pattern_record;
 mod pattern_view;
 mod saving;
@@ -1064,41 +1066,6 @@ impl App {
         }
     }
 
-    fn key_notice_blocked(&self) -> bool {
-        self.pad_naming.is_some()
-            || self.project_picker.is_some()
-            || self.path_picker.is_some()
-            || self.ask.is_some()
-            || self.screen_learn.is_some()
-            || self.learning.is_some()
-            || self.help_open
-            || (self.screen == Screen::Files && self.browser.editing)
-    }
-
-    fn moved_key_notice(&mut self, keymap: &Keymap, k: &event::KeyEvent) -> bool {
-        if k.kind != event::KeyEventKind::Press || self.key_notice_blocked() {
-            return false;
-        }
-        let key = input::key_name(k);
-        if keymap
-            .resolve_in(self.screen, self.edit_keys(), k)
-            .is_some()
-            || keymap
-                .binding_for(self.screen, self.edit_keys(), &key)
-                .is_some()
-        {
-            return false;
-        }
-        let row = MOVED_KEYS.iter().find(|(screen, old, _)| {
-            screen.is_none_or(|screen| screen == self.screen) && *old == key
-        });
-        if let Some((_, _, message)) = row {
-            self.post_notice(Level::Warn, ((*message).into(), Instant::now()));
-            return true;
-        }
-        false
-    }
-
     /// The first key event of the session clears the startup notices: the owner has read
     /// them (22).
     fn dismiss_startup(&mut self) {
@@ -1508,7 +1475,7 @@ fn main() -> std::io::Result<()> {
         app.resize_help_for_frame(size.into(), &feedback);
         let pattern_recording = app.pattern_record_state();
         let full = app.help_open.then(|| {
-            let mut rows = app.full_help_recording_keys(&keymap, kitty, pattern_recording);
+            let mut rows = app.help_page_rows(&keymap, kitty, pattern_recording);
             if app.screen == Screen::Fx {
                 rows.push((String::new(), format!("{} selected", app.help_state().page)));
             }
@@ -1690,7 +1657,7 @@ fn main() -> std::io::Result<()> {
             learn: learn_lines.as_ref(),
         };
         let value = app.current_value_at(Instant::now());
-        let pattern_controls = app.pattern_controls_view(&keymap);
+        let pattern_controls = app.pattern_side_panel(&keymap);
         let cell_px = if graphics {
             match terminal::window_size() {
                 Ok(s) if s.columns > 0 && s.rows > 0 => (s.width / s.columns, s.height / s.rows),
@@ -1821,12 +1788,12 @@ fn graphics_support() -> bool {
 fn hint_for(app: &App) -> Option<&'static str> {
     match app.screen {
         Screen::Pads if app.pattern_view.edit => {
-            Some("A1 step edit: pads add or remove one hit. Undo restores.")
+            Some("Step edit: pads add or remove one hit. Undo restores.")
         }
         Screen::Pads if app.pattern_view.overview => Some(if app.pattern_view.hide_empty_banks {
-            "A1 table: view only · pads play · row toggle shows all rows."
+            "Pattern: view only · pads play · row toggle shows all rows."
         } else {
-            "A1 table: view only · pads play · row toggle hides empty rows."
+            "Pattern: view only · pads play · row toggle hides empty rows."
         }),
         Screen::Pads if app.pads.file.iter().all(Option::is_none) => {
             Some("Pads are empty: F6 opens files, Enter takes one, a pad hit puts it there.")
@@ -1859,14 +1826,6 @@ fn hint_for(app: &App) -> Option<&'static str> {
         ),
     }
 }
-
-// Temporary migration hints: remove after version 0.2.
-const MOVED_KEYS: &[(Option<Screen>, &str, &str)] = &[
-    (Some(Screen::Chop), "Ctrl+N", "normalize moved to Ctrl+G"),
-    (Some(Screen::Chop), "Ctrl+Y", "chop by hits moved to H"),
-    (Some(Screen::Pads), "J", "previous bank moved to U"),
-    (Some(Screen::Pads), "L", "next bank moved to O"),
-];
 
 const CLEANUP_DEFAULTS: &[(Option<Screen>, &str, &str)] = &[
     (None, "Space", "transport.toggle"),
@@ -3444,126 +3403,6 @@ fn ctrl_text(a: Action) -> String {
     }
 }
 
-fn help_section(a: Action) -> usize {
-    match a {
-        Action::PadPress { .. }
-        | Action::PadRelease { .. }
-        | Action::PadSelect(_)
-        | Action::PadModeNext
-        | Action::PadPitchGateToggle
-        | Action::PadEdit
-        | Action::PadEditOnly
-        | Action::PadParamNext
-        | Action::PadParam(_)
-        | Action::PadMarkBank
-        | Action::PadMarkToggle
-        | Action::PadClear
-        | Action::PadTake
-        | Action::PadCopy
-        | Action::PadRename
-        | Action::PadsStripToggle
-        | Action::PadsSourcePin
-        | Action::LearnToggle => 0,
-        Action::BankNext | Action::BankPrev | Action::BankSelect(_) | Action::SmcList { .. } => 1,
-        Action::BrowserUp
-        | Action::BrowserDown
-        | Action::BrowserEnter
-        | Action::BrowserParent
-        | Action::BrowserHold
-        | Action::BrowserTakeOnly
-        | Action::BrowserLoad
-        | Action::BrowserPreviewToggle
-        | Action::BrowserFilter
-        | Action::BrowserFavorite => 2,
-        Action::ChopPlay
-        | Action::ChopPlayMode
-        | Action::ChopLoopToggle
-        | Action::ChopAsPadToggle
-        | Action::CursorJump { .. }
-        | Action::ChopCut
-        | Action::ChopParts
-        | Action::ChopEqualParts
-        | Action::ChopHits
-        | Action::ChopHitsBack
-        | Action::ThresholdStep(_)
-        | Action::ChopAssignOrder
-        | Action::SliceBound { .. }
-        | Action::ParamNext
-        | Action::ParamPrev
-        | Action::PageNext
-        | Action::PagePrev
-        | Action::PadPage(_)
-        | Action::EditValue { .. }
-        | Action::ChopCommit
-        | Action::ChopEdit
-        | Action::ChopEditOnly
-        | Action::ChopAssign
-        | Action::ChopZoom { .. }
-        | Action::ChopRegionStart
-        | Action::ChopRegionEnd
-        | Action::ChopRegionClear
-        | Action::ChopCutsClear
-        | Action::ChopTrimSilence
-        | Action::ChopSnapToggle
-        | Action::ChopNormalize
-        | Action::CursorMove { .. }
-        | Action::MarkerSelect(_)
-        | Action::MarkerNudge { .. }
-        | Action::MarkerDelete
-        | Action::SliceEndDelete
-        | Action::Undo
-        | Action::Redo
-        | Action::FxMute => 3,
-        Action::SettingsRow(_)
-        | Action::SettingsValue(_)
-        | Action::SettingsTab
-        | Action::SettingsLearn
-        | Action::SettingsClear => 4,
-        Action::MasterVolume(_)
-        | Action::Click
-        | Action::TransportToggle
-        | Action::PlayContext
-        | Action::StopContext
-        | Action::Panic
-        | Action::MetronomeToggle
-        | Action::TempoStep { .. }
-        | Action::TapTempo => 5,
-        Action::RecordMic(_)
-        | Action::RecordOutputToggle
-        | Action::PatternRecord
-        | Action::PatternErase
-        | Action::PatternUndo
-        | Action::PatternControls
-        | Action::PatternParamPrev
-        | Action::PatternParamNext
-        | Action::PatternValueDec
-        | Action::PatternValueInc
-        | Action::PatternViewPrev
-        | Action::PatternViewNext
-        | Action::PatternOverviewEmptyToggle
-        | Action::PatternStepEdit
-        | Action::PatternClear => 5,
-        Action::ScreenPads
-        | Action::ScreenPattern
-        | Action::ScreenSettings
-        | Action::ScreenFiles
-        | Action::ScreenChop
-        | Action::ScreenFx
-        | Action::HelpToggle
-        | Action::HelpPagePrev
-        | Action::HelpPageNext
-        | Action::ProjectPick
-        | Action::PadsToggle
-        | Action::Back
-        | Action::Confirm
-        | Action::Quit
-        | Action::SessionSave => 6,
-    }
-}
-const HELP_SECTIONS: [&str; 7] = [
-    "PADS", "BANK", "FILES", "CHOP", "SETTINGS", "SOUND", "SCREENS",
-];
-
 /// Actions of one kind that F1 lists in one row: the row text and the place of the key in it.
 fn pair(a: Action) -> Option<(String, i8)> {
     let side = |more: bool| if more { 1 } else { 0 };
@@ -3606,8 +3445,9 @@ fn pair(a: Action) -> Option<(String, i8)> {
 
 /// F1: the keys of the screen under headings; a heading is a row without keys.
 /// `kitty`: the terminal gives key releases; without them F1 says where they come from (68).
+#[cfg(test)]
 fn full_help(keymap: &Keymap, screen: Screen, kitty: bool) -> Vec<(String, String)> {
-    help::key_rows(keymap.bindings(screen), screen, kitty, false, |_, _| None)
+    help::keys_tab(keymap, screen, false, kitty)
 }
 
 #[cfg(test)]
@@ -11015,11 +10855,11 @@ Enter = "browser.hold"
                 }
                 assert!(!left.contains(&k), "{k} is on the left half ({screen:?})");
                 // the direction letters act like the arrows: their meaning follows the screen;
-                // M is the marker key: a pad mark here, a cut marker there;
+                // M marks pads and cuts; N: Pattern setup, Chop snap (175); Y: view, parts (176);
                 // 83a: H is the pad mode here and hits there, O picks the play mode and
                 // turns the bank
                 if k.chars().all(|c| c.is_ascii_alphabetic())
-                    && !"JLIKMHOU".contains(&k)
+                    && !"JLIKMHOUNY".contains(&k)
                     && let Some(was) = letters.insert(k.clone(), a)
                 {
                     assert_eq!(was, a, "{k} means two things");
@@ -11168,17 +11008,24 @@ Enter = "browser.hold"
         assert_eq!(
             headings,
             [
-                "PADS",
-                "BANK",
-                "CHOP",
-                "SOUND",
-                "SCREENS",
+                "PADS · PLAY",
+                "PADS · EDIT",
+                "PADS · NAVIGATE",
+                "ALL SCREENS · PLAY",
+                "ALL SCREENS · RECORD",
+                "ALL SCREENS · EDIT",
+                "ALL SCREENS · NAVIGATE",
+                "ALL SCREENS · PROJECT",
                 "GLYPHS ON A PAD"
             ]
         );
         let banks: Vec<_> = rows.iter().filter(|r| r.1.starts_with("bank ")).collect();
         assert_eq!(banks.len(), 1, "{banks:?}");
         assert_eq!(banks[0].0, "Ctrl+1…8");
+        // the bank row sits under a NAVIGATE heading (178)
+        let at = rows.iter().position(|r| r.1.starts_with("bank ")).unwrap();
+        let heading = rows[..at].iter().rev().find(|r| r.0.is_empty()).unwrap();
+        assert!(heading.1.ends_with("NAVIGATE"), "{heading:?}");
         assert!(
             rows.iter()
                 .all(|r| r.0.chars().count() + r.1.chars().count() < 96)

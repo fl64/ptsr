@@ -42,18 +42,20 @@ cells = [
 [[view]]
 name = "pattern"
 page = 1
+# Device pads: P13–P16 top row, P9–P12, P5–P8 (177). Setup has no cell: the knobs change it.
 cells = [
-  { cell = 1, label = "hide empty", action = "pattern.overview_empty_toggle" },
-  { cell = 2, label = "prev hit", action = "edit.param_prev", pair = "hit:lower" },
-  { cell = 3, label = "next hit", action = "edit.param_next", pair = "hit:upper" },
-  { cell = 5, label = "steps wider", action = "pattern.view_prev", pair = "grid:lower" },
-  { cell = 6, label = "steps finer", action = "pattern.view_next", pair = "grid:upper" },
-  { cell = 7, label = "A1 setup", action = "pattern.controls" },
-  { cell = 8, label = "clear A1", action = "pattern.clear" },
-  { cell = 9, label = "record A1", action = "pattern.record" },
-  { cell = 10, label = "edit steps", action = "pattern.step_edit" },
-  { cell = 11, label = "erase hits", action = "pattern.erase" },
-  { cell = 12, label = "tap tempo", action = "transport.tap" },
+  { cell = 1, label = "rows", action = "pattern.overview_empty_toggle" },
+  { cell = 2, label = "metro", action = "metronome.toggle" },
+  { cell = 3, label = "count-in", display = "count_in" },
+  { cell = 4, label = "next hit", action = "edit.param_next" },
+  { cell = 5, label = "grid -", action = "pattern.view_prev", pair = "grid:lower" },
+  { cell = 6, label = "grid +", action = "pattern.view_next", pair = "grid:upper" },
+  { cell = 7, label = "steps / sounds", action = "pattern.pads_mode" },
+  { cell = 8, label = "clear", action = "pattern.clear" },
+  { cell = 9, label = "record", action = "pattern.record" },
+  { cell = 10, label = "step", action = "pattern.step_edit" },
+  { cell = 11, label = "erase", action = "pattern.erase" },
+  { cell = 12, label = "tap", action = "transport.tap" },
 ]
 
 [[view]]

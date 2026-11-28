@@ -445,12 +445,12 @@ fn f1_navigation_stays_inside_the_overlay() {
         let before = drive.seen();
         let dirty = drive.app.session_dirty;
         for (code, mods) in [
-            (KeyCode::Tab, M::NONE),
+            (KeyCode::BackTab, M::SHIFT),
             (KeyCode::Down, M::NONE),
             (KeyCode::PageDown, M::NONE),
             (KeyCode::PageUp, M::NONE),
             (KeyCode::Up, M::NONE),
-            (KeyCode::BackTab, M::SHIFT),
+            (KeyCode::Tab, M::NONE),
         ] {
             let frame = drive.tap(code, mods);
             assert!(frame.commands().is_empty(), "{source:?}: {code:?}");
@@ -498,12 +498,12 @@ fn f1_navigation_keeps_every_underlying_screen() {
                     drive.app.slice_end,
                 );
                 for (code, mods) in [
-                    (KeyCode::Tab, M::NONE),
+                    (KeyCode::BackTab, M::SHIFT),
                     (KeyCode::Down, M::NONE),
                     (KeyCode::PageDown, M::NONE),
                     (KeyCode::PageUp, M::NONE),
                     (KeyCode::Up, M::NONE),
-                    (KeyCode::BackTab, M::SHIFT),
+                    (KeyCode::Tab, M::NONE),
                     (KeyCode::Esc, M::NONE),
                 ] {
                     assert!(
@@ -645,7 +645,8 @@ fn f1_retains_recent_results_in_order() {
     );
     drive.tap(KeyCode::F(1), M::NONE);
     assert!(!drive.app.help_overlay.messages());
-    drive.tap(KeyCode::Tab, M::NONE);
+    // THIS SCREEN opens first; MESSAGES is the tab before it (178).
+    drive.tap(KeyCode::BackTab, M::SHIFT);
     let entries = drive.app.message_history();
     assert_eq!(entries.len(), 50);
     for (entry, stored) in entries.iter().zip(&expected) {
@@ -710,8 +711,8 @@ fn f1_history_handles_empty_and_changing_content() {
     let mut drive = Drive::new();
     drive.tap(KeyCode::F(1), M::NONE);
     let keys = f1_message_screen(&mut drive, 80, 26).join("\n");
-    assert!(keys.contains("[HELP]"));
-    drive.tap(KeyCode::Tab, M::NONE);
+    assert!(keys.contains("[THIS SCREEN]"));
+    drive.tap(KeyCode::BackTab, M::SHIFT);
     assert!(drive.app.help_overlay.messages());
     assert!(
         f1_message_screen(&mut drive, 80, 26)
@@ -748,8 +749,8 @@ fn f1_history_handles_empty_and_changing_content() {
         2 + tui::messages_page_height(26)
     );
     let at = drive.app.help_overlay.scroll;
-    // a full round of the three tabs ends on Messages again
-    for code in [KeyCode::Tab, KeyCode::Tab, KeyCode::Tab] {
+    // a full round of the four tabs ends on Messages again
+    for code in [KeyCode::Tab, KeyCode::Tab, KeyCode::Tab, KeyCode::Tab] {
         drive.key(code, M::NONE, KeyEventKind::Press);
         drive.frame();
         let page = drive.app.help_overlay.messages();

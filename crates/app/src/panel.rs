@@ -25,7 +25,7 @@ const SCREENS: [(&str, Option<Action>); 12] = [
     ("pads", Some(Action::ScreenPads)),
     ("files", Some(Action::ScreenFiles)),
     ("chop", Some(Action::ScreenChop)),
-    ("A1", Some(Action::ScreenPattern)),
+    ("pattern", Some(Action::ScreenPattern)),
     ("fx", Some(Action::ScreenFx)),
     ("mixer", None),
     ("setup", Some(Action::ScreenSettings)),
@@ -59,8 +59,28 @@ pub(super) struct Cell {
     pub action: Action,
 }
 
+/// A cell that shows a fixed value and runs no action (177).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Display {
+    /// The count-in is one bar; the cell only shows it.
+    CountIn,
+}
+
+impl Display {
+    fn parse(name: &str) -> Option<Self> {
+        (name == "count_in").then_some(Self::CountIn)
+    }
+
+    pub(super) fn value(self) -> &'static str {
+        match self {
+            Self::CountIn => "1 bar",
+        }
+    }
+}
+
 pub(super) struct Config {
     cells: HashMap<View, [Option<Cell>; 12]>,
+    displays: HashMap<(View, usize), (String, Display)>,
     pub warnings: Vec<String>,
 }
 
@@ -68,6 +88,7 @@ impl Config {
     pub(super) fn parse(file: &str, source: &str) -> Self {
         let mut config = Self {
             cells: HashMap::new(),
+            displays: HashMap::new(),
             warnings: Vec::new(),
         };
         let root: toml::Value = match toml::from_str(source) {
@@ -149,6 +170,17 @@ impl Config {
                         .push(format!("{where_}: label exceeds eight cells"));
                     continue;
                 }
+                if let Some(name) = item.get("display").and_then(toml::Value::as_str) {
+                    match Display::parse(name) {
+                        Some(display) => {
+                            config.displays.insert(key, (label.into(), display));
+                        }
+                        None => config
+                            .warnings
+                            .push(format!("{where_}: unknown display {name}")),
+                    }
+                    continue;
+                }
                 let Some(name) = item.get("action").and_then(toml::Value::as_str) else {
                     config.warnings.push(format!("{where_}: no action"));
                     continue;
@@ -166,6 +198,12 @@ impl Config {
             }
         }
         config
+    }
+
+    pub(super) fn display(&self, view: View, cell: u8) -> Option<(&str, Display)> {
+        self.displays
+            .get(&(view, usize::from(cell)))
+            .map(|(label, display)| (label.as_str(), *display))
     }
 
     pub(super) fn cell(&self, view: View, cell: u8) -> Option<&Cell> {
@@ -222,6 +260,8 @@ pub(super) enum Choice {
     Exit,
     Back,
     Dim,
+    /// A display cell: the press shows the cell and changes nothing (177).
+    Display,
 }
 
 impl Default for State {
@@ -307,6 +347,7 @@ impl State {
             14 => return Choice::Action(Action::Undo),
             15 => return Choice::Action(Action::Redo),
             1..=12 if self.page == 0 => SCREENS[usize::from(cell - 1)].1,
+            1..=12 if self.config.display(view, cell).is_some() => return Choice::Display,
             1..=12 => self.config.cell(view, cell).map(|cell| cell.action),
             _ => None,
         };
@@ -324,14 +365,35 @@ impl State {
             .flatten()
     }
 
+    /// The action cell of `view` that runs `action`, with its label (178).
+    pub(super) fn cell_for(&self, view: View, action: Action) -> Option<(u8, &str)> {
+        (1..=12).find_map(|cell| {
+            self.config
+                .cell(view, cell)
+                .filter(|item| item.action == action)
+                .map(|item| (cell, item.label.as_str()))
+        })
+    }
+
     pub(super) fn label(&self, view: View, cell: u8) -> Option<&str> {
         match (self.page, cell) {
             (_, 13) => Some("back"),
             (_, 14) => Some("undo"),
             (_, 15) => Some("redo"),
             (0, 1..=12) => Some(SCREENS[usize::from(cell - 1)].0).filter(|l| !l.is_empty()),
-            _ => self.config.cell(view, cell).map(|cell| cell.label.as_str()),
+            _ => self
+                .config
+                .cell(view, cell)
+                .map(|cell| cell.label.as_str())
+                .or_else(|| self.config.display(view, cell).map(|(label, _)| label)),
         }
+    }
+
+    /// The display cell of `view`, when the action page shows (177).
+    pub(super) fn display(&self, view: View, cell: u8) -> Option<Display> {
+        (self.page != 0 && cell <= 12)
+            .then(|| self.config.display(view, cell).map(|(_, display)| display))
+            .flatten()
     }
 
     /// Move between the screens view (0) and the actions (1), without a wrap.
@@ -601,6 +663,11 @@ impl App {
                         _ => self.panel.action(view, u8::try_from(index + 1).unwrap()),
                     };
                     action.is_some_and(|action| self.grey(view, action).is_some())
+                        || (index < 12
+                            && self
+                                .panel
+                                .display(view, u8::try_from(index + 1).unwrap())
+                                .is_some())
                 }),
                 warn: std::array::from_fn(|index| {
                     let cell = u8::try_from(index + 1).unwrap();
@@ -621,6 +688,9 @@ impl App {
                 // a learned cell keeps no shipped state (138)
                 states: std::array::from_fn(|index| {
                     let cell = u8::try_from(index + 1).unwrap();
+                    if let Some(display) = self.panel.display(view, cell) {
+                        return Some(display.value());
+                    }
                     overrides[index]
                         .is_none()
                         .then(|| self.panel.action(view, cell))
@@ -663,7 +733,18 @@ mod tests {
         // One meaning per label (134); plain two-word action labels (138).
         let allowed = [
             "A1",
+            "pattern",
             "A1 setup",
+            "rows",
+            "metro",
+            "count-in",
+            "grid -",
+            "grid +",
+            "clear",
+            "record",
+            "step",
+            "erase",
+            "tap",
             "pin sample",
             "strip view",
             "apply",
@@ -714,6 +795,7 @@ mod tests {
             "mute return",
             "new project",
             "next hit",
+            "steps / sounds",
             "no",
             "norm",
             "open",
@@ -828,18 +910,19 @@ mod tests {
             (
                 View::Pattern,
                 &[
-                    "hide empty",
-                    "prev hit",
+                    // Device pads 13–16, 9–12, 5–8; P11 `steps / sounds` comes with 176.
+                    "rows",
+                    "metro",
+                    "count-in",
                     "next hit",
-                    "",
-                    "steps wider",
-                    "steps finer",
-                    "A1 setup",
-                    "clear A1",
-                    "record A1",
-                    "edit steps",
-                    "erase hits",
-                    "tap tempo",
+                    "grid -",
+                    "grid +",
+                    "steps / sounds",
+                    "clear",
+                    "record",
+                    "step",
+                    "erase",
+                    "tap",
                 ],
             ),
             (
@@ -901,7 +984,9 @@ mod tests {
                 .map(|cell| {
                     config
                         .cell(view, cell)
-                        .map_or("", |cell| cell.label.as_str())
+                        .map(|cell| cell.label.as_str())
+                        .or_else(|| config.display(view, cell).map(|(label, _)| label))
+                        .unwrap_or("")
                 })
                 .collect();
             let mut expected = labels.to_vec();
@@ -927,6 +1012,18 @@ mod tests {
     }
 
     /// Scenario "Layout rejects a split or reversed panel pair" (command-panel).
+    /// Scenario "Steps and sounds label fits its cell" (command-panel).
+    #[test]
+    fn steps_and_sounds_label_fits_its_cell() {
+        // Two lines of at most eight cells: «steps» and «/ sounds».
+        assert!(label_fits("steps / sounds"));
+        assert_eq!(
+            "steps / sounds".split_once(' '),
+            Some(("steps", "/ sounds"))
+        );
+    }
+
+    /// Scenario "Grid cells share one row" (command-panel).
     #[test]
     fn layout_rejects_a_split_or_reversed_panel_pair() {
         let adjacent =
@@ -961,7 +1058,8 @@ mod tests {
                 checked += 1;
             }
         }
-        assert_eq!(checked, 2);
+        // The grid pair is the one shipped action pair (177).
+        assert_eq!(checked, 1);
         assert!(adjacent(7, 8), "No and Yes");
         assert!(adjacent(14, 15), "Undo and Redo");
         assert!(!adjacent(4, 5), "split row");

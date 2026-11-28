@@ -215,6 +215,7 @@ fn help_block(g: &HelpGroup, rows: usize) -> Vec<Vec<Span<'static>>> {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
+    Tasks,
     Help,
     Messages,
     Controller,
@@ -236,13 +237,16 @@ fn full_help_block(
             Span::styled(format!(" {name} "), idle)
         }
     };
+    // THIS SCREEN, KEYS, CONTROLLER, MESSAGES (178).
     let mut title = vec![
         " ".into(),
-        label("HELP", Tab::Help),
+        label("THIS SCREEN", Tab::Tasks),
         " ".into(),
-        label("MESSAGES", Tab::Messages),
+        label("KEYS", Tab::Help),
         " ".into(),
         label("CONTROLLER", Tab::Controller),
+        " ".into(),
+        label("MESSAGES", Tab::Messages),
     ];
     let footer = vec![Span::raw(help_footer(tab, navigation, width))];
     if let Some(count) = message_count {
@@ -258,7 +262,7 @@ fn full_help_block(
 /// The bottom line of the full help: how to move, close and scroll.
 fn help_footer(tab: Tab, navigation: &str, width: u16) -> String {
     let purpose = match tab {
-        Tab::Help | Tab::Messages => "page",
+        Tab::Tasks | Tab::Help | Tab::Messages => "page",
         Tab::Controller => "select",
     };
     let base = if crate::pads::smc_words() {
@@ -272,6 +276,8 @@ fn help_footer(tab: Tab, navigation: &str, width: u16) -> String {
         " Tab/LEFT/RIGHT · F1/Esc close · P1 close · ↑↓ scroll · P5/P6/PgUp/PgDn page ".into()
     } else if tab == Tab::Controller {
         " Tab/LEFT/RIGHT · F1/Esc/P1 close · ↑↓←→/P5/P6 select ".into()
+    } else if tab == Tab::Tasks {
+        " Tab/LEFT/RIGHT · F1/Esc/P1 close · ↑↓ recipe · Enter details · P5/P6 page ".into()
     } else {
         format!(" Tab/LEFT/RIGHT · F1/Esc/P1 close · P5/P6 {purpose} ")
     };
@@ -400,7 +406,7 @@ pub(super) fn full_help(frame: &mut Frame, area: Rect, rows: &[(String, String)]
     full_help_paged(frame, area, rows, 0, None, "");
 }
 
-pub(super) fn full_help_paged(
+fn full_help_paged(
     frame: &mut Frame,
     area: Rect,
     rows: &[(String, String)],
@@ -408,12 +414,55 @@ pub(super) fn full_help_paged(
     caption: Option<&str>,
     navigation: &str,
 ) {
-    let block = full_help_block(Tab::Help, None, navigation, area.width);
+    paged(frame, area, false, rows, scroll, caption, navigation);
+}
+
+pub(super) fn key_page(frame: &mut Frame, area: Rect, page: crate::FullHelp) {
+    if let crate::FullHelp::KeyPage {
+        tasks,
+        rows,
+        scroll,
+        caption,
+        navigation,
+    } = page
+    {
+        paged(frame, area, tasks, rows, scroll, caption, navigation);
+    }
+}
+
+/// KEYS uses two columns on a frame this wide; THIS SCREEN keeps one (178).
+const TWO_COLUMNS: u16 = 100;
+
+/// The text lines of a key or recipe page and its column count, for drawing and paging.
+pub fn help_key_layout(rows: &[(String, String)], width: u16, tasks: bool) -> (usize, usize) {
+    let columns = if !tasks && width >= TWO_COLUMNS { 2 } else { 1 };
+    (
+        help_key_lines(rows, column_width(width, columns)).len(),
+        columns,
+    )
+}
+
+fn column_width(width: u16, columns: usize) -> u16 {
+    if columns == 2 { (width - 1) / 2 } else { width }
+}
+
+fn paged(
+    frame: &mut Frame,
+    area: Rect,
+    tasks: bool,
+    rows: &[(String, String)],
+    scroll: usize,
+    caption: Option<&str>,
+    navigation: &str,
+) {
+    let tab = if tasks { Tab::Tasks } else { Tab::Help };
+    let block = full_help_block(tab, None, navigation, area.width);
     let inner = block.inner(area);
-    let lines = help_key_lines(rows, inner.width);
+    let columns = help_key_layout(rows, inner.width, tasks).1;
+    let lines = help_key_lines(rows, column_width(inner.width, columns));
     let height = usize::from(inner.height).saturating_sub(usize::from(caption.is_some()));
-    let start = scroll.min(lines.len().saturating_sub(height));
-    let end = (start + height).min(lines.len());
+    let start = scroll.min(lines.len().saturating_sub(height * columns));
+    let end = (start + height * columns).min(lines.len());
     let block = block.title_top(
         Line::from(format!(
             " {}-{}/{} ",
@@ -426,16 +475,15 @@ pub(super) fn full_help_paged(
     frame.render_widget(Clear, area);
     frame.render_widget(block, area);
     let inner = help_caption(frame, inner, caption);
-    frame.render_widget(
-        Paragraph::new(
-            lines
-                .into_iter()
-                .skip(start)
-                .take(height)
-                .collect::<Vec<_>>(),
-        ),
-        inner,
-    );
+    let width = column_width(inner.width, columns);
+    let mut page = lines.into_iter().skip(start).take(height * columns);
+    for column in 0..columns as u16 {
+        let x = inner.x + column * (width + 1);
+        frame.render_widget(
+            Paragraph::new(page.by_ref().take(height).collect::<Vec<_>>()),
+            Rect::new(x, inner.y, width, inner.height),
+        );
+    }
 }
 
 /// Visible message rows after status, notice, compact help and frame borders.

@@ -294,6 +294,31 @@ impl App {
                 }
                 _ => {}
             },
+            // Enter on the Pattern screen starts or ends Step Edit; a setup line, a pad in
+            // hand or a file in hand keeps Enter for its own work.
+            Action::PadEdit
+                if self.pattern_view.overview
+                    && self.pattern_panel.is_none()
+                    && self.pad_in_hand.is_none()
+                    && self.browser.in_hand.is_none() =>
+            {
+                self.toggle_step_edit();
+            }
+            // The Pattern screen gives the Pads keys their pattern meaning: a coarser
+            // view, the hit at the cursor, the bar page and the row.
+            Action::PadModeNext if self.pattern_screen() => self.change_pattern_view(false),
+            Action::PadClear if self.pattern_screen() => self.delete_step_hit(),
+            Action::PatternRowDelete => self.ask_pattern_row_delete(),
+            Action::PadSelect(input::Dir::Up | input::Dir::Down) if self.pattern_screen() => {
+                self.move_pattern_row(
+                    if action == Action::PadSelect(input::Dir::Down) {
+                        1
+                    } else {
+                        -1
+                    },
+                    true,
+                );
+            }
             action
                 if self.pattern_view.overview
                     && super::pattern_view::is_pad_edit_action(action) =>
@@ -349,6 +374,12 @@ impl App {
                 self.change_pattern_view(action == Action::PatternViewNext);
             }
             Action::PatternStepEdit => self.toggle_step_edit(),
+            // Tab on Pads: the pads mode in Step Edit, the next panel block elsewhere
+            Action::PatternPadsMode => {
+                if !self.switch_pattern_pads_mode() && self.screen == Screen::Pads {
+                    self.run(Action::PageNext);
+                }
+            }
             Action::EditValue { up, .. }
                 if self.pattern_view.overview && self.pattern_panel.is_none() =>
             {
@@ -988,6 +1019,8 @@ impl App {
             Action::Back if self.a1_overview_count_in() => {
                 self.finish_pattern_record();
             }
+            // A pass ends before the Pattern screen closes, as count-in does (175).
+            Action::Back if self.pattern_view.overview && self.finish_pattern_record() => {}
             Action::Back if self.pattern_view.overview => self.pattern_view.overview = false,
             // the edit mode is the innermost layer of the screen: Esc closes it, the screen stays
             Action::Back if self.edit => self.edit = false,
@@ -1398,7 +1431,7 @@ impl App {
                 pattern_pads: self.pattern_routes_pads(),
                 erase_pads: self.erase_pads,
                 step_edit: self.pattern_view.edit,
-                pattern_controls: self.pattern_panel.is_some(),
+                pattern_controls: self.pattern_knobs(),
             },
         }
     }
@@ -1530,6 +1563,9 @@ impl App {
         if self.ask.is_some() {
             return None;
         }
+        if self.erase_pad_with_backspace(abs, !from_midi) {
+            return None;
+        }
         if sound == midi::PadSound::EditUnattempted && !self.pattern_view.edit {
             return None;
         }
@@ -1541,7 +1577,7 @@ impl App {
                 if !from_midi {
                     self.silent_pad_keys[local] = true;
                 }
-                self.step_pad_hit(abs, velocity);
+                self.step_pad_hit(abs, velocity, local);
             }
             return None;
         }
@@ -1801,6 +1837,10 @@ impl App {
                     if ready { Level::Info } else { Level::Warn },
                     (message, now),
                 );
+                // A ready SMC-PAD names the layout review when it has new roles (179).
+                if ready {
+                    self.notice_smc_layout();
+                }
             }
             midi::Event::Connected { port, profile } => {
                 self.post_system_notice(
@@ -2069,6 +2109,7 @@ impl App {
                         super::panel::Choice::Back => {
                             self.panel_back();
                         }
+                        super::panel::Choice::Display => {}
                         super::panel::Choice::Dim => {
                             // A visible label that cannot act says so (134).
                             if let Some(label) = self.panel.label(view, cell) {
@@ -2883,12 +2924,30 @@ impl App {
     }
 
     fn smc_move_position(&mut self, steps: i32) {
+        // Knob 1 selects a recipe on THIS SCREEN (178).
+        if self.help_open && self.help_overlay.page == super::help::Page::Tasks {
+            self.select_recipe(steps.signum());
+            return;
+        }
         if self.transport_input_blocked() || self.help_open {
+            return;
+        }
+        // On Pads and in pad edit, knob 1 selects a pad of the bank without sound (179).
+        if self.screen == Screen::Pads
+            && !self.pattern_view.overview
+            && self.pattern_panel.is_none()
+        {
+            self.pads.selected = (self.pads.selected as i32 + steps).clamp(0, 15) as usize;
             return;
         }
         if self.screen == Screen::Pads && self.pattern_view.overview && self.pattern_panel.is_none()
         {
-            self.move_pattern_position(steps, false);
+            // Outside Step Edit, knob 1 selects a row; in Step Edit, it moves the step (175).
+            if self.pattern_view.edit {
+                self.move_pattern_position(steps, false);
+            } else {
+                self.move_pattern_row(steps, false);
+            }
             return;
         }
         let right = steps > 0;
@@ -2925,6 +2984,14 @@ impl App {
     ) {
         use input::midi::{ListTarget, StepTarget};
         if steps == 0 || self.ask.is_some() {
+            return;
+        }
+        // Under Help only knob 1 (recipes) and master act on the SMC-PAD (179).
+        if self.help_open
+            && port.contains("SMC-PAD")
+            && !matches!(control, "e1" | "cc 30")
+            && target != StepTarget::Param(Param::MasterVolume)
+        {
             return;
         }
         if self.plan.is_some()
@@ -2972,6 +3039,19 @@ impl App {
                 let view = self.panel_view();
                 self.panel.sync_view(view);
                 self.panel.move_view(steps);
+            }
+            return;
+        }
+        if self.pattern_view.edit
+            && matches!(
+                target,
+                StepTarget::Param(
+                    Param::PatternBars | Param::PatternQuantize | Param::PatternStrength
+                )
+            )
+        {
+            if let Some(text) = self.pattern_setup_refusal() {
+                self.pattern_notice(text);
             }
             return;
         }
@@ -3032,20 +3112,24 @@ impl App {
                     Action::PagePrev
                 })
             }
-            StepTarget::List(ListTarget::SmcPosition)
-                if self.screen == Screen::Pads && self.edit && !self.pattern_view.overview =>
-            {
-                // In pad edit, knob 1 is the fourth page value.
-                return self.midi_step(
-                    port,
-                    control,
-                    StepTarget::Param(Param::SmcPageValue(1)),
-                    steps,
-                    fine,
-                );
-            }
             StepTarget::List(ListTarget::SmcPosition) => {
                 self.smc_move_position(steps);
+                return;
+            }
+            // Knob 2 selects the shown row and knob 5 the view grid on the Pattern screen (177).
+            StepTarget::List(ListTarget::PatternRow) => {
+                if self.pattern_view.overview && !self.transport_input_blocked() && !self.help_open
+                {
+                    self.move_pattern_row(steps, true);
+                }
+                return;
+            }
+            StepTarget::List(ListTarget::PatternView) => {
+                if self.pattern_view.overview {
+                    for _ in 0..steps.unsigned_abs() {
+                        self.change_pattern_view(steps > 0);
+                    }
+                }
                 return;
             }
             StepTarget::List(ListTarget::Bank) => Some(if right {
@@ -3095,7 +3179,7 @@ impl App {
                 Some(Action::MasterVolume(if right { 1 } else { -1 }))
             }
             StepTarget::Param(Param::Tempo)
-                if self.pattern_panel.is_some()
+                if self.pattern_knobs()
                     && port.contains("SMC-PAD-Master")
                     && matches!(control, "e2" | "cc 31") =>
             {
@@ -3233,6 +3317,7 @@ impl App {
         mods: &mut input::HeldModifiers,
     ) -> bool {
         let old = std::mem::replace(&mut self.notice_origin, Origin::Keyboard);
+        self.note_backspace_key(k, kitty);
         let quit = self.keyboard_event_inner(keymap, k, kitty, keys_down, held, mods);
         self.notice_origin = old;
         quit
@@ -3372,6 +3457,13 @@ impl App {
         } else {
             action
         };
+        // In Step Edit a Tab key selects the pads mode group. On the Pattern screen, I and
+        // K select the row.
+        let action = self.pattern_tab_key(&k, action);
+        let action = self.pattern_row_key(&k, action);
+        if self.pattern_bar_key(&k, action) {
+            return false;
+        }
         if kitty {
             match action {
                 Action::RecordMic(false) => return false,
@@ -3403,7 +3495,15 @@ impl App {
         } else {
             Some(action)
         };
-        action.is_some_and(|action| self.apply(action))
+        action.is_some_and(|action| {
+            let before = self.notice_mark();
+            let quit = self.apply(action);
+            // An action that says its own result keeps that notice in front.
+            if self.notice_mark() == before {
+                self.old_pattern_key_notice(keymap, &k);
+            }
+            quit
+        })
     }
 }
 

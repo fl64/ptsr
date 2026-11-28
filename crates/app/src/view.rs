@@ -412,6 +412,7 @@ impl App {
                 crate::destroy::Act::ClearCuts => "remove",
                 crate::destroy::Act::TrimSilence => "trim",
                 crate::destroy::Act::AssignOrder => "switch",
+                crate::destroy::Act::ClearPatternRow(_) => "clear",
                 _ => "replace",
             },
         };
@@ -624,6 +625,15 @@ impl App {
         })
     }
 
+    /// The setup side panel; the Pattern screen shows setup on its own line (175).
+    pub(super) fn pattern_side_panel(
+        &self,
+        keymap: &input::Keymap,
+    ) -> Option<tui::PatternControls> {
+        self.pattern_controls_view(keymap)
+            .filter(|_| !self.pattern_view.overview)
+    }
+
     pub(super) fn pattern_controls_view(
         &self,
         keymap: &input::Keymap,
@@ -760,6 +770,20 @@ impl App {
         self.full_help_recording_keys(keymap, kitty, self.pattern_record_state())
     }
 
+    /// The rows of the open F1 tab: recipes on THIS SCREEN, keys on KEYS (178).
+    pub(super) fn help_page_rows(
+        &self,
+        keymap: &input::Keymap,
+        kitty: bool,
+        recording: Option<engine::capture::Snapshot>,
+    ) -> Vec<(String, String)> {
+        if self.help_overlay.page == super::help::Page::Tasks && self.pattern_panel.is_none() {
+            self.task_rows(keymap)
+        } else {
+            self.full_help_recording_keys(keymap, kitty, recording)
+        }
+    }
+
     pub(super) fn full_help_recording_keys(
         &self,
         keymap: &input::Keymap,
@@ -771,10 +795,44 @@ impl App {
         if self.pattern_panel.is_some() {
             return self.setup_key_help(keymap, kitty);
         }
-        if self.screen == Screen::Settings {
+        if self.screen == Screen::Settings && self.path_picker.is_some() {
             return self.settings_key_help(keymap);
         }
-        let mut rows = super::full_help(keymap, self.screen, kitty);
+        let mut rows =
+            super::help::keys_tab(keymap, self.screen, self.pattern_view.overview, kitty);
+        if self.screen == Screen::Settings {
+            // The active tab block (157) replaces the generic Settings rows (178).
+            let generic: Vec<String> = [
+                Action::SettingsRow(-1),
+                Action::SettingsRow(1),
+                Action::SettingsValue(-1),
+                Action::SettingsValue(1),
+                Action::SettingsLearn,
+                Action::SettingsClear,
+                Action::SettingsTab,
+            ]
+            .into_iter()
+            .flat_map(|action| {
+                [super::describe(action)]
+                    .into_iter()
+                    .chain(super::pair(action).map(|(text, _)| text))
+            })
+            .collect();
+            rows.retain(|(keys, text)| keys.is_empty() || !generic.contains(text));
+            // drop a section header that has lost all its rows
+            let headers: Vec<bool> = rows.iter().map(|(keys, _)| keys.is_empty()).collect();
+            let mut index = 0;
+            rows.retain(|_| {
+                let keep = !headers[index] || headers.get(index + 1).is_some_and(|next| !next);
+                index += 1;
+                keep
+            });
+            rows = self
+                .settings_key_help(keymap)
+                .into_iter()
+                .chain(rows)
+                .collect();
+        }
         if self.pattern_view.overview {
             let pad_keys: std::collections::HashSet<_> = keymap
                 .bindings(self.screen)
@@ -807,33 +865,68 @@ impl App {
                     .join(" ")
             };
             let (exit_keys, exit) = if self.pattern_view.edit {
+                let pads = if self.pattern_view.pads_steps {
+                    "Write the steps of the selected row. A removed step is silent."
+                } else {
+                    "Edit one hit in the current cell. Pads stay silent."
+                };
                 if let Some((_, text)) = rows.iter_mut().find(|(key, _)| key == "1-4 Q-R A-F Z-V") {
-                    *text = "Edit one hit in the current cell. Pads stay silent.".into();
+                    *text = pads.into();
                 }
                 (
-                    [Action::Back, Action::PatternStepEdit],
+                    vec![Action::PadEdit, Action::Back, Action::PatternStepEdit],
                     "Close Step Edit and keep this cell.",
                 )
             } else {
                 (
-                    [Action::ScreenPads, Action::Back],
+                    vec![Action::ScreenPads, Action::Back],
                     "Return to Pads to edit pads.",
                 )
             };
             let cell_keys = [false, true].map(|up| Action::EditValue { up, fine: false });
+            // Letters select the row; the arrows keep the hit choice of a cell (176).
+            let split = |arrows: bool| {
+                [Action::ParamPrev, Action::ParamNext]
+                    .into_iter()
+                    .flat_map(|action| self.help_bindings(keymap, action))
+                    .filter(|key| matches!(key.as_str(), "↑" | "↓") == arrows)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            let letters = |actions: &[Action]| {
+                actions
+                    .iter()
+                    .flat_map(|&action| self.help_bindings(keymap, action))
+                    .filter(|key| !key.starts_with("Pg") && !key.contains('+'))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
             rows.splice(
                 0..0,
                 [
                     (keys(&exit_keys), exit.into()),
                     (keys(&cell_keys), "Select a time cell.".into()),
+                    (split(false), "Select the row.".into()),
                     (
-                        keys(&[Action::ParamPrev, Action::ParamNext]),
+                        split(true),
                         if self.pattern_view.edit {
                             "Select the hit in this cell."
                         } else {
                             "Browse one bar."
                         }
                         .into(),
+                    ),
+                    (
+                        letters(&[Action::BankPrev, Action::BankNext]),
+                        "Move a bar page.".into(),
+                    ),
+                    (
+                        letters(&[Action::PatternViewNext, Action::PadModeNext]),
+                        "Finer or coarser view.".into(),
+                    ),
+                    (
+                        letters(&[Action::PadClear]),
+                        "Delete the hit at the cursor. Held with a pad: erase that pad.".into(),
                     ),
                     (
                         "SMC-PAD".into(),
@@ -994,7 +1087,7 @@ impl App {
             "A1 rows".into(),
             "all: any pad of this bank. Underlined bank number: that bank has A1 hits.".into(),
         ));
-        let other_rows = std::mem::take(&mut rows);
+        // Pitch Gate follows the screen keys; the details are a recipe `more` line (178).
         rows.push((String::new(), "PITCH GATE".into()));
         let pad = self.pads.selected_abs();
         rows.push((
@@ -1006,22 +1099,7 @@ impl App {
                 pitch_gate(&self.pads, pad).description()
             ),
         ));
-        rows.push((
-            String::new(),
-            "Only A1 notes: linked slices with pitch above zero.".into(),
-        ));
-        rows.push((
-            String::new(),
-            "Manual hits and previews stay unchanged.".into(),
-        ));
-        rows.push((
-            String::new(),
-            "Cut at the next grid line, even an empty step.".into(),
-        ));
-        rows.push((
-            String::new(),
-            "Quantize Off uses 1/16. Pitch Gate does not extend short slices.".into(),
-        ));
+        rows.push(("details".into(), "THIS SCREEN · Set up a pad · more".into()));
         for profile in self.live_profiles() {
             let mut controls = std::collections::BTreeSet::new();
             for ch in 1..=16 {
@@ -1057,7 +1135,6 @@ impl App {
                 ));
             }
         }
-        rows.extend(other_rows);
         rows
     }
 
@@ -1098,8 +1175,9 @@ impl App {
             }
         } else {
             tui::FullHelp::KeyPage {
+                tasks: self.help_overlay.page == super::help::Page::Tasks,
                 rows: keys,
-                scroll: self.help_overlay.keys_scroll,
+                scroll: self.help_overlay.page_scroll(),
                 caption: self.help_overlay.caption.as_deref(),
                 navigation: &self.help_overlay.navigation,
             }
@@ -1367,7 +1445,12 @@ impl App {
         if matches!(self.ask, Some(super::Ask::ClearPattern { .. })) {
             return Vec::new();
         }
-        if self.pattern_view.overview && self.pattern_panel.is_none() {
+        // A running pass shows its own next step, also on the Pattern screen (175).
+        let pass = matches!(
+            recording.map(|state| state.phase),
+            Some(Phase::CountIn | Phase::Recording | Phase::Finishing)
+        );
+        if self.pattern_view.overview && self.pattern_panel.is_none() && !pass {
             let item = |actions: &[Action], label: &str| {
                 let keys = actions
                     .iter()
@@ -1386,56 +1469,136 @@ impl App {
             if !compact && !absent {
                 clock.items.push(item(&[Action::HelpToggle], "marks"));
             }
-            let bank_keys = [Action::BankPrev, Action::BankNext]
-                .into_iter()
-                .filter_map(|action| {
-                    self.help_bindings(keymap, action)
-                        .into_iter()
-                        .min_by_key(String::len)
-                })
-                .collect::<Vec<_>>();
-            let bank = (
-                if bank_keys.is_empty() {
-                    "none".into()
-                } else {
-                    bank_keys.join("/")
-                },
-                "bank".into(),
+            // PageUp and PageDown turn banks on the Pattern screen; U and O move a bar.
+            let bank_of = |page: bool| {
+                let keys = [Action::BankPrev, Action::BankNext]
+                    .into_iter()
+                    .flat_map(|action| self.help_bindings(keymap, action))
+                    .filter(|key| key.starts_with("Pg") == page)
+                    .collect::<Vec<_>>()
+                    .join("/");
+                if keys.is_empty() { "none".into() } else { keys }
+            };
+            let bank = (bank_of(true), "bank".into());
+            // The arrows twin the letters on Pads. On the Pattern screen I and K select
+            // the row: only the arrows keep the role they share with the letters.
+            let param = |arrows: bool| {
+                let keys = [Action::ParamPrev, Action::ParamNext]
+                    .into_iter()
+                    .flat_map(|action| self.help_bindings(keymap, action))
+                    .filter(|key| matches!(key.as_str(), "↑" | "↓") == arrows)
+                    .collect::<Vec<_>>()
+                    .join("/");
+                if keys.is_empty() { "none".into() } else { keys }
+            };
+            // The Alt arrows still change the view for one release: the help names Y and H.
+            let plain = |action: Action| {
+                let all = self.help_bindings(keymap, action);
+                let keys = all
+                    .iter()
+                    .filter(|key| !key.contains('+'))
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("/");
+                if keys.is_empty() { all.join("/") } else { keys }
+            };
+            let view = (
+                format!(
+                    "{}/{}",
+                    // H, the pad mode key, is the coarser view on the Pattern screen (176).
+                    if plain(Action::PadModeNext).is_empty() {
+                        plain(Action::PatternViewPrev)
+                    } else {
+                        plain(Action::PadModeNext)
+                    },
+                    plain(Action::PatternViewNext)
+                ),
+                "view".into(),
             );
+            let edit_value = |up: bool| Action::EditValue { up, fine: false };
             if self.pattern_view.edit {
+                let steps = self.pattern_view.pads_steps;
+                let pad_mode = if steps {
+                    "pads = steps"
+                } else {
+                    "pads = sounds"
+                };
+                if self.input_sources.last_is_smc() {
+                    // Name the shipped cells by their printed pad number (177).
+                    let cell = |label: &str| {
+                        (1..=16u8)
+                            .find(|&slot| {
+                                self.panel.label(super::panel::View::Pattern, slot) == Some(label)
+                            })
+                            .map(|slot| {
+                                format!("PAD BANK+P{}", tui::device_number(usize::from(slot)))
+                            })
+                    };
+                    let cells = |pairs: &[(&str, &str)]| {
+                        pairs
+                            .iter()
+                            .filter_map(|&(label, text)| cell(label).map(|key| (key, text.into())))
+                            .collect::<Vec<_>>()
+                    };
+                    let mut step = vec![
+                        ("E1".into(), "step".into()),
+                        ("E2".into(), "row".into()),
+                        ("◀ ▶".into(), "bar".into()),
+                    ];
+                    step.extend(cells(&[("next hit", "event")]));
+                    let mut pads = vec![("pads".into(), pad_mode.into())];
+                    pads.extend(cells(&[
+                        ("steps / sounds", "steps / sounds"),
+                        ("erase", "erase"),
+                    ]));
+                    return vec![
+                        tui::HelpGroup {
+                            name: "STEP EDIT",
+                            items: vec![
+                                ("P1".into(), "leave".into()),
+                                ("P2".into(), "undo".into()),
+                            ],
+                        },
+                        tui::HelpGroup {
+                            name: "STEP",
+                            items: step,
+                        },
+                        tui::HelpGroup {
+                            name: "PADS",
+                            items: pads,
+                        },
+                    ];
+                }
                 return vec![
                     tui::HelpGroup {
                         name: "STEP EDIT",
                         items: vec![
-                            item(&[Action::PatternStepEdit, Action::Back], "leave"),
                             item(
-                                &[
-                                    Action::EditValue {
-                                        up: false,
-                                        fine: false,
-                                    },
-                                    Action::EditValue {
-                                        up: true,
-                                        fine: false,
-                                    },
-                                ],
-                                "time step",
+                                &[Action::PadEdit, Action::PatternStepEdit, Action::Back],
+                                "leave",
                             ),
+                            item(&[Action::Undo], "undo"),
+                        ],
+                    },
+                    // The pads mode comes before the step keys: a narrow footer keeps it.
+                    tui::HelpGroup {
+                        name: "PADS",
+                        items: vec![
+                            item(&[Action::PatternPadsMode], pad_mode),
+                            item(&[Action::PadClear], "delete hit"),
+                            item(&[Action::PatternRowDelete], "clear row"),
                         ],
                     },
                     tui::HelpGroup {
-                        name: "TARGET",
+                        name: "STEP",
                         items: vec![
-                            bank,
-                            ("pads".into(), "add/remove".into()),
-                            item(&[Action::ParamPrev, Action::ParamNext], "event"),
-                        ],
-                    },
-                    tui::HelpGroup {
-                        name: "A1",
-                        items: vec![
-                            item(&[Action::Undo], "restore"),
-                            item(&[Action::PatternViewPrev, Action::PatternViewNext], "view"),
+                            item(&[edit_value(false), edit_value(true)], "step"),
+                            (param(false), "row".into()),
+                            if steps {
+                                (bank_of(false), "bar".into())
+                            } else {
+                                (param(true), "event".into())
+                            },
                         ],
                     },
                 ];
@@ -1447,9 +1610,9 @@ impl App {
                     if absent {
                         item(&[Action::PatternControls], "setup")
                     } else {
-                        item(&[Action::PatternStepEdit], "edit")
+                        item(&[Action::PadEdit, Action::PatternStepEdit], "edit")
                     },
-                    item(&[Action::PatternViewPrev, Action::PatternViewNext], "view"),
+                    view,
                 ],
             };
             if compact || absent {
@@ -1459,6 +1622,7 @@ impl App {
                 pattern,
                 tui::HelpGroup {
                     name: "BANK",
+                    // U/O bar paging is named in the detail line; F1 lists it too.
                     items: vec![
                         bank,
                         item(
@@ -1662,6 +1826,17 @@ impl App {
                     .collect(),
             },
         );
+        if pass && self.pattern_view.overview {
+            // The Pattern screen has no pad commands: keep the pass and the clock help.
+            groups.truncate(at + 1);
+            let mut clock = super::transport_help(keymap, self.screen);
+            clock.items.truncate(1);
+            let marks = self.help_bindings(keymap, Action::HelpToggle).join("/");
+            if !marks.is_empty() {
+                clock.items.push((marks, "marks".into()));
+            }
+            groups.push(clock);
+        }
         groups
     }
 
@@ -2006,6 +2181,7 @@ impl App {
     }
 
     pub(super) fn frame_notice_at(&mut self, now: Instant) -> Option<String> {
+        self.release_step_play(now);
         self.pattern_feedback(now);
         if self
             .value_popup

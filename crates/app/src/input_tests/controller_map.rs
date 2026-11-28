@@ -175,20 +175,27 @@ fn smc_controller_tab_names_a1_encoder_roles_until_the_controls_close() {
         touch(&mut drive, port);
         open(&mut drive, size);
         let knob_1 = role(&mut drive, "e1");
-        assert!(knob_1.contains('-') && !knob_1.contains("pad"), "{knob_1}");
+        assert!(knob_1.contains("pad"), "{knob_1}");
         drive.tap(KeyCode::Esc, M::NONE);
         drive.tap(KeyCode::Char('n'), M::ALT);
         assert!(drive.app.pattern_panel.is_some());
         open(&mut drive, size);
-        assert!(role(&mut drive, "e2").contains("tempo"));
-        assert!(role(&mut drive, "e5").contains("bars"));
-        assert!(role(&mut drive, "e3").contains("quant"));
-        assert!(role(&mut drive, "e4").contains("str"));
+        // The knob pairs of the Pattern screen (177).
+        assert!(role(&mut drive, "e3").contains("bars"));
+        assert!(role(&mut drive, "e4").contains("tempo"));
+        assert!(role(&mut drive, "e6").contains("quant"));
+        assert!(role(&mut drive, "e7").contains("str"));
         drive.tap(KeyCode::Esc, M::NONE);
         drive.tap(KeyCode::Char('n'), M::ALT);
+        // The Pattern screen keeps its roles; knob 1 selects a row there (175).
+        open(&mut drive, size);
+        assert!(role(&mut drive, "e1").contains("row"));
+        assert!(role(&mut drive, "e3").contains("bars"));
+        drive.tap(KeyCode::Esc, M::NONE);
+        drive.tap(KeyCode::F(2), M::NONE);
         open(&mut drive, size);
         let knob_1 = role(&mut drive, "e1");
-        assert!(knob_1.contains('-') && !knob_1.contains("pad"), "{knob_1}");
+        assert!(knob_1.contains("pad"), "{knob_1}");
     }
 }
 
@@ -350,8 +357,8 @@ fn help_page_keys_change_the_device() {
     assert!(row.contains("[X-Session Pro]"), "{row}");
     drive.tap(KeyCode::PageUp, M::ALT);
     assert_eq!(current(&mut drive), "Recorded pads");
-    // on Help the same keys page the key table
-    drive.tap(KeyCode::Tab, M::NONE);
+    // on KEYS the same keys page the key table; KEYS is before Controller (178)
+    drive.tap(KeyCode::BackTab, M::SHIFT);
     assert_eq!(drive.app.help_overlay.page, Page::Help);
     let rows = full_help(&drive.keymap, drive.app.screen, true);
     drive.app.prepare_key_help(&drive.keymap, &rows, None);
@@ -494,15 +501,17 @@ fn controller_page_keeps_the_f1_frame() {
         touch(&mut drive, XS_PORT);
         drive.tap(KeyCode::F(1), M::NONE);
         let mut frames = Vec::new();
-        for _ in 0..3 {
+        // THIS SCREEN, KEYS, CONTROLLER, MESSAGES (178)
+        for _ in 0..4 {
             let rows = screen(&mut drive, size);
-            let title = rows.iter().position(|r| r.contains("HELP")).unwrap();
+            let title = rows.iter().position(|r| r.contains("KEYS")).unwrap();
             let footer = rows.iter().rposition(|r| r.contains("F1/Esc")).unwrap();
             let x = |text: &str| rows[title].find(text).unwrap();
             frames.push([
                 title,
                 footer,
-                x("HELP"),
+                x("THIS SCREEN"),
+                x("KEYS"),
                 x("MESSAGES"),
                 x("CONTROLLER"),
                 rows[footer].find("Tab/LEFT/RIGHT").unwrap(),
@@ -510,11 +519,11 @@ fn controller_page_keeps_the_f1_frame() {
             ]);
             drive.tap(KeyCode::Tab, M::NONE);
         }
-        assert_eq!(drive.app.help_overlay.page, Page::Help);
-        // Controller has the page keys of Help; Messages keeps its own close hint
-        assert_eq!(frames[2], frames[0]);
+        assert_eq!(drive.app.help_overlay.page, Page::Tasks);
+        // Controller has the page keys of KEYS; Messages keeps its own close hint
+        assert_eq!(frames[2], frames[1]);
         assert!(
-            frames.iter().all(|f| f[..6] == frames[0][..6]),
+            frames.iter().all(|f| f[..7] == frames[0][..7]),
             "{frames:?}"
         );
     }
@@ -685,4 +694,47 @@ fn settings_help_follows_the_current_controls() {
     );
     drive.tap(KeyCode::Esc, M::NONE);
     assert!(drive.app.path_picker.is_none());
+}
+
+/// Scenario "A knob without a role shows no name" (controller-reach).
+#[test]
+fn a_knob_without_a_role_shows_no_name() {
+    let port = "SINCO SMC-PAD-Master 28:1";
+    let labels = |drive: &mut Drive| -> Vec<String> {
+        match &view(drive).body {
+            tui::ControllerBody::Drawing { rows, .. } => rows
+                .iter()
+                .flatten()
+                .flatten()
+                .map(|cell| format!("{} {}", cell.name, cell.label))
+                .collect(),
+            tui::ControllerBody::List { rows, .. } => rows
+                .iter()
+                .map(|(name, label)| format!("{name} {label}"))
+                .collect(),
+            tui::ControllerBody::Empty { .. } => panic!("no controller"),
+        }
+    };
+    for size in SIZES {
+        let mut drive = Drive::smc_offline();
+        touch(&mut drive, port);
+        drive.tap(KeyCode::Char('n'), M::ALT);
+        assert!(drive.app.pattern_panel.is_some());
+        open(&mut drive, size);
+        let shown = labels(&mut drive);
+        assert!(
+            !shown.iter().any(|label| label.contains("swing")),
+            "{shown:?}"
+        );
+        // Change 177 gives knob 6 the record quantize on the Pattern screen.
+        let knob_6 = shown.iter().find(|label| label.starts_with("e6")).unwrap();
+        assert!(knob_6.contains("quantize"), "{knob_6}");
+        drive.tap(KeyCode::Esc, M::NONE);
+        drive.tap(KeyCode::Esc, M::NONE);
+        drive.tap(KeyCode::F(6), M::NONE);
+        open(&mut drive, size);
+        let shown = labels(&mut drive);
+        let knob_2 = shown.iter().find(|label| label.starts_with("e2")).unwrap();
+        assert!(knob_2.contains('-'), "{knob_2}");
+    }
 }

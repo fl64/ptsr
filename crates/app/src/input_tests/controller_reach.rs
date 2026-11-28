@@ -17,6 +17,9 @@ mod chop_join;
 #[path = "cell_looks.rs"]
 mod cell_looks;
 
+#[path = "pattern_smc.rs"]
+mod pattern_smc;
+
 #[path = "destroy_asks.rs"]
 mod destroy_asks;
 
@@ -195,6 +198,9 @@ fn every_current_keyboard_action_has_a_controller_route() {
                     action,
                     Action::PadRename | Action::BrowserFilter | Action::LearnToggle
                 )
+                // 176: the pads mode has no device cell. The SMC-PAD pads follow the
+                // mode of the screen; outside Step Edit the key turns the panel blocks.
+                || (action == Action::PatternPadsMode && screen == Screen::Pads)
             {
                 continue;
             }
@@ -271,6 +277,8 @@ fn every_current_keyboard_action_has_a_controller_route() {
                 Action::ChopRegionEnd => {
                     profile.control_action(screen, false, "e6") == Some("chop.region_end_pos")
                 }
+                // A row clears through the erase cell and a hit on its pad (176).
+                Action::PatternRowDelete => slot_of(panel::View::Pattern, "erase") > 0,
                 // Knobs 5 and 6 turned to the ends clear the trim (138).
                 Action::ChopRegionClear => {
                     profile.control_action(screen, false, "e5") == Some("chop.region_start_pos")
@@ -282,8 +290,12 @@ fn every_current_keyboard_action_has_a_controller_route() {
             let bank_ok = bank_select
                 && profile.control_action(Screen::Pads, false, "right") == Some("smc.list_next");
             let tempo_ok = matches!(action, Action::TempoStep { .. })
-                && profile.control_action_context(Screen::Pads, false, true, "e2")
+                && profile.control_action_context(Screen::Pads, false, true, "e4")
                     == Some("transport.tempo");
+            // Setup has no cell: knobs 3 to 7 change its values on the Pattern screen (177).
+            let setup_knobs = action == Action::PatternControls
+                && profile.control_action_context(Screen::Pads, false, true, "e3")
+                    == Some("pattern.bars");
             let direct_editor = match action {
                 Action::PagePrev | Action::PageNext => match screen {
                     Screen::Pads | Screen::Fx => {
@@ -318,6 +330,7 @@ fn every_current_keyboard_action_has_a_controller_route() {
                     || variant_role_ok
                     || bank_ok
                     || tempo_ok
+                    || setup_knobs
                     || direct_editor
                     || pads_screen,
                 "{screen:?} key {key}: no SMC-PAD route for {named} ({action:?})"
@@ -425,7 +438,9 @@ fn every_current_controller_action_has_a_keyboard_route() {
                     && has("browser.enter")
                     && has("settings.tab_next")
             }
-            "smc.position" => has("pad.select_left") && has("pad.select_right"),
+            // The row knob selects pads silently, as Alt+Left and Alt+Right do (177).
+            "smc.position" | "pattern.row" => has("pad.select_left") && has("pad.select_right"),
+            "pattern.view" => has("pattern.view_prev") && has("pattern.view_next"),
             "smc.page_2" | "smc.page_3" | "smc.page_4" | "smc.page_5" | "smc.page_6"
             | "smc.page_7" | "edit.param_1" | "edit.param_2" | "edit.param_3" => {
                 has("edit.value_dec") && has("edit.value_inc")
@@ -1477,10 +1492,10 @@ fn a1_grid_cell_matches_the_keyboard() {
     // Grid moved to the A1 actions (127): LEFT, then A1.
     list_button(&mut controller, false);
     cell(&mut controller, panel_note(4));
-    let finer = slot_of(panel::View::Pattern, "steps finer");
+    let finer = slot_of(panel::View::Pattern, "grid +");
     assert_eq!(
         controller.app.panel_snapshot().unwrap().labels[usize::from(finer - 1)].as_deref(),
-        Some("steps finer")
+        Some("grid +")
     );
     cell(&mut controller, panel_note(finer));
     assert_ne!(controller.app.pattern_view.division.grid(), before);
@@ -1509,7 +1524,8 @@ fn help_cells_navigate_without_acting_behind_help() {
         keyboard.app.help_overlay.page
     );
 
-    for _ in 0..3 {
+    // A full round of the four tabs returns to Controller (178).
+    for _ in 0..4 {
         list_button(&mut controller, true);
         keyboard.tap(KeyCode::Tab, M::NONE);
         assert_eq!(
@@ -1517,6 +1533,10 @@ fn help_cells_navigate_without_acting_behind_help() {
             keyboard.app.help_overlay.page
         );
     }
+    assert_eq!(
+        keyboard.app.help_overlay.page,
+        crate::help::Page::Controller
+    );
 
     let before = controller.app.controller_view(&controller.keymap).detail;
     cell(&mut controller, 57);
@@ -1690,7 +1710,7 @@ fn first_entry_and_repeated_commands_have_separate_counts() {
     cell(&mut later, panel_note(1));
     list_button(&mut later, false);
     assert_eq!(later.app.panel.page(), 0);
-    assert_eq!(later.app.panel.label(panel::View::Pads, 4), Some("A1"));
+    assert_eq!(later.app.panel.label(panel::View::Pads, 4), Some("pattern"));
     // PAD BANK, the reveal, LEFT and A1: four presses; visible: two.
 
     let mut knob = smc_drive();
@@ -1698,30 +1718,6 @@ fn first_entry_and_repeated_commands_have_separate_counts() {
     turn(&mut knob, 37, 63);
     assert_eq!(knob.app.master_db, db - 1, "{:?}", knob.app.input_log);
     assert_eq!(knob.app.pads.bank, 0);
-}
-
-/// The A1 knobs cell opens the same pattern controls as the keyboard.
-#[test]
-fn a1_knobs_cell_matches_the_keyboard() {
-    let mut keyboard = smc_drive();
-    let mut controller = smc_drive();
-    keyboard.tap(KeyCode::PageDown, M::NONE);
-    list_button(&mut controller, true);
-    assert_eq!(controller.app.pads.bank, keyboard.app.pads.bank);
-
-    keyboard.tap(KeyCode::Char('n'), M::ALT);
-    cell(&mut controller, 64);
-    list_button(&mut controller, false);
-    cell(&mut controller, panel_note(4));
-    assert_eq!(controller.app.panel_view(), panel::View::Pattern);
-    let setup = slot_of(panel::View::Pattern, "A1 setup");
-    assert_eq!(
-        controller.app.panel_snapshot().unwrap().labels[usize::from(setup - 1)].as_deref(),
-        Some("A1 setup")
-    );
-    cell(&mut controller, panel_note(setup));
-    assert_eq!(controller.app.pattern_panel, keyboard.app.pattern_panel);
-    assert!(controller.app.pattern_panel.is_some());
 }
 
 /// Scenario "Tempo turns act only on the Pattern transport page" (controller-reach).
@@ -1732,8 +1728,13 @@ fn tempo_turns_act_only_on_the_pattern_transport_page() {
         let mut drive = reach_drive(view, sound.clone());
         let bpm = drive.app.transport.bpm;
         turn(&mut drive, 36, 65);
-        turn(&mut drive, 31, 65);
-        assert_eq!(drive.app.transport.bpm, bpm, "{view:?}");
+        turn(&mut drive, 33, 65);
+        // The Pattern screen has the tempo knob (knob 4) without the setup focus (175, 177).
+        if view == panel::View::Pattern {
+            assert_ne!(drive.app.transport.bpm, bpm);
+        } else {
+            assert_eq!(drive.app.transport.bpm, bpm, "{view:?}");
+        }
     }
 
     let mut keyboard = reach_drive(panel::View::Pattern, sound.clone());
@@ -1745,10 +1746,10 @@ fn tempo_turns_act_only_on_the_pattern_transport_page() {
     let bpm = keyboard.app.transport.bpm;
     let at = Instant::now() + std::time::Duration::from_millis(100);
     keyboard.tap(KeyCode::Up, M::CONTROL);
-    timed_knob_two(&mut controller, 65, at);
+    timed_knob_four(&mut controller, 65, at);
     assert_eq!(controller.app.transport.bpm, keyboard.app.transport.bpm);
     assert!((controller.app.transport.bpm - bpm - 1.0).abs() < 0.0001);
-    timed_knob_two(
+    timed_knob_four(
         &mut controller,
         65,
         at + std::time::Duration::from_millis(10),
@@ -1756,8 +1757,10 @@ fn tempo_turns_act_only_on_the_pattern_transport_page() {
     assert!((controller.app.transport.bpm - bpm - 2.0).abs() < 0.0001);
     controller.tap(KeyCode::Char('n'), M::ALT);
     assert!(controller.app.pattern_panel.is_none());
+    // Tempo leaves the knob only with the Pattern screen (175).
+    controller.tap(KeyCode::F(2), M::NONE);
     let bpm = controller.app.transport.bpm;
-    timed_knob_two(
+    timed_knob_four(
         &mut controller,
         65,
         at + std::time::Duration::from_millis(100),
@@ -1935,8 +1938,8 @@ fn grid_cell_keeps_the_screen_and_matches_ctrl_o() {
 
 #[test]
 fn pattern_record_and_erase_cells_match_keyboard_modes() {
-    let erase = panel_note(slot_of(panel::View::Pattern, "erase hits"));
-    let record = panel_note(slot_of(panel::View::Pattern, "record A1"));
+    let erase = panel_note(slot_of(panel::View::Pattern, "erase"));
+    let record = panel_note(slot_of(panel::View::Pattern, "record"));
     for (note, code, modifiers) in [
         (erase, KeyCode::Char('e'), M::ALT),
         (record, KeyCode::Char('r'), M::CONTROL),
@@ -2020,17 +2023,21 @@ fn a1_guides_a_first_recording_from_keyboard_and_smc_pad() {
             drive.tap(KeyCode::F(5), M::NONE);
         }
         assert!(drive.app.pattern_view.overview);
-        cue(&drive, "Ctrl+R record A1", "RECORD record A1");
+        cue(&drive, "Ctrl+R record pattern", "RECORD record pattern");
 
         record(&mut drive);
-        cue(&drive, "Starting A1 · wait", "Starting A1 · wait");
+        cue(
+            &drive,
+            "Starting the pattern · wait",
+            "Starting the pattern · wait",
+        );
         app_capture_frames(&mut drive, 0);
         cue(&drive, "Esc cancel count", "PAD BANK+P1 cancel count");
         record(&mut drive);
         app_capture_frames(&mut drive, 0);
         drive.app.flush_audio();
         app_capture_frames(&mut drive, 0);
-        cue(&drive, "Ctrl+R record A1", "RECORD record A1");
+        cue(&drive, "Ctrl+R record pattern", "RECORD record pattern");
 
         record(&mut drive);
         app_capture_frames(&mut drive, 96_000);
@@ -2042,31 +2049,39 @@ fn a1_guides_a_first_recording_from_keyboard_and_smc_pad() {
         }
         app_capture_frames(&mut drive, 128);
         record(&mut drive);
-        cue(&drive, "Finishing A1 · wait", "Finishing A1 · wait");
+        cue(
+            &drive,
+            "Finishing the pattern · wait",
+            "Finishing the pattern · wait",
+        );
         app_capture_frames(&mut drive, 0);
-        cue(&drive, "Finishing A1 · wait", "Finishing A1 · wait");
+        cue(
+            &drive,
+            "Finishing the pattern · wait",
+            "Finishing the pattern · wait",
+        );
         drive.app.flush_audio();
         app_capture_frames(&mut drive, 128);
         assert_eq!(drive.app.pads.pattern.as_ref().unwrap().hits.len(), 1);
-        cue(&drive, "Space stop A1", "STOP pause A1");
+        cue(&drive, "Space stop pattern", "STOP pause pattern");
 
         if controller {
             hold(&mut drive, true);
-            cue(&drive, "Space stop A1", "Close panel · STOP pause");
+            cue(&drive, "Space stop pattern", "Close panel · STOP pause");
             hold(&mut drive, false);
             button(&mut drive, 28);
         } else {
             drive.tap(KeyCode::Char(' '), M::NONE);
         }
         app_capture_frames(&mut drive, 128);
-        cue(&drive, "Space play A1", "PLAY resume A1");
+        cue(&drive, "Space play pattern", "PLAY resume pattern");
         if controller {
             button(&mut drive, 27);
         } else {
             drive.tap(KeyCode::Char(' '), M::NONE);
         }
         app_capture_frames(&mut drive, 128);
-        cue(&drive, "Space stop A1", "STOP pause A1");
+        cue(&drive, "Space stop pattern", "STOP pause pattern");
     }
 }
 
@@ -2558,7 +2573,8 @@ fn reach_result(drive: &Drive, frame: &Frame) -> (Seen, String, Vec<String>) {
 }
 
 /// Scenario "Every current controller action has a keyboard route" (controller-reach).
-/// The matrix compares 57 action cells through production keyboard and MIDI input, so it is slow.
+/// The matrix compares 56 action cells (57 with the 176 pads mode cell) through production keyboard and MIDI input, so it is slow.
+/// Scenario "Pattern cells match the keyboard" (command-panel).
 #[test]
 fn shipped_panel_cells_match_keyboard_results_in_each_view() {
     use panel::{Config, View};
@@ -2660,9 +2676,18 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
                     for line in &mut result.0.question {
                         *line = line.replace("P2 undo", "Ctrl+Z");
                     }
+                    let mut expected = reach_result(&keyboard, &keyboard_frame);
+                    // An old pattern key also names its new key (176); the cell has none.
+                    if expected
+                        .0
+                        .notice
+                        .as_deref()
+                        .is_some_and(|n| n.contains(" moved to "))
+                    {
+                        expected.0.notice = result.0.notice.clone();
+                    }
                     assert_eq!(
-                        result,
-                        reach_result(&keyboard, &keyboard_frame),
+                        result, expected,
                         "{view:?} cell {slot} {action:?} key {}",
                         key.0
                     );
@@ -2932,10 +2957,11 @@ fn shipped_left_and_right_buttons_match_keyboard_results_in_each_view() {
     let before = pattern.app.pads.pattern.clone();
     list_button(&mut pattern, true);
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 16);
+    // Outside Step Edit knob 1 selects a row and leaves the time cell (175).
     turn(&mut pattern, 30, 65);
-    assert_eq!(pattern.app.pattern_view.browse_cell, Some(17));
+    assert_eq!(pattern.app.pattern_view.browse_cell, Some(16));
     list_button(&mut pattern, true);
-    assert_eq!(pattern.app.pattern_view.browse_cell, Some(17));
+    assert_eq!(pattern.app.pattern_view.browse_cell, Some(16));
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 16);
     list_button(&mut pattern, false);
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 0);
@@ -3118,34 +3144,49 @@ fn pad_value(drive: &mut Drive, param: pads::Param) -> String {
 #[test]
 fn pad_knobs_act_only_in_pad_edit() {
     let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
-    for param in [
-        pads::Param::Volume,
-        pads::Param::Attack,
-        pads::Param::Cutoff,
-        pads::Param::Start,
-        pads::Param::Send1,
-    ] {
-        let mut drive = reach_drive(panel::View::Pads, sound.clone());
-        drive.app.pads.param = param;
+    let mut drive = reach_drive(panel::View::Pads, sound);
+    drive.app.pads.param = pads::Param::Volume;
+    assert!(!drive.app.edit);
+    let abs = drive.app.pads.selected_abs();
+    // Knobs 2 and 4 have no role.
+    let pad = drive.app.pads.snapshot(abs);
+    for cc in [31, 33] {
+        for value in [65, 63] {
+            turn(&mut drive, cc, value);
+        }
+    }
+    assert!(drive.app.pads.snapshot(abs) == pad);
+    // Knob 7 changes the first value of the page with the pad edit closed (179).
+    let (_, params) = drive.app.pads.page();
+    let before = pad_value(&mut drive, params[0]);
+    turn(&mut drive, 36, 65);
+    assert_ne!(pad_value(&mut drive, params[0]), before);
+    assert!(!drive.app.edit);
+}
+
+/// Scenario "Knob 1 selects a pad without sound" (controller-reach).
+#[test]
+fn knob_1_selects_a_pad_without_sound() {
+    let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
+    for view in [panel::View::Pads, panel::View::PadEdit] {
+        let mut drive = reach_drive(view, sound.clone());
+        drive.app.pads.selected = 0;
         let abs = drive.app.pads.selected_abs();
         let pad = drive.app.pads.snapshot(abs);
-        for cc in 31..=36 {
-            for value in [65, 63] {
-                turn(&mut drive, cc, value);
-            }
-        }
-        assert!(drive.app.pads.snapshot(abs) == pad, "{param:?}");
-        assert_eq!(drive.app.pads.param, param);
-
-        let selected = drive.app.pads.selected;
         drive.bytes(SMC, &[0xB0, 30, 65]);
         let frame = drive.frame();
-        assert_eq!(drive.app.pads.selected, selected);
+        assert_eq!(drive.app.pads.selected, 1, "{view:?}");
         assert!(!frame.commands().iter().any(|command| matches!(
             command,
             Command::PadPress { .. } | Command::PadRelease { .. }
         )));
-        assert!(drive.app.pads.snapshot(abs) == pad, "{param:?}");
+        assert!(drive.app.pads.snapshot(abs) == pad, "{view:?}");
+        turn(&mut drive, 30, 63);
+        turn(&mut drive, 30, 63);
+        assert_eq!(drive.app.pads.selected, 0, "{view:?}: stops at pad 1");
+        drive.app.pads.selected = 15;
+        turn(&mut drive, 30, 65);
+        assert_eq!(drive.app.pads.selected, 15, "{view:?}: stops at pad 16");
     }
 }
 
@@ -3160,7 +3201,7 @@ fn pad_edit_knobs_follow_the_screen_rows() {
     for _ in 0..6 {
         let (name, params) = drive.app.pads.page();
         names.push(name);
-        for (index, cc) in [36, 34, 32, 30].into_iter().take(params.len()).enumerate() {
+        for (index, cc) in [36, 34, 32, 35].into_iter().take(params.len()).enumerate() {
             let param = params[index];
             let others = |drive: &mut Drive| {
                 params
@@ -3183,14 +3224,14 @@ fn pad_edit_knobs_follow_the_screen_rows() {
             assert_eq!(others(&mut drive), rest, "{name} knob {cc}");
         }
         let pad = drive.app.pads.snapshot(abs);
-        for cc in [31, 33, 35] {
+        for cc in [31, 33] {
             for value in [65, 63] {
                 turn(&mut drive, cc, value);
             }
         }
-        // A four-row page uses E1. On the other pages E1 has no row.
+        // A four-row page uses E6. On the other pages E6 has no row.
         if params.len() < 4 {
-            turn(&mut drive, 30, 65);
+            turn(&mut drive, 35, 65);
         }
         assert!(drive.app.pads.snapshot(abs) == pad, "{name}");
         list_button(&mut drive, true);
@@ -3482,6 +3523,14 @@ fn bank_2_turns_change_no_pad_value() {
     }
 }
 
+/// Knob 4, the tempo knob of the Pattern screen (177).
+fn timed_knob_four(drive: &mut Drive, value: u8, at: Instant) {
+    drive
+        .midi()
+        .recorded_bytes_at(SMC, &[0xB0, 33, value], &drive.project, at);
+    drive.frame();
+}
+
 fn timed_knob_two(drive: &mut Drive, value: u8, at: Instant) {
     drive
         .midi()
@@ -3613,10 +3662,11 @@ fn check_a1_encoders_on_screen(screen: Screen) {
         let pattern = drive.app.pads.pattern.as_ref().unwrap();
         (pattern.bars, pattern.quantize.clone(), pattern.strength)
     };
+    // Knob 3 bars, knob 6 quantize, knob 7 strength (177).
     for (row, cc, key, value) in [
-        (0, 34, KeyCode::Right, 65),
-        (1, 32, KeyCode::Right, 65),
-        (2, 33, KeyCode::Left, 63),
+        (0, 32, KeyCode::Right, 65),
+        (1, 35, KeyCode::Right, 65),
+        (2, 36, KeyCode::Left, 63),
     ] {
         for drive in [&mut keyboard, &mut controller] {
             while drive.app.pattern_panel != Some(row) {
@@ -3640,7 +3690,21 @@ fn check_a1_encoders_on_screen(screen: Screen) {
     for drive in [&mut keyboard, &mut controller] {
         drive.tap(KeyCode::Char('n'), M::ALT);
         assert!(drive.app.pattern_panel.is_none());
-        assert!(!drive.app.focus().mode.pattern_controls);
+        assert!(drive.app.pattern_view.overview, "{screen:?}");
+        assert!(drive.app.focus().mode.pattern_controls, "{screen:?}");
+    }
+    // Without the setup focus, the knobs still change the pattern on the Pattern screen.
+    let before = settings(&controller);
+    turn(&mut controller, 32, 65);
+    assert_ne!(
+        settings(&controller),
+        before,
+        "{screen:?}: knob 3 needs no setup cell"
+    );
+    for drive in [&mut keyboard, &mut controller] {
+        drive.tap(KeyCode::F(2), M::NONE);
+        assert!(!drive.app.pattern_view.overview);
+        assert!(!drive.app.focus().mode.pattern_controls, "{screen:?}");
     }
 }
 
@@ -4509,8 +4573,9 @@ fn no_mode_is_a_dead_end_for_the_smc_pad() {
     labelled_cell(&mut drive, panel::View::Chop, "edit slice");
     check("chop edit", &mut drive, |d| d.app.edit);
 
+    // No cell opens the setup focus: the keyboard opens it (177).
     let mut drive = reach_drive_from(hold_drive(), panel::View::Pattern, sound.clone());
-    labelled_cell(&mut drive, panel::View::Pattern, "A1 setup");
+    drive.tap(KeyCode::Char('n'), M::NONE);
     check("A1 knobs", &mut drive, |d| d.app.pattern_panel.is_some());
 }
 
@@ -4566,24 +4631,34 @@ fn mode_cases() -> Vec<ModeCase> {
         (
             "A1 knobs",
             |d| {
+                // No cell opens the setup focus: the keyboard opens it (177).
                 screens_cell(d, 4);
-                labelled_cell(d, panel::View::Pattern, "A1 setup");
+                d.tap(KeyCode::Char('n'), M::NONE);
             },
             |d| d.app.pattern_panel.is_some(),
         ),
         (
-            "A1 step edit",
+            "A1 step edit, pads = steps",
             |d| {
                 screens_cell(d, 4);
-                labelled_cell(d, panel::View::Pattern, "edit steps");
+                labelled_cell(d, panel::View::Pattern, "step");
             },
-            |d| d.app.pattern_view.edit,
+            |d| d.app.pattern_view.edit && d.app.pattern_view.pads_steps,
+        ),
+        (
+            "A1 step edit, pads = sounds",
+            |d| {
+                screens_cell(d, 4);
+                labelled_cell(d, panel::View::Pattern, "step");
+                d.tap(KeyCode::Tab, M::NONE);
+            },
+            |d| d.app.pattern_view.edit && !d.app.pattern_view.pads_steps,
         ),
         (
             "A1 erase",
             |d| {
                 screens_cell(d, 4);
-                labelled_cell(d, panel::View::Pattern, "erase hits");
+                labelled_cell(d, panel::View::Pattern, "erase");
             },
             |d| d.app.erase_pads,
         ),
@@ -4695,6 +4770,69 @@ fn every_mode_and_overlay_has_a_way_back_in_each_state() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Scenario "SMC-PAD pads write steps in Step Edit" (controller-reach).
+#[test]
+fn smc_pad_pads_write_steps_in_step_edit() {
+    let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
+    let mut drive = reach_drive_from(hold_drive(), panel::View::Pattern, sound);
+    drive.app.pads.gate[0] = false;
+    drive.app.pads.pattern = Some(session::PatternState {
+        slot: "A1".into(),
+        bars: 1,
+        quantize: "off".into(),
+        strength: 100,
+        hits: vec![],
+    });
+    labelled_cell(&mut drive, panel::View::Pattern, "step");
+    assert!(drive.app.pattern_view.edit);
+    assert!(
+        drive.app.pattern_view.pads_steps,
+        "the panel opens Step Edit in pads = steps"
+    );
+    // device pads P13 and P15 are steps 13 and 15 of the selected row, pad 1
+    let hits = |drive: &Drive| drive.app.pads.pattern.as_ref().unwrap().hits.clone();
+    let presses = |frame: &Frame| -> Vec<(usize, f32)> {
+        frame
+            .commands()
+            .iter()
+            .filter_map(|command| match command {
+                Command::PadPress { pad, velocity } => Some((*pad, *velocity)),
+                _ => None,
+            })
+            .collect()
+    };
+    drive.bytes(SMC, &[0x99, 36, 40]);
+    let soft = drive.frame();
+    drive.bytes(SMC, &[0x89, 36, 0]);
+    drive.frame();
+    drive.bytes(SMC, &[0x99, 38, 127]);
+    let loud = drive.frame();
+    drive.bytes(SMC, &[0x89, 38, 0]);
+    drive.frame();
+    assert_eq!(
+        presses(&soft),
+        [(0, 40.0 / 127.0)],
+        "a soft step sounds once"
+    );
+    assert_eq!(presses(&loud), [(0, 1.0)], "a hard step sounds once");
+    assert_eq!(hits(&drive), vec![[2880, 0, 40, 0], [3360, 0, 127, 0]]);
+    assert_eq!(drive.app.history.len(), 2);
+    assert_eq!(drive.app.pattern_view.cursor_cell, 0);
+    // knob 1 moves the step in Step Edit
+    turn(&mut drive, 30, 65);
+    assert_eq!(drive.app.pattern_view.cursor_cell, 1);
+    assert_eq!(hits(&drive).len(), 2, "a knob turn edits nothing");
+    // the panel keeps Undo: it restores the last step
+    action_cell(&mut drive, 14);
+    assert_eq!(hits(&drive), vec![[2880, 0, 40, 0]]);
+    assert!(drive.app.pattern_view.edit, "Undo keeps Step Edit open");
+    // and Back: P1 ends Step Edit
+    let label = exit_by_hold(&mut drive);
+    assert_eq!(label.as_deref(), Some("back"));
+    assert!(!drive.app.pattern_view.edit);
+    assert!(drive.app.pattern_view.overview, "the Pattern screen stays");
 }
 
 /// Scenario "No mode is a dead end for the SMC-PAD" (command-panel): with PAD BANK `Off`,
@@ -5186,10 +5324,10 @@ fn pattern_taps_use_the_beat_interval() {
     let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut controller = reach_drive(panel::View::Pattern, sound.clone());
     cell(&mut controller, panel_note(1));
-    let slot = slot_of(panel::View::Pattern, "tap tempo");
+    let slot = slot_of(panel::View::Pattern, "tap");
     assert_eq!(
         controller.app.panel.label(panel::View::Pattern, slot),
-        Some("tap tempo")
+        Some("tap")
     );
     let note = panel_note(slot);
     let start = Instant::now();
@@ -5558,10 +5696,10 @@ fn keyboard_and_raw_controller_events_change_the_same_sound_shape() {
     assert_eq!(k.app.pads.page().0, "SOUND");
     assert_eq!(m.app.pads.page().0, "SOUND");
 
-    for cc in [36, 34, 32, 30] {
+    for cc in [36, 34, 32, 35] {
         k.tap(KeyCode::Right, M::NONE);
         turn(&mut m, cc, 65);
-        if cc != 30 {
+        if cc != 35 {
             k.tap(KeyCode::Down, M::NONE);
         }
     }
@@ -5585,7 +5723,8 @@ fn keyboard_and_raw_controller_events_change_the_same_sound_shape() {
     hold(&mut m, false);
     assert_eq!(m.app.pads.page().0, "ENV");
     k.tap(KeyCode::Right, M::NONE);
-    turn(&mut m, 30, 65);
+    // The fourth value (hold) is on knob 6 (179).
+    turn(&mut m, 35, 65);
     assert_eq!(k.app.pads.play_shape(0), m.app.pads.play_shape(0));
     assert_eq!(m.app.pads.play_shape(0).hold_ms, 1);
 
@@ -5685,4 +5824,216 @@ fn copy_and_undo_preserve_the_pad_sound_shape() {
     drive.tap(KeyCode::Char('y'), M::CONTROL);
     assert_eq!(drive.app.pads.play_shape(1), original);
     assert_eq!(drive.app.pads.play_shape(0), original);
+}
+
+/// Scenario "Setup line shows the current settings".
+#[test]
+fn setup_line_shows_the_current_settings() {
+    let mut keyboard = smc_drive();
+    let mut controller = smc_drive();
+    keyboard.tap(KeyCode::F(5), M::NONE);
+    keyboard.tap(KeyCode::Char('n'), M::ALT);
+    keyboard.tap(KeyCode::Char('l'), M::NONE);
+    // The SMC-PAD has no setup cell: knob 3 changes the bars on the Pattern screen (177).
+    cell(&mut controller, 64);
+    list_button(&mut controller, false);
+    cell(&mut controller, panel_note(4));
+    hold(&mut controller, false);
+    turn(&mut controller, 32, 65);
+    keyboard.tap(KeyCode::Char('n'), M::ALT);
+    let setup = |drive: &Drive| drive.app.pattern_overview(&drive.keymap).setup;
+    assert_eq!(setup(&controller), setup(&keyboard));
+    assert!(
+        setup(&keyboard).contains("count-in 1 bar"),
+        "{}",
+        setup(&keyboard)
+    );
+    assert!(
+        setup(&keyboard).starts_with("bars "),
+        "{}",
+        setup(&keyboard)
+    );
+    let before = setup(&keyboard);
+    keyboard.tap(KeyCode::Up, M::CONTROL);
+    assert_ne!(setup(&keyboard), before);
+    assert!(
+        setup(&keyboard).contains("tempo 121"),
+        "{}",
+        setup(&keyboard)
+    );
+    assert_eq!(
+        controller.app.pattern_view.overview,
+        keyboard.app.pattern_view.overview
+    );
+}
+
+/// Scenario "Knob 1 selects a row outside Step Edit".
+#[test]
+fn knob_1_selects_a_row_outside_step_edit() {
+    let mut drive = smc_drive();
+    drive.app.pads.pattern = Some(session::PatternState {
+        slot: "A1".into(),
+        bars: 1,
+        quantize: "off".into(),
+        strength: 100,
+        hits: vec![[0, 0, 100, 0], [240, 17, 100, 0]],
+    });
+    drive.tap(KeyCode::F(5), M::NONE);
+    let role = |drive: &Drive| {
+        drive
+            .app
+            .smc_knob_detail("e1", Some("smc.position"))
+            .unwrap_or_default()
+    };
+    assert!(role(&drive).contains("row"), "{}", role(&drive));
+    drive.bytes(SMC, &[0xB0, 30, 65]);
+    let frame = drive.frame();
+    assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (1, 1));
+    assert!(
+        !frame
+            .commands()
+            .iter()
+            .any(|command| matches!(command, Command::PadPress { .. })),
+        "a row choice is silent"
+    );
+    assert_eq!(drive.app.pattern_view.browse_cell, None);
+    drive.tap(KeyCode::F(7), M::NONE);
+    assert!(drive.app.pattern_view.edit);
+    assert!(role(&drive).contains("step"), "{}", role(&drive));
+    let cursor = drive.app.pattern_view.cursor_cell;
+    turn(&mut drive, 30, 65);
+    assert_eq!(drive.app.pattern_view.cursor_cell, cursor + 1);
+    assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (1, 1));
+}
+
+/// A saved map of the current layout without the FX return knob (CC 34) of change 111.
+fn map_without_fx_return(files: &TransitionFiles) -> PathBuf {
+    let mut fresh = Drive::smc_offline();
+    fresh.midi().recorded_smc_setup();
+    fresh.frame();
+    let mut learned = fresh.app.learned.clone();
+    let fx = learned.get_mut("SMC-PAD").unwrap().get_mut("fx").unwrap();
+    assert!(
+        fx.remove("cc 34").is_some(),
+        "the shipped map has the FX return knob"
+    );
+    let path = files.0.join("no-return.toml");
+    std::fs::write(
+        &path,
+        "[devices]\nseeded = [\"SMC-PAD\", \"Recorded pads\", \"X-Session Pro\"]\n",
+    )
+    .unwrap();
+    config::save_section(&path, "midi", &learned).unwrap();
+    path
+}
+
+/// Scenario "The layout review offers a missing shipped role" (input-devices).
+#[test]
+fn the_layout_review_offers_a_missing_shipped_role() {
+    let files = TransitionFiles::new();
+    let path = map_without_fx_return(&files);
+    let mut drive = saved_layout_drive(&path);
+    let notices = drive
+        .app
+        .notices
+        .history()
+        .iter()
+        .map(|n| n.text.clone())
+        .collect::<Vec<_>>();
+    assert!(
+        notices
+            .iter()
+            .any(|text| text.contains("SMC-PAD layout review")),
+        "{notices:?}"
+    );
+    open_layout_review(&mut drive);
+    assert!(drive.app.midi_list().iter().any(|row| matches!(row,
+        MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 34)"))));
+}
+
+/// Scenario "A new role waits for the owner" (input-devices).
+#[test]
+fn a_new_role_waits_for_the_owner() {
+    let files = TransitionFiles::new();
+    let path = map_without_fx_return(&files);
+    let mut drive = saved_layout_drive(&path);
+    open_layout_review(&mut drive);
+    select_layout_row(
+        &mut drive,
+        |row| matches!(row, MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 34)")),
+    );
+    assert!(matches!(drive.app.ask, Some(Ask::SmcLayout(_))));
+    drive.tap(KeyCode::Esc, M::NONE);
+    let restarted = saved_layout_drive(&path);
+    assert!(
+        !restarted.app.learned["SMC-PAD"]["fx"].contains_key("cc 34"),
+        "keeping the old map adds no role"
+    );
+
+    let mut drive = saved_layout_drive(&path);
+    open_layout_review(&mut drive);
+    select_layout_row(
+        &mut drive,
+        |row| matches!(row, MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 34)")),
+    );
+    drive.tap(KeyCode::Enter, M::NONE);
+    let mut restarted = saved_layout_drive(&path);
+    assert!(restarted.app.learned["SMC-PAD"]["fx"].contains_key("cc 34"));
+    restarted.tap(KeyCode::F(4), M::NONE);
+    let before = restarted.app.pads.fx[restarted.app.fx_slot];
+    turn(&mut restarted, 34, 63);
+    assert_ne!(
+        restarted.app.pads.fx[restarted.app.fx_slot], before,
+        "knob 5 changes the return"
+    );
+}
+
+/// Scenario "Knobs change nothing behind Help" (controller-reach).
+#[test]
+fn knobs_change_nothing_behind_help() {
+    let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
+    for view in ALL_VIEWS {
+        let mut drive = reach_drive(view, sound.clone());
+        drive.tap(KeyCode::F(1), M::NONE);
+        assert!(drive.app.help_open, "{view:?}");
+        let abs = drive.app.pads.selected_abs();
+        let pad = drive.app.pads.snapshot(abs);
+        let before = (
+            drive.app.screen,
+            drive.app.pads.selected,
+            drive.app.pads.bank,
+            drive.app.pads.page().0,
+            drive.app.pads.fx,
+            drive.app.settings_row,
+            drive.app.browser.selected,
+            drive.app.chop.as_ref().map(|chop| chop.saved()),
+            drive.app.transport.bpm,
+            drive.app.pads.pattern.clone(),
+        );
+        for cc in (31..=36).chain(38..=44) {
+            for value in [65, 63] {
+                turn(&mut drive, cc, value);
+            }
+        }
+        let after = (
+            drive.app.screen,
+            drive.app.pads.selected,
+            drive.app.pads.bank,
+            drive.app.pads.page().0,
+            drive.app.pads.fx,
+            drive.app.settings_row,
+            drive.app.browser.selected,
+            drive.app.chop.as_ref().map(|chop| chop.saved()),
+            drive.app.transport.bpm,
+            drive.app.pads.pattern.clone(),
+        );
+        assert_eq!(after, before, "{view:?}");
+        assert!(drive.app.pads.snapshot(abs) == pad, "{view:?}");
+        let master = drive.app.master_db;
+        turn(&mut drive, 37, 63);
+        assert!(
+            drive.app.master_db < master,
+            "{view:?}: knob 8 changes master"
+        );
+    }
 }

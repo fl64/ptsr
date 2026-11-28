@@ -7,6 +7,9 @@ const DEVICE: &str = "SMC-PAD";
 
 // Known shipped roles of each changed slot: the first complete map, then change 124.
 // None means the slot had no saved role.
+// Roles that a later change added (FX return, 111) show as an empty slot (179).
+const ADDED: &[(Group, u8)] = &[(Group::Fx, 34)];
+
 const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Global, 30, &[Some("projects.scroll")]),
     (Group::Global, 35, &[Some("edit.page")]),
@@ -36,14 +39,24 @@ const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Chop, 34, &[Some("slice.end")]),
     (Group::Chop, 35, &[None]),
     (Group::Chop, 36, &[None]),
+    // Change 124, then the setup knobs of 175; 177 gives the Pattern screen its pairs.
     (Group::Pattern, 30, &[Some("bank")]),
-    (Group::Pattern, 31, &[Some("pattern.bars")]),
-    (Group::Pattern, 34, &[None]),
+    (
+        Group::Pattern,
+        31,
+        &[Some("pattern.bars"), Some("transport.tempo")],
+    ),
+    (Group::Pattern, 32, &[Some("pattern.quantize")]),
+    (Group::Pattern, 33, &[Some("pattern.strength")]),
+    (Group::Pattern, 34, &[None, Some("pattern.bars")]),
+    (Group::Pattern, 35, &[None]),
+    (Group::Pattern, 36, &[None]),
     (Group::Fx, 25, &[None]),
     (Group::Fx, 26, &[None]),
     (Group::Fx, 31, &[None]),
     (Group::Fx, 32, &[None]),
     (Group::Fx, 33, &[None]),
+    (Group::Fx, 34, &[None]),
     (Group::Fx, 35, &[Some("edit.page")]),
     (Group::Settings, 25, &[Some("settings.row_prev")]),
     (Group::Settings, 26, &[Some("settings.row_next")]),
@@ -104,15 +117,22 @@ fn matches_old(current: Option<&MidiBinding>, old: &[Option<&str>]) -> bool {
 }
 
 impl App {
-    pub(super) fn smc_layout_slots(&self) -> Vec<Slot> {
+    pub(crate) fn smc_layout_slots(&self) -> Vec<Slot> {
         if !self.seeded.iter().any(|name| name == DEVICE)
             || !self.midi_devices.iter().any(|(port, name)| {
                 name == DEVICE && port.contains("SMC-PAD-Master") && !port.contains("(virtual)")
             })
-            || !PREVIOUS.iter().any(|&(group, cc, old)| {
+            || !(PREVIOUS.iter().any(|&(group, cc, old)| {
                 let current = binding(&self.learned, group, &Key::Cc(cc).to_string());
                 current.is_some() && matches_old(current.as_ref(), old)
-            })
+            }) || ADDED.iter().any(|&(group, cc)| {
+                self.learned
+                    .get(DEVICE)
+                    .and_then(|groups| groups.get(group.key()))
+                    .is_some_and(|controls| {
+                        !controls.is_empty() && !controls.contains_key(&Key::Cc(cc).to_string())
+                    })
+            }))
         {
             return Vec::new();
         }
@@ -152,6 +172,23 @@ impl App {
                 })
             })
             .collect()
+    }
+
+    /// One notice on connection when the layout review has changes (179).
+    pub(crate) fn notice_smc_layout(&mut self) {
+        let count = self.smc_layout_slots().len();
+        if count > 0 {
+            let s = if count == 1 { "" } else { "s" };
+            self.post_notice(
+                Level::Info,
+                (
+                    format!(
+                        "SMC-PAD: {count} new knob role{s}. Review them in F12 MIDI · SMC-PAD layout review."
+                    ),
+                    Instant::now(),
+                ),
+            );
+        }
     }
 
     pub(crate) fn ask_smc_layout(&mut self, slot: Option<&Slot>) {

@@ -3085,9 +3085,9 @@ The monitor has the click on each beat. Both files have the pad and the outside 
 
 - [ ] Hold PAD BANK and press P5 Edit pad. Release PAD BANK.
 - [ ] Hold PAD BANK and press P14 Sound page. Release PAD BANK.
-- [ ] Turn E7, E5, E3 and E1. Check Pan, Fine tune, Velocity and Curve.
+- [ ] Turn E7, E5, E3 and E6. Check Pan, Fine tune, Velocity and Curve.
 - [ ] Hold PAD BANK while you turn E5. Check a one-cent step. Release PAD BANK.
-- [ ] Hold PAD BANK and press P10 ENV page. Release PAD BANK and turn E1 for Hold.
+- [ ] Hold PAD BANK and press P10 ENV page. Release PAD BANK and turn E6 for Hold.
 - [ ] Hold PAD BANK and press P1 Back. Release PAD BANK and play the pad.
 
 ### Sound
@@ -3097,3 +3097,34 @@ The monitor has the click on each beat. Both files have the pad and the outside 
 - Listen to renders/144-envelope.wav. Compare the level after hold for both curves.
 - Listen to renders/144-velocity.wav. The three ranges are 0, 30 and 60 dB.
 - Listen to renders/144-legacy.wav. Check the linear hit response and the tail fade.
+
+## 175–179: Pattern screen and controller knobs
+
+Use a project with a pattern that has hits on a kick (pad 1) and a snare (pad 2). Stop the transport.
+Repeat at 80x26 and 120x40. The owner checks this batch later.
+
+### Keyboard
+
+- [ ] Press F5, then N. Select bars with I/K, change it with J/L, press Esc. Check the setup line.
+- [ ] Press Enter. Check «STEP · pads = steps of kick». Hit 1, 3, Q and E. Check four kick steps.
+- [ ] Press Tab. Check «STEP · pads = sounds». Press Tab again and Enter.
+- [ ] Press K, O and Y. Check the row, the bar page and the view grid.
+- [ ] Press Backspace on a hit. Press Ctrl+Z, then Ctrl+Y. Check one history for steps and passes.
+- [ ] Press Alt+E, Alt+N and F7. Check that each acts and names its new key.
+- [ ] Press F1. Check the THIS SCREEN recipes. Press Tab for KEYS.
+
+### SMC-PAD
+
+- [ ] Turn knob 1 and knob 2 on F5. Check that both select the row without sound.
+- [ ] Turn knobs 3–7. Check bars, tempo, view grid, record quantize and strength.
+- [ ] Hold PAD BANK and press `step`. Hit P13, P15, P9 and P11. Press P1 Back.
+- [ ] Hold PAD BANK and check `steps / sounds` grey outside Step Edit and `count-in` «1 bar».
+- [ ] Press LEFT and RIGHT. Check the bar pages.
+- [ ] On Pads, turn knob 1. Check a pad change without sound. Turn knob 7. Check the pad value.
+- [ ] Open F1. Turn knobs 2–7. Check that nothing changes under Help.
+- [ ] Open F12 MIDI and the SMC-PAD layout review. Check a row for a missing FX return knob.
+
+### Sound
+
+- Listen to renders/176-pattern-steps.wav. Hear four hits on the beat: loud, medium, soft and loud.
+
