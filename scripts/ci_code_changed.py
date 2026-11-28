@@ -3,6 +3,7 @@
 
 The Rust checks run unless every changed path is text that no build or test reads.
 Rust tests read openspec/, config/, tests/ and two documents, so those paths still need the checks.
+Only the scenario coverage test reads openspec/, so a change of specs and text runs that test alone.
 """
 
 import argparse
@@ -24,6 +25,15 @@ def text_only(path: str) -> bool:
 
 def needs_rust(paths: list[str]) -> bool:
     return not paths or not all(text_only(path) for path in paths)
+
+
+def scope(paths: list[str]) -> str:
+    """`skip`, `spec` (only the scenario test) or `full`. An empty diff is `full`."""
+    if not needs_rust(paths):
+        return "skip"
+    if paths and all(text_only(path) or path.startswith("openspec/") for path in paths):
+        return "spec"
+    return "full"
 
 
 def changed_paths(root: Path, base: str, head: str) -> list[str]:
@@ -48,14 +58,15 @@ def cli() -> int:
         print(f"Rust scope: {error}", file=sys.stderr)
         return 1
     rust = needs_rust(paths)
+    kind = scope(paths)
     code = [path for path in paths if not text_only(path)]
-    print(f"Rust scope: {len(paths)} changed paths, {len(code)} need Rust checks; run = {rust}")
+    print(f"Rust scope: {len(paths)} changed paths, {len(code)} need Rust checks; scope = {kind}")
     for path in code[:20]:
         print(f"  {path}")
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
-            file.write(f"rust={'true' if rust else 'false'}\n")
+            file.write(f"rust={'true' if rust else 'false'}\nscope={kind}\n")
     return 0
 
 

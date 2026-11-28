@@ -4,7 +4,31 @@ import unittest
 from pathlib import Path
 
 import ci_code_changed
-from ci_code_changed import needs_rust
+from ci_code_changed import needs_rust, scope
+
+
+class ScopeTest(unittest.TestCase):
+    def test_text_only_paths_skip(self):
+        self.assertEqual(scope(["docs/plans/PATTERNS.md", "README.md"]), "skip")
+
+    def test_specs_run_only_the_scenario_test(self):
+        self.assertEqual(scope(["openspec/specs/patterns/spec.md", "docs/VISION.md"]), "spec")
+        self.assertEqual(scope(["openspec/changes/archive/x/tasks.md"]), "spec")
+
+    def test_code_and_test_input_documents_run_everything(self):
+        for path in [
+            "crates/app/src/main.rs",
+            "docs/USER-STORIES.md",
+            "docs/CONTROLLER-PATHS.md",
+            "config/keymap.toml",
+            ".github/workflows/rust.yml",
+            "scripts/ci_code_changed.py",
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(scope(["openspec/specs/patterns/spec.md", path]), "full")
+
+    def test_empty_diff_runs_everything(self):
+        self.assertEqual(scope([]), "full")
 
 
 class NeedsRustTest(unittest.TestCase):
