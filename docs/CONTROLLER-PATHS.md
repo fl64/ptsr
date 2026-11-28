@@ -152,6 +152,9 @@ The SMC-PAD counts give visible panel / PAD BANK held / reveal.
 | Pause or resume A1 | Alt+Y or Alt+T (1) | STOP or PLAY (1) |
 | Restart from the beginning while paused | Space (1) | STOP, then PLAY (2) |
 | Set tempo from two taps | Alt+B twice (2) | Open the A1 action panel and press P8 Tap Tempo twice (2 after opening) |
+| Change bars, quantize or strength | N, then K to the field and L or J (2 + presses) | On the Pattern screen, turn knob 5, 3 or 4 (0) |
+| Change tempo | Ctrl+Up or Ctrl+Down (1) | On the Pattern screen, turn knob 2 (0) |
+| Select a pad row | Select the pad (1) | Outside Step Edit, turn knob 1 one detent per row (0) |
 
 While A1 records, use the playing pads. Count those hits separately.
 
@@ -162,7 +165,7 @@ The grid marks the selected time column. Playback has a separate mark.
 
 | Action | Keyboard | SMC-PAD |
 | --- | --- | --- |
-| Move one step | Left/Right or J/L (1) | Turn E1 one detent |
+| Move one step | Left/Right or J/L (1) | In Step Edit, turn E1 one detent |
 | Move one bar in the overview | Up/Down or I/K (1) | Close the panel, then press LEFT or RIGHT (1 per bar) |
 | Enter Step Edit at the selected step | F7 (1) | Hold PAD BANK, press P6 Edit Steps (2) |
 | Select the previous or next hit | I/K or Up/Down (1) | Hold PAD BANK, press P14 or P15 (2) |
