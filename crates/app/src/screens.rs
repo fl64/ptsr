@@ -2132,13 +2132,20 @@ mod tests {
                 mode: Mode::Normal,
                 size,
             };
-            let (_, frame) = render(case, &keymap);
+            let now = Instant::now();
+            let mut app = fixture(case, now);
+            app.settings_row = 4;
+            let (_, frame) = render_app(case, &keymap, app, now);
             let text = frame
                 .content()
                 .iter()
                 .map(|cell| cell.symbol())
                 .collect::<String>();
-            assert!(text.contains("SMC E2"), "{}\n{text}", case.name());
+            assert!(
+                text.contains("J/L changes and saves"),
+                "{}\n{text}",
+                case.name()
+            );
         }
     }
 
@@ -4825,7 +4832,11 @@ L="none"
             .map(|row| row.iter().map(|cell| cell.symbol()).collect())
             .collect();
         let all = rows.join("\n");
-        let (apply, cancel) = if line.contains("PAD BANK") {
+        let (apply, cancel) = if line.contains("Pad B2") {
+            ("P4×2 apply", "P1×2 cancel")
+        } else if line.contains("P4 apply") {
+            ("P4 apply", "P1 cancel")
+        } else if line.contains("PAD BANK") {
             ("4 apply", "1 cancel")
         } else {
             ("Enter apply", "Esc cancel")

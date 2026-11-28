@@ -90,7 +90,7 @@ fn panic_instructions_fit_both_terminal_sizes() {
     drive.app.session_write_error = Some("Save refused.".into());
     assert_eq!(
         drive.app.output_stop_words(true),
-        "STOP twice · stop and save"
+        "STOP twice · stop all sound and save"
     );
     let now = Instant::now();
     stop_at(&mut drive, SMC, now, 127);
@@ -859,7 +859,7 @@ fn stop_on_a1_pauses_a1_and_keeps_the_recording() {
     settle(&mut drive);
     assert!(drive.app.transport_state().playing);
     recording(&mut drive);
-    assert!(line(&drive).ends_with("STOP stops play · STOP end rec"));
+    assert!(line(&drive).ends_with("STOP pause A1"));
     button(&mut drive, STOP);
     settle(&mut drive);
     assert!(!drive.app.transport_state().playing, "A1 pauses");
@@ -1035,6 +1035,9 @@ fn two_stop_presses_before_the_a1_pause_save_the_take() {
         assert_eq!(drive.app.transport_state(), playing);
         assert!(drive.app.recording.is_some());
         assert!(drive.app.browser.in_hand.is_none());
+        if !keyboard {
+            assert!(line(&drive).ends_with("Saving after A1 pauses"));
+        }
 
         settle(&mut drive);
         drive.app.flush_audio();
@@ -1105,6 +1108,47 @@ fn stop_handles_preview_a1_and_capture_in_order() {
         stop_recording(&mut drive, keyboard);
         assert!(take_path(&drive).is_file());
     }
+}
+
+/// Scenario "The output take distinguishes ordinary STOP and Panic" (screen-help).
+#[test]
+fn the_output_take_distinguishes_ordinary_stop_and_panic() {
+    let files = TransitionFiles::new();
+    let mut drive = a1_drive();
+    drive.load_pad(0, tone(), "source");
+    button(&mut drive, PLAY);
+    settle(&mut drive);
+    record_test_take(&mut drive, &files);
+    drive.tap(KeyCode::F(3), M::NONE);
+    button(&mut drive, PLAY);
+    settle(&mut drive);
+    assert!(drive.app.preview_frame().is_some());
+    let text_at_both_sizes = |drive: &mut Drive, now, expected: &str| {
+        for (w, h) in [(80, 26), (120, 40)] {
+            let text = strip_rows_at(drive, w, h, now).join("\n");
+            assert!(text.contains(expected), "{text}");
+        }
+    };
+    text_at_both_sizes(&mut drive, Instant::now(), "STOP stop preview");
+    stop_recording(&mut drive, false);
+    text_at_both_sizes(&mut drive, Instant::now(), "STOP pause A1");
+    press_recording_stop(&mut drive, false);
+    text_at_both_sizes(&mut drive, Instant::now(), "STOP end rec");
+    hold(&mut drive, true);
+    let now = Instant::now();
+    text_at_both_sizes(&mut drive, now, "STOP twice · stop all sound and save");
+    stop_at(&mut drive, SMC, now, 127);
+    assert!(drive.app.recording.is_some());
+    text_at_both_sizes(&mut drive, now, "STOP all sound + save · PAD BANK up: no");
+    stop_at(&mut drive, SMC, now, 0);
+    stop_at(
+        &mut drive,
+        SMC,
+        now + std::time::Duration::from_millis(100),
+        127,
+    );
+    settle(&mut drive);
+    assert!(take_path(&drive).is_file());
 }
 
 /// Scenario "Saving the take cancels the pending preview" (transport).
@@ -1224,9 +1268,79 @@ fn panel_entry_and_editor_close_follow_the_available_route() {
     }
 }
 
-/// The save failure answers keep the words of its question in the line and the cells (F33).
+fn assert_mode_controls(drive: &mut Drive, controls: &[&str]) {
+    for (width, height) in [(80, 26), (120, 40)] {
+        let rows = strip_rows(drive, width, height);
+        assert!(
+            rows.iter()
+                .any(|row| controls.iter().all(|control| row.contains(control))),
+            "{width}x{height} {controls:?}\n{}",
+            rows.join("\n")
+        );
+    }
+}
+
+/// Scenario "Assign hints name the active panel route" (screen-help).
 #[test]
-fn the_save_failure_answers_use_back_and_retry_save() {
+fn assign_hints_name_the_active_panel_route() {
+    for (can_hold, failed_hold) in [(true, false), (false, false), (false, true)] {
+        let mut drive = if can_hold { hold_drive() } else { smc_drive() };
+        if failed_hold {
+            drive.app.midi_gestures.smc_pad_bank_opens_panel = true;
+            drive.midi().set_pad_bank_shortcut(true);
+            drive.midi().recorded_smc_failure();
+            drive.frame();
+        }
+        drive.prepare_chop(tone(), 4);
+        drive.tap(KeyCode::Char('p'), M::NONE);
+        assert!(!drive.app.panel.visible());
+        assert_mode_controls(&mut drive, &["ASSIGN", "Enter apply", "Esc cancel"]);
+
+        button(&mut drive, RIGHT);
+        if can_hold {
+            assert_mode_controls(&mut drive, &["ASSIGN", "PAD BANK", "4 apply", "1 cancel"]);
+            hold(&mut drive, true);
+        } else {
+            assert_mode_controls(
+                &mut drive,
+                &["ASSIGN", "Pad B2", "P4×2 apply", "P1×2 cancel"],
+            );
+            cell(&mut drive, panel_note(13));
+            assert!(drive.app.plan.is_some(), "the first press only reveals");
+        }
+        assert_mode_controls(&mut drive, &["ASSIGN", "P4 apply", "P1 cancel"]);
+        cell(&mut drive, panel_note(13));
+        assert!(drive.app.plan.is_none());
+        assert!(drive.app.pads.link.iter().all(Option::is_none));
+    }
+}
+
+/// Scenario "Assign menu names the way back to targets" (screen-help).
+#[test]
+fn assign_menu_names_the_way_back_to_targets() {
+    let mut drive = hold_drive();
+    drive.prepare_chop(tone(), 4);
+    drive.tap(KeyCode::Char('p'), M::NONE);
+    drive.bytes(SMC, &[0x99, 36, 100]);
+    drive.bytes(SMC, &[0x89, 36, 0]);
+    drive.frame();
+    let targets = drive.app.plan.as_ref().unwrap().targets(4);
+    assert_eq!(targets.len(), 1);
+    hold(&mut drive, true);
+    cell(&mut drive, panel_note(15));
+    assert_mode_controls(&mut drive, &["ASSIGN", "P1 back to targets"]);
+    assert!(!line(&drive).contains("P4 apply"));
+    cell(&mut drive, panel_note(13));
+    assert_eq!(drive.app.plan.as_ref().unwrap().targets(4), targets);
+    assert_mode_controls(&mut drive, &["ASSIGN", "P4 apply", "P1 cancel"]);
+    cell(&mut drive, panel_note(16));
+    assert!(drive.app.plan.is_none());
+    assert_eq!(drive.app.pads.link.iter().flatten().count(), 1);
+}
+
+/// Scenario "Exit save recovery line names its direct answers" (screen-help).
+#[test]
+fn exit_save_recovery_line_names_its_direct_answers() {
     let mut drive = hold_drive();
     turn(&mut drive, 37, 65); // An SMC-PAD input.
     drive.app.ask = Some(Ask::ExitRecovery {
@@ -1234,10 +1348,10 @@ fn the_save_failure_answers_use_back_and_retry_save() {
         offered_at: Instant::now(),
     });
     drive.frame();
-    assert_eq!(
-        line(&drive),
-        "ASK · PAD BANK + 4 retry save · PAD BANK + 1 back"
-    );
+    assert_mode_controls(&mut drive, &["ASK", "P4 retry save", "P1 back"]);
+    assert!(!line(&drive).contains("PAD BANK"));
+    drive.tap(KeyCode::Left, M::NONE);
+    assert_mode_controls(&mut drive, &["ASK", "Enter retry save", "Esc back"]);
     hold(&mut drive, true);
     let panel = drive.app.panel_snapshot().unwrap();
     assert_eq!(panel.labels[12].as_deref(), Some("back"));

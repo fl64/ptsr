@@ -3128,3 +3128,23 @@ Repeat at 80x26 and 120x40. The owner checks this batch later.
 
 - Listen to renders/176-pattern-steps.wav. Hear four hits on the beat: loud, medium, soft and loud.
 
+## 180 to 187: SMC-PAD first project cycle
+
+Use a disposable projects root with no project. Browse to a folder with a sample you can use. Use knob bank 1 and set Hold panel on before the first pass. Repeat the hint checks at 80×26 and 120×40. The physical and listening checks are open.
+
+### SMC-PAD
+
+- [ ] Hold PAD BANK, press LEFT and P6 Open. Keep the hold and press P4 New project. Release PAD BANK. See the date name.
+- [ ] Hold PAD BANK, press LEFT and P14 Files. Release PAD BANK. Turn E1 to a file. Hold PAD BANK and press P5 Load to pad. Release PAD BANK.
+- [ ] Hold PAD BANK, press LEFT and P13 Pads. Release PAD BANK. Hold PAD BANK and press P7 Chop pad. Press P8 Equal parts, then P9 Put on pads. Release PAD BANK. Hit an empty playing pad. Hold PAD BANK and press P4 Apply. Release PAD BANK.
+- [ ] Return to Pads and select the slice pad. Hold PAD BANK and press P5 Edit pad and P9 Tone page. Release PAD BANK. Turn E7 to change Volume. Use the panel P1 Back. Open FX with the screens view and P9. Turn E5 to change Return.
+- [ ] Use the screens view and P16 Pattern. Release PAD BANK. Tap RECORD. Wait for the count-in. Hit the slice pad and tap RECORD again. See the hit in A1. Press STOP to pause.
+- [ ] Use the screens view and P5 Save. Read the save state. Use the screens view and P8 Exit. Press P4 Yes. Start ptsr again. With PAD BANK held, open the saved project with LEFT, P6 Open and P4. Release PAD BANK. Play the slice and press PLAY on Pattern. Compare the pad, Return and A1 hit with the saved values.
+- [ ] With Hold panel off, use PAD BANK to select the second layer. Hit a command pad to show the panel. Use LEFT and P6 Open. Select the project with E1, then press P4. Use the same panel route for Exit.
+- [ ] On an idle work screen, press PAD BANK with P4, then P5 Edit. Use LEFT or RIGHT to select a row. Press P5 Learn. Assign P4 on a disposable map. Release it and press P4 again to save. Repeat with P1 to cancel. Press P1 to leave the editor.
+
+### Sound
+
+- [ ] Listen to the loaded sound, the placed slice and the A1 loop before and after reopen. No new repository WAV is necessary.
+- [ ] With a live source, hold RECORD for a microphone take. Release RECORD and place the take. Start an output take with P14 Record output on Pads. Stop it and listen to the take. An offline file load does not test either live source.
+

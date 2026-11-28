@@ -9,18 +9,22 @@ use std::time::Instant;
 impl App {
     pub(super) fn mode_line(&self, now: Instant) -> Option<String> {
         let smc = self.input_sources.last_is_smc();
-        let (cancel, apply) = if smc {
-            ("PAD BANK + 1 cancel", "PAD BANK + 4 apply")
-        } else {
-            ("Esc cancel", "Enter apply")
-        };
         if matches!(self.ask, Some(super::Ask::ExitRecovery { .. })) {
-            // the save failure answers keep the words of its question (F33)
             return Some(if smc {
-                "ASK · PAD BANK + 4 retry save · PAD BANK + 1 back".into()
+                "ASK · P4 retry save · P1 back".into()
             } else {
                 "ASK · Enter retry save · Esc back".into()
             });
+        }
+        if matches!(self.ask, Some(super::Ask::SmcRecovery(..))) {
+            return Some(if smc {
+                "MIDI · P5 edit · P4 reset · P1 keep".into()
+            } else {
+                "MIDI recovery · Enter reset · Esc keep".into()
+            });
+        }
+        if matches!(self.ask, Some(super::Ask::SmcEdit(..))) {
+            return Some("MIDI editor · P4 confirm · P1 keep".into());
         }
         if let Some(ask) = &self.ask {
             return Some(if smc && ask.changes_midi_binding() {
@@ -30,6 +34,9 @@ impl App {
             } else {
                 "ASK · Enter yes · Esc no".into()
             });
+        }
+        if self.help_overlay.controller.editor.is_some() {
+            return None;
         }
         if self.screen_learn.is_some() || self.learning.is_some() || self.midi_run.is_some() {
             let step = if self.midi_binding_pending() {
@@ -41,12 +48,19 @@ impl App {
             return Some(format!("LEARN · {step} · {dismiss}"));
         }
         if smc && self.panel.panic_armed(now) {
-            let cancel = if self.midi_gestures.smc_pad_bank_opens_panel {
-                "release PAD BANK"
-            } else {
-                "pad 1 back"
-            };
-            return Some(format!("STOP again · {cancel} to cancel"));
+            let hold = self.smc_panel_hold_available();
+            let output = self
+                .recording
+                .is_some_and(|(source, _)| source == audio::SOURCE_OUTPUT);
+            return Some(
+                match (output, hold) {
+                    (true, true) => "STOP all sound + save · PAD BANK up: no",
+                    (true, false) => "STOP all sound + save · P1: no",
+                    (false, true) => "STOP again · release PAD BANK to cancel",
+                    (false, false) => "STOP again · pad 1 back to cancel",
+                }
+                .into(),
+            );
         }
         if let Some((source, at)) = self.recording {
             let seconds = now.saturating_duration_since(at).as_secs();
@@ -69,7 +83,20 @@ impl App {
         if self.screen == input::Screen::Chop
             && let (Some(plan), Some(chop)) = (&self.plan, &self.chop)
         {
-            return Some(assign_line(plan, chop, apply, cancel));
+            let controls = if !smc {
+                "Enter apply · Esc cancel"
+            } else if self.panel.visible() {
+                if self.panel.target_menu.is_some() {
+                    "P1 back to targets"
+                } else {
+                    "P4 apply · P1 cancel"
+                }
+            } else if self.smc_panel_hold_available() {
+                "PAD BANK + 4 apply · PAD BANK + 1 cancel"
+            } else {
+                "Pad B2: P4×2 apply, P1×2 cancel"
+            };
+            return Some(assign_line(plan, chop, controls));
         }
         let place = |what: String| {
             let cancel = if !smc {
@@ -199,17 +226,22 @@ impl App {
 
     /// STOP first pauses what plays, so the recording keeps the tail; then it ends (138).
     pub(super) fn output_stop_words(&self, smc: bool) -> &'static str {
-        if smc && self.panel.visible() {
-            return "STOP twice · stop and save";
+        if !smc {
+            return "Ctrl+T end rec";
         }
-        if smc && self.preview_frame().is_some() {
+        if self.panel.visible() && self.panel_input_available() {
+            return "STOP twice · stop all sound and save";
+        }
+        if self.preview_frame().is_some() {
             return "STOP stop preview";
         }
-        match (smc, self.transport_state().playing) {
-            (true, true) => "STOP stops play · STOP end rec",
-            (true, false) => "STOP end rec",
-            (false, _) => "Ctrl+T end rec",
-        }
+        self.pending_output_stop_words().unwrap_or_else(|| {
+            if self.transport_state().playing {
+                "STOP pause A1"
+            } else {
+                "STOP end rec"
+            }
+        })
     }
 }
 
@@ -220,7 +252,7 @@ fn bank_pad(abs: usize) -> String {
     format!("B{}/{prefix}{tag}", abs / PADS_PER_BANK + 1)
 }
 
-fn assign_line(plan: &chop::Plan, chop: &chop::Chop, apply: &str, cancel: &str) -> String {
+fn assign_line(plan: &chop::Plan, chop: &chop::Chop, controls: &str) -> String {
     let count = chop.slices().len();
     let placed = plan.targets(count).len();
     let next = match plan {
@@ -241,5 +273,5 @@ fn assign_line(plan: &chop::Plan, chop: &chop::Chop, apply: &str, cancel: &str) 
             })
         }
     };
-    format!("ASSIGN {placed}/{count} · {next} · {apply} · {cancel}")
+    format!("ASSIGN {placed}/{count} · {next} · {controls}")
 }

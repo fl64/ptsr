@@ -305,9 +305,33 @@ pub fn load_from(user: &Path) -> Loaded {
 
 /// Writes one section (`audio`, `midi`) to the user file and leaves the rest untouched.
 pub fn save_section(path: &Path, name: &str, section: &impl Serialize) -> Result<(), String> {
-    let mut table = read_table(path)?;
     let value = toml::Value::try_from(section).map_err(|e| e.to_string())?;
-    table.insert(name.into(), value);
+    save_sections(path, [(name, value)])
+}
+
+pub(super) fn save_midi_edit(
+    path: &Path,
+    bindings: &Learned,
+    devices: Option<&DevicesConfig>,
+) -> Result<(), String> {
+    let value = |result: Result<toml::Value, toml::ser::Error>| result.map_err(|e| e.to_string());
+    let mut sections = vec![("midi", value(toml::Value::try_from(bindings))?)];
+    if let Some(devices) = devices {
+        sections.push(("devices", value(toml::Value::try_from(devices))?));
+    }
+    save_sections(path, sections)
+}
+
+fn save_sections<'a>(
+    path: &Path,
+    sections: impl IntoIterator<Item = (&'a str, toml::Value)>,
+) -> Result<(), String> {
+    let mut table = read_table(path)?;
+    table.extend(
+        sections
+            .into_iter()
+            .map(|(name, value)| (name.into(), value)),
+    );
     let text = toml::to_string(&table).map_err(|e| e.to_string())?;
     let err = |e: std::io::Error| format!("{}: {e}", path.display());
     if let Some(dir) = path.parent() {
@@ -355,6 +379,37 @@ pub fn xdg_base(var: &str, fallback: &str) -> PathBuf {
 }
 
 use crate::*;
+
+#[cfg(test)]
+pub(super) struct TestUserConfig(PathBuf);
+
+#[cfg(test)]
+impl Drop for TestUserConfig {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[cfg(test)]
+impl App {
+    pub(super) fn use_test_user_config(&mut self) -> TestUserConfig {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "ptsr-test-user-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir(&root).unwrap();
+        self.user_path = Some(root.join("config.toml"));
+        TestUserConfig(root)
+    }
+
+    pub(super) fn with_test_config(mut self) -> (Self, TestUserConfig) {
+        let config = self.use_test_user_config();
+        (self, config)
+    }
+}
 
 impl App {
     /// The microphone is linked only while it is used (26): a microphone recording runs or

@@ -154,6 +154,13 @@ impl App {
         self.finish_output_stop();
     }
 
+    pub(super) fn pending_output_stop_words(&self) -> Option<&'static str> {
+        match self.transport.output_stop? {
+            OutputStop::Pausing => Some("STOP end rec"),
+            OutputStop::SaveAfterPause => Some("Saving after A1 pauses"),
+        }
+    }
+
     pub(super) fn clear_output_stop(&mut self) {
         self.transport.output_stop = None;
     }

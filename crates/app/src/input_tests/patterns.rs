@@ -11650,6 +11650,7 @@ fn pitch_gate_help_and_screen_learn_follow_effective_keys() {
 #[test]
 fn pitch_gate_learning_retains_confirmation_and_control_types() {
     let mut drive = Drive::new();
+    let _config = drive.app.use_test_user_config();
     drive.tap(KeyCode::F(10), M::NONE);
     drive.tap(KeyCode::Char('g'), M::ALT);
     let original = drive.app.learned.clone();

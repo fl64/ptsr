@@ -1,6 +1,6 @@
 //! Review saved SMC-PAD roles before copying the new layout to them.
 
-use super::{App, Ask, Group, Key, Learned, Level, MidiBinding, config, midi};
+use super::{App, Ask, Group, Key, Learned, Level, MidiBinding};
 use std::time::Instant;
 
 const DEVICE: &str = "SMC-PAD";
@@ -192,6 +192,12 @@ impl App {
     }
 
     pub(crate) fn ask_smc_layout(&mut self, slot: Option<&Slot>) {
+        if let Some(review) = self.smc_layout_review(slot) {
+            self.ask = Some(Ask::SmcLayout(review));
+        }
+    }
+
+    pub(super) fn smc_layout_review(&self, slot: Option<&Slot>) -> Option<Review> {
         let mut slots = self.smc_layout_slots();
         if let Some(slot) = slot {
             // A new screen role can depend on the old global role for this knob.
@@ -204,7 +210,7 @@ impl App {
             });
         }
         if slots.is_empty() {
-            return;
+            return None;
         }
         let mut lines = vec!["Update SMC-PAD layout?".into()];
         if slot.is_some() {
@@ -221,17 +227,19 @@ impl App {
         }
         lines.push("This cannot be undone.".into());
         lines.push("Enter: apply    Esc: keep".into());
-        self.ask = Some(Ask::SmcLayout(Review { lines, slots }));
+        Some(Review { lines, slots })
     }
 
-    pub(crate) fn apply_smc_layout(&mut self, review: Review) {
+    pub(crate) fn apply_smc_layout(&mut self, review: &Review) -> bool {
         let result = self.save_smc_layout(&review.slots);
+        let saved = result.is_ok();
         let (level, message) = match result {
             Ok(()) => (Level::Done, "SMC-PAD layout updated.".into()),
             Err(error) => (Level::Error, format!("SMC-PAD layout kept. {error}")),
         };
         self.post_notice(level, (message, Instant::now()));
         self.midi_row = self.midi_row.min(self.midi_list().len().saturating_sub(1));
+        saved
     }
 
     fn save_smc_layout(&mut self, slots: &[Slot]) -> Result<(), String> {
@@ -239,10 +247,6 @@ impl App {
         if slots.iter().any(|slot| !current.contains(slot)) {
             return Err("Open the review again.".into());
         }
-        let path = self
-            .user_path
-            .as_ref()
-            .ok_or("The config file is unavailable.")?;
         let mut updated = self.learned.clone();
         let groups = updated
             .get_mut(DEVICE)
@@ -257,26 +261,6 @@ impl App {
                 controls.remove(&slot.key());
             }
         }
-        config::save_section(path, "midi", &updated)?;
-        self.learned = updated;
-        let maps = Group::ALL
-            .into_iter()
-            .filter(|group| slots.iter().any(|slot| slot.group == *group))
-            .map(|group| {
-                let bindings = super::group_bindings(&self.learned, DEVICE, group);
-                ((DEVICE.into(), group.scope()), bindings)
-            })
-            .collect();
-        for profile in self
-            .profiles
-            .iter_mut()
-            .filter(|profile| profile.name == DEVICE)
-        {
-            midi::apply_learned(profile, &maps);
-        }
-        if let Some(midi) = &self.midi {
-            midi.set_learned_groups(maps);
-        }
-        Ok(())
+        self.store_midi_edit(updated, None)
     }
 }

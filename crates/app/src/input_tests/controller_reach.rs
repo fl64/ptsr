@@ -41,6 +41,9 @@ mod trim_routes;
 #[path = "binding_changes.rs"]
 mod binding_changes;
 
+#[path = "smc_project_cycle.rs"]
+mod smc_project_cycle;
+
 #[path = "redo.rs"]
 mod redo;
 
@@ -1371,7 +1374,18 @@ fn settings_encoder_hints_follow_the_tab_and_picker() {
     drive.tap(KeyCode::F(12), M::NONE);
     let strip = |drive: &Drive| drive.app.smc_knob_strip(Instant::now()).unwrap();
 
+    drive.app.use_test_user_config();
     turn(&mut drive, 31, 63);
+    assert_eq!(
+        strip(&drive).roles[0][..2],
+        [("row", true), ("value", false)]
+    );
+    assert_eq!(strip(&drive).last_knob, None);
+    for _ in 0..4 {
+        turn(&mut drive, 30, 65);
+    }
+    turn(&mut drive, 31, 63);
+    assert_eq!(drive.app.cfg.click_level, 95);
     assert_eq!(
         strip(&drive).roles[0][..2],
         [("row", true), ("value", true)]
@@ -2323,6 +2337,7 @@ fn every_reachable_mode_shows_its_badge() {
 #[test]
 fn learning_answer_keeps_its_chosen_control() {
     let mut drive = smc_drive();
+    let _config = drive.app.use_test_user_config();
     drive.load_pad(0, Arc::new(Sample::mono(vec![0.2; 256])), "source");
     cell(&mut drive, 64);
     // Copy is the action to learn.
@@ -4670,6 +4685,14 @@ fn mode_cases() -> Vec<ModeCase> {
             },
             |d| d.app.screen_learn.is_some(),
         ),
+        (
+            "MIDI editor",
+            |d| {
+                cell(d, 55);
+                cell(d, 56);
+            },
+            |d| d.app.help_overlay.controller.editor.is_some(),
+        ),
         ("help", |d| screens_cell(d, 8), |d| d.app.help_open),
     ]
 }
@@ -4732,7 +4755,18 @@ fn every_mode_and_overlay_has_a_way_back_in_each_state() {
                     continue;
                 }
                 if overlay != "none" && name != "help" && name != "screen learn" {
-                    screens_cell(&mut drive, if overlay == "help" { 8 } else { 12 });
+                    if name == "MIDI editor" {
+                        if overlay == "help" {
+                            drive.tap(KeyCode::F(1), M::NONE);
+                        } else {
+                            drive.app.midi_row = drive.app.midi_list().iter().position(|row| {
+                                matches!(row, MidiListRow::Reset { name, .. } if name == "SMC-PAD")
+                            }).unwrap();
+                            drive.tap(KeyCode::Enter, M::NONE);
+                        }
+                    } else {
+                        screens_cell(&mut drive, if overlay == "help" { 8 } else { 12 });
+                    }
                     let shown = if overlay == "help" {
                         drive.app.help_open
                     } else {

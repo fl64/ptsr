@@ -655,6 +655,22 @@ fn settings_help_follows_the_current_controls() {
     let files = TransitionFiles::new();
     drive.app.paths.projects = files.0.clone();
     drive.tap(KeyCode::F(12), M::NONE);
+    drive.tap(KeyCode::F(1), M::NONE);
+    let audio_help = drive.app.full_help_keys(&drive.keymap, true);
+    assert!(
+        audio_help
+            .iter()
+            .any(|(_, text)| text == "Device choice needs JACK.")
+    );
+    assert!(
+        !audio_help
+            .iter()
+            .any(|(_, text)| text == "Change and save the audio value.")
+    );
+    drive.tap(KeyCode::Esc, M::NONE);
+    for _ in 0..4 {
+        drive.tap(KeyCode::Down, M::NONE);
+    }
     for (tab, hint, description) in [
         (0, "audio value", Some("Change and save the audio value.")),
         (1, "latest MIDI input", None),

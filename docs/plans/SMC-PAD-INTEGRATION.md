@@ -100,7 +100,7 @@ to bottom and the cells from left to right.
 
 1. Pads · Files · Chop · A1.
 2. FX · Mixer · Setup · Help.
-3. Save · Open · — · Exit. Learn left the screens view in change 138: binding changes use the keyboard.
+3. Save · Open · — · Exit. Learn left the screens view in change 138: normal binding changes use the keyboard. The fixed recovery entry on an idle work screen opens the SMC-PAD editor or restores its map (183 to 185). See [Restore SMC-PAD control](../CONTROLLER-PATHS.md#restore-smc-pad-control).
 4. Back or No · Undo · Redo · Yes or Apply (change 134).
 
 A1 opens Pattern. Change `pattern-screen-layout` renames this cell to `pattern`. Setup opens Settings. Mixer stays dim until `mixer-view`.

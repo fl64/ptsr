@@ -153,6 +153,10 @@ impl Audio {
         }
     }
 
+    pub fn has_routing(&self) -> bool {
+        matches!(self.stream, Stream::Jack { .. })
+    }
+
     /// Available output and input devices; no choice in cpal mode.
     pub fn devices(&self) -> Option<Devices> {
         let Stream::Jack { client, .. } = &self.stream else {

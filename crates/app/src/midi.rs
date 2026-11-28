@@ -37,7 +37,58 @@ pub enum PadSound {
     DirectRejected,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum RecoveryPress {
+    Open,
+    Back,
+    Reset,
+    Edit,
+}
+
+pub(super) fn recovery_key(msg: Msg) -> Option<Key> {
+    match msg {
+        Msg::NoteOn {
+            ch: 10,
+            note: n @ 36..=67,
+            ..
+        }
+        | Msg::NoteOff {
+            ch: 10,
+            note: n @ 36..=67,
+        } => Some(Key::Note(36 + (n - 36) % 16)),
+        Msg::Cc {
+            ch: 1,
+            cc: cc @ 25..=29,
+            ..
+        } => Some(Key::Cc(cc)),
+        _ => None,
+    }
+}
+
+fn recovery_action(mode: input::Mode, key: Key, msg: Msg) -> Option<RecoveryPress> {
+    if mode.smc_recovery_question {
+        match key {
+            Key::Note(36) => Some(RecoveryPress::Back),
+            Key::Note(39) => Some(RecoveryPress::Reset),
+            Key::Note(40) => Some(RecoveryPress::Edit),
+            _ => None,
+        }
+    } else if mode.smc_recovery_entry && matches!(msg, Msg::NoteOn { note: 55, .. }) {
+        Some(RecoveryPress::Open)
+    } else {
+        None
+    }
+}
+
 pub enum Event {
+    SmcRecovery {
+        port: String,
+        press: RecoveryPress,
+    },
+    SmcEditorInput {
+        port: String,
+        msg: Msg,
+    },
     SetupStatus {
         ready: bool,
         message: String,
@@ -541,6 +592,8 @@ impl UiSender {
         let sequence = matches!(
             &event,
             Event::Action(_)
+                | Event::SmcRecovery { .. }
+                | Event::SmcEditorInput { .. }
                 | Event::PanelCell { .. }
                 | Event::Step {
                     target: StepTarget::List(ListTarget::Page | ListTarget::Bank)
@@ -1013,6 +1066,7 @@ fn dispatch(
     let mut positions: HashMap<(String, u8, Key), u8> = HashMap::new();
     let mut fine: HashMap<String, (u8, Key)> = HashMap::new();
     let mut held_controls: HashSet<(String, u8, Key)> = HashSet::new();
+    let mut recovery_controls = HashSet::<(String, Key)>::new();
     let mut gestures = Gestures::new(DEFAULT_HOLD);
     let mut defaults: HashMap<String, Profile> = HashMap::new();
     let mut pressed = DirectHolds::new();
@@ -1177,6 +1231,7 @@ fn dispatch(
                 positions.retain(|(device, _, _), _| *device != port);
                 fine.remove(&port);
                 held_controls.retain(|(device, _, _)| *device != port);
+                recovery_controls.retain(|(device, _)| *device != port);
                 // a held gate pad would hang without its note off
                 pressed.retain(|(p, _, _), held| {
                     if *p == port {
@@ -1255,8 +1310,14 @@ fn dispatch(
             Raw::Msg(port, msg, stamp) => (port, msg, stamp),
         };
         let hold_routes = smc_ready && shared.pad_bank_shortcut().is_some();
-        let question = shared.focus().is_ok_and(|focus| focus.mode.question);
-        let msg = hold.route(&port, msg, hold_routes, question);
+        let fixed = port
+            .contains("SMC-PAD-Master")
+            .then(|| recovery_key(msg))
+            .flatten();
+        let release = matches!(msg, Msg::NoteOff { .. } | Msg::Cc { value: 0, .. });
+        if release && let Some(key) = fixed {
+            recovery_controls.remove(&(port.clone(), key));
+        }
         let (acknowledged, snapshot) = shared.input();
         let focus = match snapshot {
             Ok(focus) => {
@@ -1269,6 +1330,7 @@ fn dispatch(
                     invalid_reported = true;
                 }
                 gestures.reject_pending();
+                let msg = hold.route(&port, msg, hold_routes, false);
                 let channel = match msg {
                     Msg::NoteOn { ch, .. } | Msg::NoteOff { ch, .. } | Msg::Cc { ch, .. } => ch,
                 };
@@ -1290,6 +1352,53 @@ fn dispatch(
                 continue;
             }
         };
+        if focus.mode.smc_editor && port.contains("SMC-PAD-Master") && release && fixed.is_some() {
+            ui.send_input(
+                Event::SmcEditorInput {
+                    port: port.clone(),
+                    msg,
+                },
+                Some(stamp),
+                false,
+                None,
+            );
+        }
+        if !release {
+            let fresh = fixed.is_none_or(|key| recovery_controls.insert((port.clone(), key)));
+            if focus.mode.smc_editor && port.contains("SMC-PAD-Master") {
+                if fresh
+                    && (fixed.is_some()
+                        || matches!(
+                            msg,
+                            Msg::Cc {
+                                ch: 1,
+                                cc: 30..=45,
+                                value: 63 | 65
+                            }
+                        ))
+                {
+                    if let Some(origin) = &mut ui.origin {
+                        origin.activity = if fixed.is_some() {
+                            Activity::Press
+                        } else {
+                            Activity::Movement
+                        };
+                    }
+                    ui.send_input(Event::SmcEditorInput { port, msg }, Some(stamp), true, None);
+                }
+                continue;
+            }
+            if let Some(press) = fixed.and_then(|key| recovery_action(focus.mode, key, msg)) {
+                if fresh {
+                    if let Some(origin) = &mut ui.origin {
+                        origin.activity = Activity::Press;
+                    }
+                    ui.send_input(Event::SmcRecovery { port, press }, Some(stamp), true, None);
+                }
+                continue;
+            }
+        }
+        let msg = hold.route(&port, msg, hold_routes, focus.mode.question);
         let profile = match profiles.iter().find(|p| p.matches(&port)) {
             Some(p) => p,
             None => defaults.entry(port.clone()).or_insert_with(|| {
@@ -1409,6 +1518,9 @@ fn dispatch(
                 &mut ui,
             )
         {
+            continue;
+        }
+        if focus.mode.smc_editor && release && port.contains("SMC-PAD-Master") {
             continue;
         }
         if let Some(Resolved::Fine(on)) = &resolved {
@@ -1990,6 +2102,9 @@ mod tests {
                 erase_pads: false,
                 step_edit: false,
                 pattern_controls: false,
+                smc_recovery_entry: false,
+                smc_recovery_question: true,
+                smc_editor: false,
             },
         };
         let shared = Arc::new(Shared::default());

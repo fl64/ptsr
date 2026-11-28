@@ -2096,6 +2096,7 @@ fn modes_85_f12_learning_does_not_acquire_f10_silence() {
 fn confirmation_learning_stays_pending() {
     for save in [false, true] {
         let mut drive = Drive::new();
+        let _config = drive.app.use_test_user_config();
         drive.tap(KeyCode::F(12), M::NONE);
         drive.tap(KeyCode::Tab, M::NONE);
         drive.tap(KeyCode::Tab, M::NONE);
