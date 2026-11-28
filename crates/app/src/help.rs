@@ -531,7 +531,6 @@ impl App {
             return "Follow the current MIDI editor step above. Esc goes back.";
         }
         let smc = self.input_sources.last_is_smc();
-        let knobs = smc && self.smc_knobs_ready();
         if self.path_picker.is_some() {
             return if smc {
                 "LEFT/RIGHT browses. P4 picks this folder. P1 cancels."
@@ -539,13 +538,34 @@ impl App {
                 "I/K selects. Left/Right browses. Enter uses this folder. Esc cancels."
             };
         }
+        let row = smc && self.smc_settings_encoder("e1", &["settings.row"]);
+        let value = smc
+            && self.smc_settings_encoder("e2", &["settings.value_prev", "settings.value_next"])
+            && self.settings_value_available();
         match self.settings_tab {
-            0 if knobs => "E1 selects. E2 changes and saves the selected audio value.",
-            0 => "Left/Right or SMC E2 changes and saves the selected audio value.",
+            0 if self.audio_device_row_unavailable() && row => {
+                "Device choice needs JACK. E1 selects another row."
+            }
+            0 if self.audio_device_row_unavailable() => {
+                "Device choice needs JACK. I/K selects another row."
+            }
+            0 if row && value => "E1 selects. E2 changes and saves the selected audio value.",
+            0 if value => "E2 changes and saves the selected audio value.",
+            0 if smc && !self.smc_knobs_ready() => {
+                "Knobs unavailable. I/K selects. J/L changes and saves the value."
+            }
+            0 if smc => "See the saved knob roles. J/L changes and saves the value.",
+            0 => "I/K selects. J/L changes and saves the selected audio value.",
             1 if smc => "Watch the latest MIDI input. LEFT and RIGHT switch tabs.",
             1 => "Watch the latest MIDI input. Tab switches to MIDI settings.",
-            2 if knobs => "E1 selects a row. E2 opens a group or changes a value.",
-            2 => "I/K selects a row. Left/Right opens a group or changes a value.",
+            2 if row && value => "E1 selects a row. E2 changes a value or folds a group.",
+            2 if value => "E2 changes a value or folds a group.",
+            2 if row => "E1 selects a row. For bindings, open MIDI recovery on a work screen.",
+            2 if smc && !self.smc_knobs_ready() => {
+                "Knobs unavailable. I/K selects. J/L changes values."
+            }
+            2 if smc => "See the saved knob roles. J/L changes values or folds a group.",
+            2 => "I/K selects a MIDI row. J/L opens a group or changes a value.",
             _ if smc => "Choose opens the folder picker for the selected path.",
             _ => "I/K selects a path. Enter opens the folder picker.",
         }
@@ -583,7 +603,11 @@ impl App {
         match self.settings_tab {
             0 => {
                 add(&mut rows, &select, "Select an audio row.");
-                add(&mut rows, &change, "Change and save the audio value.");
+                if self.audio_device_row_unavailable() {
+                    rows.push((String::new(), "Device choice needs JACK.".into()));
+                } else {
+                    add(&mut rows, &change, "Change and save the audio value.");
+                }
             }
             1 => rows.push((
                 "MIDI input".into(),

@@ -426,6 +426,44 @@ impl App {
         }
     }
 
+    pub(super) fn audio_device_row_unavailable(&self) -> bool {
+        self.settings_tab == 0
+            && self.settings_row < 2
+            && !self.audio_alive().is_some_and(|audio| audio.has_routing())
+    }
+
+    pub(super) fn smc_settings_encoder(&self, name: &str, actions: &[&str]) -> bool {
+        self.smc_knobs_ready()
+            && self.profiles.iter().any(|profile| {
+                profile.name == "SMC-PAD"
+                    && profile
+                        .control_action_context(self.screen, self.edit_keys(), false, name)
+                        .is_some_and(|action| actions.contains(&action))
+            })
+    }
+
+    pub(super) fn settings_value_available(&self) -> bool {
+        use crate::MidiListRow;
+        self.screen == input::Screen::Settings
+            && self.path_picker.is_none()
+            && self.help_overlay.controller.editor.is_none()
+            && match self.settings_tab {
+                0 => !self.audio_device_row_unavailable(),
+                2 => matches!(
+                    self.midi_list().get(self.midi_row),
+                    Some(
+                        MidiListRow::Response
+                            | MidiListRow::HoldTime
+                            | MidiListRow::SmcPadBank
+                            | MidiListRow::Group { .. }
+                            | MidiListRow::Action { .. }
+                            | MidiListRow::Set { .. }
+                    )
+                ),
+                _ => false,
+            }
+    }
+
     fn smc_knob_role(&self, name: &str, action: Option<&str>) -> (&'static str, bool) {
         match action {
             Some("smc.position") => match self.smc_context().2 {
@@ -443,14 +481,13 @@ impl App {
             Some("settings.row") if self.path_picker.is_some() => ("folder", name == "e1"),
             Some("settings.row") => (
                 "row",
-                self.screen == input::Screen::Settings && self.settings_tab != 1,
-            ),
-            Some("settings.value_next") => (
-                "value",
                 self.screen == input::Screen::Settings
-                    && self.path_picker.is_none()
-                    && matches!(self.settings_tab, 0 | 2),
+                    && self.settings_tab != 1
+                    && self.help_overlay.controller.editor.is_none(),
             ),
+            Some("settings.value_next" | "settings.value_prev") => {
+                ("value", self.settings_value_available())
+            }
             Some("files.scroll") => ("file", true),
             Some("projects.scroll") => ("select", true),
             Some(action) => {

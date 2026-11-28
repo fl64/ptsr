@@ -90,7 +90,7 @@ fn panic_instructions_fit_both_terminal_sizes() {
     drive.app.session_write_error = Some("Save refused.".into());
     assert_eq!(
         drive.app.output_stop_words(true),
-        "STOP twice · stop and save"
+        "STOP twice · stop all sound and save"
     );
     let now = Instant::now();
     stop_at(&mut drive, SMC, now, 127);
@@ -859,7 +859,7 @@ fn stop_on_a1_pauses_a1_and_keeps_the_recording() {
     settle(&mut drive);
     assert!(drive.app.transport_state().playing);
     recording(&mut drive);
-    assert!(line(&drive).ends_with("STOP stops play · STOP end rec"));
+    assert!(line(&drive).ends_with("STOP pause A1"));
     button(&mut drive, STOP);
     settle(&mut drive);
     assert!(!drive.app.transport_state().playing, "A1 pauses");
@@ -1035,6 +1035,9 @@ fn two_stop_presses_before_the_a1_pause_save_the_take() {
         assert_eq!(drive.app.transport_state(), playing);
         assert!(drive.app.recording.is_some());
         assert!(drive.app.browser.in_hand.is_none());
+        if !keyboard {
+            assert!(line(&drive).ends_with("Saving after A1 pauses"));
+        }
 
         settle(&mut drive);
         drive.app.flush_audio();
@@ -1105,6 +1108,47 @@ fn stop_handles_preview_a1_and_capture_in_order() {
         stop_recording(&mut drive, keyboard);
         assert!(take_path(&drive).is_file());
     }
+}
+
+/// Scenario "The output take distinguishes ordinary STOP and Panic" (screen-help).
+#[test]
+fn the_output_take_distinguishes_ordinary_stop_and_panic() {
+    let files = TransitionFiles::new();
+    let mut drive = a1_drive();
+    drive.load_pad(0, tone(), "source");
+    button(&mut drive, PLAY);
+    settle(&mut drive);
+    record_test_take(&mut drive, &files);
+    drive.tap(KeyCode::F(3), M::NONE);
+    button(&mut drive, PLAY);
+    settle(&mut drive);
+    assert!(drive.app.preview_frame().is_some());
+    let text_at_both_sizes = |drive: &mut Drive, now, expected: &str| {
+        for (w, h) in [(80, 26), (120, 40)] {
+            let text = strip_rows_at(drive, w, h, now).join("\n");
+            assert!(text.contains(expected), "{text}");
+        }
+    };
+    text_at_both_sizes(&mut drive, Instant::now(), "STOP stop preview");
+    stop_recording(&mut drive, false);
+    text_at_both_sizes(&mut drive, Instant::now(), "STOP pause A1");
+    press_recording_stop(&mut drive, false);
+    text_at_both_sizes(&mut drive, Instant::now(), "STOP end rec");
+    hold(&mut drive, true);
+    let now = Instant::now();
+    text_at_both_sizes(&mut drive, now, "STOP twice · stop all sound and save");
+    stop_at(&mut drive, SMC, now, 127);
+    assert!(drive.app.recording.is_some());
+    text_at_both_sizes(&mut drive, now, "STOP all sound + save · PAD BANK up: no");
+    stop_at(&mut drive, SMC, now, 0);
+    stop_at(
+        &mut drive,
+        SMC,
+        now + std::time::Duration::from_millis(100),
+        127,
+    );
+    settle(&mut drive);
+    assert!(take_path(&drive).is_file());
 }
 
 /// Scenario "Saving the take cancels the pending preview" (transport).

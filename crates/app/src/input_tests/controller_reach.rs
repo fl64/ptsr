@@ -1371,7 +1371,18 @@ fn settings_encoder_hints_follow_the_tab_and_picker() {
     drive.tap(KeyCode::F(12), M::NONE);
     let strip = |drive: &Drive| drive.app.smc_knob_strip(Instant::now()).unwrap();
 
+    drive.app.use_test_user_config();
     turn(&mut drive, 31, 63);
+    assert_eq!(
+        strip(&drive).roles[0][..2],
+        [("row", true), ("value", false)]
+    );
+    assert_eq!(strip(&drive).last_knob, None);
+    for _ in 0..4 {
+        turn(&mut drive, 30, 65);
+    }
+    turn(&mut drive, 31, 63);
+    assert_eq!(drive.app.cfg.click_level, 95);
     assert_eq!(
         strip(&drive).roles[0][..2],
         [("row", true), ("value", true)]

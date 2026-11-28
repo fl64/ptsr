@@ -2132,13 +2132,20 @@ mod tests {
                 mode: Mode::Normal,
                 size,
             };
-            let (_, frame) = render(case, &keymap);
+            let now = Instant::now();
+            let mut app = fixture(case, now);
+            app.settings_row = 4;
+            let (_, frame) = render_app(case, &keymap, app, now);
             let text = frame
                 .content()
                 .iter()
                 .map(|cell| cell.symbol())
                 .collect::<String>();
-            assert!(text.contains("SMC E2"), "{}\n{text}", case.name());
+            assert!(
+                text.contains("J/L changes and saves"),
+                "{}\n{text}",
+                case.name()
+            );
         }
     }
 

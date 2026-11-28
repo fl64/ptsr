@@ -48,12 +48,19 @@ impl App {
             return Some(format!("LEARN · {step} · {dismiss}"));
         }
         if smc && self.panel.panic_armed(now) {
-            let cancel = if self.midi_gestures.smc_pad_bank_opens_panel {
-                "release PAD BANK"
-            } else {
-                "pad 1 back"
-            };
-            return Some(format!("STOP again · {cancel} to cancel"));
+            let hold = self.smc_panel_hold_available();
+            let output = self
+                .recording
+                .is_some_and(|(source, _)| source == audio::SOURCE_OUTPUT);
+            return Some(
+                match (output, hold) {
+                    (true, true) => "STOP all sound + save · PAD BANK up: no",
+                    (true, false) => "STOP all sound + save · P1: no",
+                    (false, true) => "STOP again · release PAD BANK to cancel",
+                    (false, false) => "STOP again · pad 1 back to cancel",
+                }
+                .into(),
+            );
         }
         if let Some((source, at)) = self.recording {
             let seconds = now.saturating_duration_since(at).as_secs();
@@ -219,17 +226,22 @@ impl App {
 
     /// STOP first pauses what plays, so the recording keeps the tail; then it ends (138).
     pub(super) fn output_stop_words(&self, smc: bool) -> &'static str {
-        if smc && self.panel.visible() {
-            return "STOP twice · stop and save";
+        if !smc {
+            return "Ctrl+T end rec";
         }
-        if smc && self.preview_frame().is_some() {
+        if self.panel.visible() && self.panel_input_available() {
+            return "STOP twice · stop all sound and save";
+        }
+        if self.preview_frame().is_some() {
             return "STOP stop preview";
         }
-        match (smc, self.transport_state().playing) {
-            (true, true) => "STOP stops play · STOP end rec",
-            (true, false) => "STOP end rec",
-            (false, _) => "Ctrl+T end rec",
-        }
+        self.pending_output_stop_words().unwrap_or_else(|| {
+            if self.transport_state().playing {
+                "STOP pause A1"
+            } else {
+                "STOP end rec"
+            }
+        })
     }
 }
 

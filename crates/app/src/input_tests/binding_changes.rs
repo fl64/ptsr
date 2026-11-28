@@ -503,6 +503,60 @@ fn controller_map_maintenance_keeps_other_profiles() {
     );
 }
 
+/// Scenario "Settings hints follow the input and row" (screen-help).
+#[test]
+fn settings_hints_follow_the_input_and_row() {
+    let mut drive = smc_drive();
+    drive.app.use_test_user_config();
+    drive.tap(KeyCode::F(12), M::NONE);
+    turn(&mut drive, 31, 65);
+    assert_eq!((drive.app.settings_tab, drive.app.settings_row), (0, 0));
+    let roles = drive.app.smc_knob_strip(Instant::now()).unwrap().roles;
+    assert!(!roles[0][1].1, "the Audio device value needs routing");
+    for (w, h) in [(80, 26), (120, 40)] {
+        let text = settings_editor_screen(&drive, w, h);
+        assert!(text.contains("Device choice needs JACK"), "{text}");
+        assert!(!text.contains("E2 changes"), "{text}");
+    }
+    for _ in 0..4 {
+        turn(&mut drive, 30, 65);
+    }
+    assert_eq!(drive.app.settings_row, 4);
+    turn(&mut drive, 31, 63);
+    assert_eq!(drive.app.cfg.click_level, 95);
+    for (w, h) in [(80, 26), (120, 40)] {
+        let text = settings_editor_screen(&drive, w, h);
+        assert!(text.contains("E2 changes and saves"), "{text}");
+    }
+    list_button(&mut drive, true);
+    list_button(&mut drive, true);
+    assert_eq!(drive.app.settings_tab, 2);
+    turn(&mut drive, 31, 65);
+    assert_ne!(drive.app.takeover.response, input::midi::Response::Jump);
+    for (w, h) in [(80, 26), (120, 40)] {
+        let text = settings_editor_screen(&drive, w, h);
+        assert!(text.contains("E2 changes this value"), "{text}");
+        assert!(!text.contains("J/L"), "{text}");
+    }
+    drive.tap(KeyCode::Char('j'), M::NONE);
+    assert_eq!(drive.app.takeover.response, input::midi::Response::Jump);
+    for (w, h) in [(80, 26), (120, 40)] {
+        let text = settings_editor_screen(&drive, w, h);
+        assert!(text.contains("J/L: change knob response"), "{text}");
+        assert!(!text.contains("E2 changes"), "{text}");
+    }
+    drive.midi().recorded_smc_failure();
+    drive.frame();
+    list_button(&mut drive, false);
+    list_button(&mut drive, true);
+    assert_eq!(drive.app.settings_tab, 2);
+    for (w, h) in [(80, 26), (120, 40)] {
+        let text = settings_editor_screen(&drive, w, h);
+        assert!(text.contains("Knobs unavailable"), "{text}");
+        assert!(!text.contains("E2 changes"), "{text}");
+    }
+}
+
 fn settings_editor_screen(drive: &Drive, width: u16, height: u16) -> String {
     use ratatui::{Terminal, backend::TestBackend};
     let app = &drive.app;
@@ -548,7 +602,7 @@ fn settings_editor_screen(drive: &Drive, width: u16, height: u16) -> String {
     };
     let help = tui::Help {
         groups: &[],
-        hint: None,
+        hint: Some(app.settings_hint()),
         full: None,
         question: None,
         learn: None,

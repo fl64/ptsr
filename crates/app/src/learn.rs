@@ -1798,6 +1798,20 @@ impl App {
                 return None;
             }
             return match self.midi_list().get(self.midi_row) {
+                Some(MidiListRow::Response | MidiListRow::HoldTime | MidiListRow::SmcPadBank)
+                    if self.input_sources.last_is_smc() =>
+                {
+                    let line = if self
+                        .smc_settings_encoder("e2", &["settings.value_prev", "settings.value_next"])
+                    {
+                        " E2 changes this value. Saves at once."
+                    } else if self.smc_knobs_ready() {
+                        " See the saved knob roles. J/L changes this value."
+                    } else {
+                        " Knobs unavailable. J/L changes this value."
+                    };
+                    Some(line.into())
+                }
                 Some(MidiListRow::SmcLayoutList(_)) => Some(" Enter: show or hide changes".into()),
                 Some(MidiListRow::SmcLayoutSlot(_)) => Some(" Enter: review this change".into()),
                 Some(MidiListRow::SmcLayoutApply) => Some(" Enter: review the full update".into()),
