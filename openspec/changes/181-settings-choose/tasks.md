@@ -1,0 +1,3 @@
+- [ ] Show Choose as unavailable on Audio and Input.
+- [ ] Check Choose on both screen sizes and keep the Paths route.
+- [ ] Compare the screen catalogue with the base.
