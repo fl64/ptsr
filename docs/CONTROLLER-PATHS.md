@@ -189,7 +189,7 @@ Pad hits count apart. A knob turn counts as zero. The SMC-PAD counts are with PA
 | Add a ghost snare | 2, Enter, W, Enter (2) | P14, PAD BANK + P6 `step`, release, P10 soft, PAD BANK + P1 (4) |
 | Delete a hit | Enter, W, Enter (2) | PAD BANK + P6 `step`, release, P10, PAD BANK + P1 (4) |
 | Change the length | N, L, Esc (3) | Knob 3 (0) |
-| Tap the tempo | B, B (2) | PAD BANK, P8 `tap`, P8 `tap` (3) |
+| Tap the tempo | Alt+B, Alt+B (2) | PAD BANK, P8 `tap`, P8 `tap` (3) |
 
 The keyboard writes the ghost snare at the default velocity. The SMC-PAD writes it at the velocity of the hit.
 The Pattern knobs work in pairs: 1 step and 2 row, 3 bars and 4 tempo.
