@@ -1,6 +1,6 @@
 ## Why
 
-The owner says that F1 does not help. F1 is one flat list of 78 rows on Pads (`renders/screens/pads-help-120x40`). It opens with a Pitch Gate paragraph. Undo and redo are in the CHOP group and tap tempo is in the SOUND group. F1 does not answer "how do I record a beat".
+The owner says that F1 does not help. F1 is one flat list of 78 rows on Pads at 120x40 (catalogue file `pads-help`). It opens with a Pitch Gate paragraph. Undo and redo are in the CHOP group and tap tempo is in the SOUND group. F1 does not answer "how do I record a beat".
 
 ## What Changes
 
