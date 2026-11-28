@@ -405,6 +405,15 @@ impl super::App {
         }
     }
 
+    /// How many hits share the Step Edit cell of the selected pad.
+    pub(super) fn pattern_view_cell_hits(&self) -> usize {
+        self.step_model().map_or(0, |model| {
+            model
+                .events_in_cell(self.pads.selected_abs(), self.pattern_view.cursor_cell)
+                .len()
+        })
+    }
+
     /// Knob 1 outside Step Edit: select the next shown row without sound (175).
     /// The rows are the pads with visible hits and the selected pad, in bank order.
     pub(super) fn move_pattern_row(&mut self, steps: i32) {
@@ -490,7 +499,8 @@ impl super::App {
             .as_ref()
             .and_then(|selected| events.iter().position(|event| *event == selected.event));
         let index = match index {
-            Some(index) if next => (index + 1).min(events.len() - 1),
+            // The next hit goes round, so one SMC-PAD cell reaches every hit (177).
+            Some(index) if next => (index + 1) % events.len(),
             Some(index) => index.saturating_sub(1),
             None if next => 0,
             None => events.len() - 1,
@@ -694,16 +704,24 @@ impl super::App {
                 "no pattern yet · {} opens setup",
                 key(input::Action::PatternControls).unwrap_or_else(|| "Setup".into())
             );
-            view.empty = Some([
-                format!(
-                    "{} records what you play",
-                    key(input::Action::PatternRecord).unwrap_or_else(|| "Record".into())
-                ),
-                format!(
-                    "{} opens setup to start a pattern",
-                    key(input::Action::PatternControls).unwrap_or_else(|| "Setup".into())
-                ),
-            ]);
+            // After SMC-PAD input, RECORD names the way to the first pattern (177).
+            view.empty = Some(if self.input_sources.last_is_smc() {
+                [
+                    "RECORD makes the first pattern".into(),
+                    "knobs 3 to 7 change bars, tempo, grid, quantize and strength".into(),
+                ]
+            } else {
+                [
+                    format!(
+                        "{} records what you play",
+                        key(input::Action::PatternRecord).unwrap_or_else(|| "Record".into())
+                    ),
+                    format!(
+                        "{} opens setup to start a pattern",
+                        key(input::Action::PatternControls).unwrap_or_else(|| "Setup".into())
+                    ),
+                ]
+            });
             view.next = self.overview_next_step(keymap, false, recording, None);
             return view;
         };

@@ -238,6 +238,10 @@ pub enum ListTarget {
     Page,
     Bank,
     SmcPosition,
+    /// The Pattern screen row: the shown pads, without sound (177).
+    PatternRow,
+    /// The Pattern screen view grid, one division per step (177).
+    PatternView,
 }
 
 impl ListTarget {
@@ -249,6 +253,8 @@ impl ListTarget {
             Self::Page => "edit.page",
             Self::Bank => "bank",
             Self::SmcPosition => "smc.position",
+            Self::PatternRow => "pattern.row",
+            Self::PatternView => "pattern.view",
         }
     }
 }
@@ -267,6 +273,8 @@ fn list_target_of(name: &str) -> Option<ListTarget> {
         "edit.page" => Some(ListTarget::Page),
         "bank" => Some(ListTarget::Bank),
         "smc.position" => Some(ListTarget::SmcPosition),
+        "pattern.row" => Some(ListTarget::PatternRow),
+        "pattern.view" => Some(ListTarget::PatternView),
         _ => None,
     }
 }
@@ -1956,7 +1964,8 @@ mod tests {
             include_str!("../../../config/devices/smc-pad.toml"),
         )
         .unwrap();
-        let turn = Msg::parse(&[0xB0, 31, 65]).unwrap();
+        // Knob 4 is the shipped tempo knob of the Pattern screen (177).
+        let turn = Msg::parse(&[0xB0, 33, 65]).unwrap();
         let mode = Mode {
             pattern_controls: true,
             ..Mode::default()
@@ -1973,7 +1982,7 @@ mod tests {
         profile.set_seeded(true);
         profile.set_learned(
             Scope::Pattern,
-            [(Key::Cc(31), "pattern.strength".into())].into(),
+            [(Key::Cc(33), "pattern.strength".into())].into(),
         );
         assert!(matches!(
             profile

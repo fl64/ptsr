@@ -777,10 +777,9 @@ impl Capture {
 impl crate::App {
     /// The knobs use the pattern context in setup and on the Pattern screen (175).
     pub(super) fn pattern_knobs(&self) -> bool {
+        // Step Edit keeps the pattern knobs too: knob 1 moves the step, knob 2 the row (177).
         self.pattern_panel.is_some()
-            || (self.screen == input::Screen::Pads
-                && self.pattern_view.overview
-                && !self.pattern_view.edit)
+            || (self.screen == input::Screen::Pads && self.pattern_view.overview)
     }
 
     pub(super) fn pattern_setup_refusal(&self) -> Option<&'static str> {
@@ -1335,7 +1334,7 @@ impl crate::App {
         Some(step)
     }
 
-    fn pattern_notice(&mut self, text: &str) {
+    pub(super) fn pattern_notice(&mut self, text: &str) {
         self.post_notice(crate::Level::Warn, (text.into(), std::time::Instant::now()));
     }
 

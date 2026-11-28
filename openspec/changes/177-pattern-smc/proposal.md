@@ -13,7 +13,7 @@ The owner cannot work on the Pattern screen from the SMC-PAD without a memo.
 - The `count-in` cell shows «1 bar» and does nothing. The count-in stays one bar.
 - A saved SMC-PAD map gets the new knob roles through the layout review.
 - Without a pattern, the screen names RECORD to the SMC-PAD. It no longer names the setup cell.
-- The SMC-PAD no longer selects one of several hits in a cell. Up and Down on the keyboard keep this.
+- One `next hit` cell on P16 goes round the hits of a cell. Up and Down on the keyboard keep their roles.
 - `docs/CONTROLLER-PATHS.md` gets six pattern routes with press counts.
 
 ## Capabilities

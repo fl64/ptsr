@@ -177,9 +177,9 @@ impl App {
             Action::PadPitchGateToggle => on(self.pads.pitch_gate[abs]),
             Action::PadMarkToggle => on(self.pads.marking),
             Action::PatternOverviewEmptyToggle => Some(if self.pattern_view.hide_empty_banks {
-                "hidden"
+                "used"
             } else {
-                "shown"
+                "all"
             }),
             Action::BrowserPreviewToggle => on(self.preview_on),
             Action::BrowserFavorite => on(self.browser.favorite_now()),

@@ -17,6 +17,9 @@ mod chop_join;
 #[path = "cell_looks.rs"]
 mod cell_looks;
 
+#[path = "pattern_smc.rs"]
+mod pattern_smc;
+
 #[path = "destroy_asks.rs"]
 mod destroy_asks;
 
@@ -282,8 +285,12 @@ fn every_current_keyboard_action_has_a_controller_route() {
             let bank_ok = bank_select
                 && profile.control_action(Screen::Pads, false, "right") == Some("smc.list_next");
             let tempo_ok = matches!(action, Action::TempoStep { .. })
-                && profile.control_action_context(Screen::Pads, false, true, "e2")
+                && profile.control_action_context(Screen::Pads, false, true, "e4")
                     == Some("transport.tempo");
+            // Setup has no cell: knobs 3 to 7 change its values on the Pattern screen (177).
+            let setup_knobs = action == Action::PatternControls
+                && profile.control_action_context(Screen::Pads, false, true, "e3")
+                    == Some("pattern.bars");
             let direct_editor = match action {
                 Action::PagePrev | Action::PageNext => match screen {
                     Screen::Pads | Screen::Fx => {
@@ -318,6 +325,7 @@ fn every_current_keyboard_action_has_a_controller_route() {
                     || variant_role_ok
                     || bank_ok
                     || tempo_ok
+                    || setup_knobs
                     || direct_editor
                     || pads_screen,
                 "{screen:?} key {key}: no SMC-PAD route for {named} ({action:?})"
@@ -425,7 +433,9 @@ fn every_current_controller_action_has_a_keyboard_route() {
                     && has("browser.enter")
                     && has("settings.tab_next")
             }
-            "smc.position" => has("pad.select_left") && has("pad.select_right"),
+            // The row knob selects pads silently, as Alt+Left and Alt+Right do (177).
+            "smc.position" | "pattern.row" => has("pad.select_left") && has("pad.select_right"),
+            "pattern.view" => has("pattern.view_prev") && has("pattern.view_next"),
             "smc.page_2" | "smc.page_3" | "smc.page_4" | "smc.page_5" | "smc.page_6"
             | "smc.page_7" | "edit.param_1" | "edit.param_2" | "edit.param_3" => {
                 has("edit.value_dec") && has("edit.value_inc")
@@ -1477,10 +1487,10 @@ fn a1_grid_cell_matches_the_keyboard() {
     // Grid moved to the A1 actions (127): LEFT, then A1.
     list_button(&mut controller, false);
     cell(&mut controller, panel_note(4));
-    let finer = slot_of(panel::View::Pattern, "steps finer");
+    let finer = slot_of(panel::View::Pattern, "grid +");
     assert_eq!(
         controller.app.panel_snapshot().unwrap().labels[usize::from(finer - 1)].as_deref(),
-        Some("steps finer")
+        Some("grid +")
     );
     cell(&mut controller, panel_note(finer));
     assert_ne!(controller.app.pattern_view.division.grid(), before);
@@ -1705,30 +1715,6 @@ fn first_entry_and_repeated_commands_have_separate_counts() {
     assert_eq!(knob.app.pads.bank, 0);
 }
 
-/// The A1 knobs cell opens the same pattern controls as the keyboard.
-#[test]
-fn a1_knobs_cell_matches_the_keyboard() {
-    let mut keyboard = smc_drive();
-    let mut controller = smc_drive();
-    keyboard.tap(KeyCode::PageDown, M::NONE);
-    list_button(&mut controller, true);
-    assert_eq!(controller.app.pads.bank, keyboard.app.pads.bank);
-
-    keyboard.tap(KeyCode::Char('n'), M::ALT);
-    cell(&mut controller, 64);
-    list_button(&mut controller, false);
-    cell(&mut controller, panel_note(4));
-    assert_eq!(controller.app.panel_view(), panel::View::Pattern);
-    let setup = slot_of(panel::View::Pattern, "A1 setup");
-    assert_eq!(
-        controller.app.panel_snapshot().unwrap().labels[usize::from(setup - 1)].as_deref(),
-        Some("A1 setup")
-    );
-    cell(&mut controller, panel_note(setup));
-    assert_eq!(controller.app.pattern_panel, keyboard.app.pattern_panel);
-    assert!(controller.app.pattern_panel.is_some());
-}
-
 /// Scenario "Tempo turns act only on the Pattern transport page" (controller-reach).
 #[test]
 fn tempo_turns_act_only_on_the_pattern_transport_page() {
@@ -1737,8 +1723,8 @@ fn tempo_turns_act_only_on_the_pattern_transport_page() {
         let mut drive = reach_drive(view, sound.clone());
         let bpm = drive.app.transport.bpm;
         turn(&mut drive, 36, 65);
-        turn(&mut drive, 31, 65);
-        // The Pattern screen has the tempo knob without the setup focus (175).
+        turn(&mut drive, 33, 65);
+        // The Pattern screen has the tempo knob (knob 4) without the setup focus (175, 177).
         if view == panel::View::Pattern {
             assert_ne!(drive.app.transport.bpm, bpm);
         } else {
@@ -1755,10 +1741,10 @@ fn tempo_turns_act_only_on_the_pattern_transport_page() {
     let bpm = keyboard.app.transport.bpm;
     let at = Instant::now() + std::time::Duration::from_millis(100);
     keyboard.tap(KeyCode::Up, M::CONTROL);
-    timed_knob_two(&mut controller, 65, at);
+    timed_knob_four(&mut controller, 65, at);
     assert_eq!(controller.app.transport.bpm, keyboard.app.transport.bpm);
     assert!((controller.app.transport.bpm - bpm - 1.0).abs() < 0.0001);
-    timed_knob_two(
+    timed_knob_four(
         &mut controller,
         65,
         at + std::time::Duration::from_millis(10),
@@ -1769,7 +1755,7 @@ fn tempo_turns_act_only_on_the_pattern_transport_page() {
     // Tempo leaves the knob only with the Pattern screen (175).
     controller.tap(KeyCode::F(2), M::NONE);
     let bpm = controller.app.transport.bpm;
-    timed_knob_two(
+    timed_knob_four(
         &mut controller,
         65,
         at + std::time::Duration::from_millis(100),
@@ -1947,8 +1933,8 @@ fn grid_cell_keeps_the_screen_and_matches_ctrl_o() {
 
 #[test]
 fn pattern_record_and_erase_cells_match_keyboard_modes() {
-    let erase = panel_note(slot_of(panel::View::Pattern, "erase hits"));
-    let record = panel_note(slot_of(panel::View::Pattern, "record A1"));
+    let erase = panel_note(slot_of(panel::View::Pattern, "erase"));
+    let record = panel_note(slot_of(panel::View::Pattern, "record"));
     for (note, code, modifiers) in [
         (erase, KeyCode::Char('e'), M::ALT),
         (record, KeyCode::Char('r'), M::CONTROL),
@@ -2582,7 +2568,8 @@ fn reach_result(drive: &Drive, frame: &Frame) -> (Seen, String, Vec<String>) {
 }
 
 /// Scenario "Every current controller action has a keyboard route" (controller-reach).
-/// The matrix compares 57 action cells through production keyboard and MIDI input, so it is slow.
+/// The matrix compares 56 action cells (57 with the 176 pads mode cell) through production keyboard and MIDI input, so it is slow.
+/// Scenario "Pattern cells match the keyboard" (command-panel).
 #[test]
 fn shipped_panel_cells_match_keyboard_results_in_each_view() {
     use panel::{Config, View};
@@ -2695,7 +2682,8 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
             }
         }
     }
-    assert_eq!(checked + special, 57);
+    // The Pattern view has 10 action cells until `steps / sounds` arrives with 176 (177).
+    assert_eq!(checked + special, 56);
 
     for view in ALL_VIEWS {
         let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
@@ -3507,6 +3495,14 @@ fn bank_2_turns_change_no_pad_value() {
     }
 }
 
+/// Knob 4, the tempo knob of the Pattern screen (177).
+fn timed_knob_four(drive: &mut Drive, value: u8, at: Instant) {
+    drive
+        .midi()
+        .recorded_bytes_at(SMC, &[0xB0, 33, value], &drive.project, at);
+    drive.frame();
+}
+
 fn timed_knob_two(drive: &mut Drive, value: u8, at: Instant) {
     drive
         .midi()
@@ -3638,10 +3634,11 @@ fn check_a1_encoders_on_screen(screen: Screen) {
         let pattern = drive.app.pads.pattern.as_ref().unwrap();
         (pattern.bars, pattern.quantize.clone(), pattern.strength)
     };
+    // Knob 3 bars, knob 6 quantize, knob 7 strength (177).
     for (row, cc, key, value) in [
-        (0, 34, KeyCode::Right, 65),
-        (1, 32, KeyCode::Right, 65),
-        (2, 33, KeyCode::Left, 63),
+        (0, 32, KeyCode::Right, 65),
+        (1, 35, KeyCode::Right, 65),
+        (2, 36, KeyCode::Left, 63),
     ] {
         for drive in [&mut keyboard, &mut controller] {
             while drive.app.pattern_panel != Some(row) {
@@ -3670,11 +3667,11 @@ fn check_a1_encoders_on_screen(screen: Screen) {
     }
     // Without the setup focus, the knobs still change the pattern on the Pattern screen.
     let before = settings(&controller);
-    turn(&mut controller, 34, 65);
+    turn(&mut controller, 32, 65);
     assert_ne!(
         settings(&controller),
         before,
-        "{screen:?}: knob 5 needs no setup cell"
+        "{screen:?}: knob 3 needs no setup cell"
     );
     for drive in [&mut keyboard, &mut controller] {
         drive.tap(KeyCode::F(2), M::NONE);
@@ -3931,7 +3928,7 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 57);
+    assert_eq!(checked, 56);
 }
 
 /// Scenario "A hold takes LEFT and RIGHT over saved roles" (controller-reach).
@@ -4548,8 +4545,9 @@ fn no_mode_is_a_dead_end_for_the_smc_pad() {
     labelled_cell(&mut drive, panel::View::Chop, "edit slice");
     check("chop edit", &mut drive, |d| d.app.edit);
 
+    // No cell opens the setup focus: the keyboard opens it (177).
     let mut drive = reach_drive_from(hold_drive(), panel::View::Pattern, sound.clone());
-    labelled_cell(&mut drive, panel::View::Pattern, "A1 setup");
+    drive.tap(KeyCode::Char('n'), M::NONE);
     check("A1 knobs", &mut drive, |d| d.app.pattern_panel.is_some());
 }
 
@@ -4605,8 +4603,9 @@ fn mode_cases() -> Vec<ModeCase> {
         (
             "A1 knobs",
             |d| {
+                // No cell opens the setup focus: the keyboard opens it (177).
                 screens_cell(d, 4);
-                labelled_cell(d, panel::View::Pattern, "A1 setup");
+                d.tap(KeyCode::Char('n'), M::NONE);
             },
             |d| d.app.pattern_panel.is_some(),
         ),
@@ -4614,7 +4613,7 @@ fn mode_cases() -> Vec<ModeCase> {
             "A1 step edit",
             |d| {
                 screens_cell(d, 4);
-                labelled_cell(d, panel::View::Pattern, "edit steps");
+                labelled_cell(d, panel::View::Pattern, "step");
             },
             |d| d.app.pattern_view.edit,
         ),
@@ -4622,7 +4621,7 @@ fn mode_cases() -> Vec<ModeCase> {
             "A1 erase",
             |d| {
                 screens_cell(d, 4);
-                labelled_cell(d, panel::View::Pattern, "erase hits");
+                labelled_cell(d, panel::View::Pattern, "erase");
             },
             |d| d.app.erase_pads,
         ),
@@ -5225,10 +5224,10 @@ fn pattern_taps_use_the_beat_interval() {
     let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut controller = reach_drive(panel::View::Pattern, sound.clone());
     cell(&mut controller, panel_note(1));
-    let slot = slot_of(panel::View::Pattern, "tap tempo");
+    let slot = slot_of(panel::View::Pattern, "tap");
     assert_eq!(
         controller.app.panel.label(panel::View::Pattern, slot),
-        Some("tap tempo")
+        Some("tap")
     );
     let note = panel_note(slot);
     let start = Instant::now();
@@ -5734,19 +5733,15 @@ fn setup_line_shows_the_current_settings() {
     keyboard.tap(KeyCode::F(5), M::NONE);
     keyboard.tap(KeyCode::Char('n'), M::ALT);
     keyboard.tap(KeyCode::Char('l'), M::NONE);
+    // The SMC-PAD has no setup cell: knob 3 changes the bars on the Pattern screen (177).
     cell(&mut controller, 64);
     list_button(&mut controller, false);
     cell(&mut controller, panel_note(4));
-    cell(
-        &mut controller,
-        panel_note(slot_of(panel::View::Pattern, "A1 setup")),
-    );
+    hold(&mut controller, false);
+    turn(&mut controller, 32, 65);
     keyboard.tap(KeyCode::Char('n'), M::ALT);
-    cell(
-        &mut controller,
-        panel_note(slot_of(panel::View::Pattern, "A1 setup")),
-    );
     let setup = |drive: &Drive| drive.app.pattern_overview(&drive.keymap).setup;
+    assert_eq!(setup(&controller), setup(&keyboard));
     assert!(
         setup(&keyboard).contains("count-in 1 bar"),
         "{}",

@@ -148,8 +148,8 @@ fn erase_hits_during_the_count_in_is_grey() {
     drive.app.pattern_view.overview = true;
     drive.frame();
     hold(&mut drive, true);
-    assert!(!looks(&drive).dim[at(Pattern, "erase hits")], "A1 has hits");
-    cell(&mut drive, panel_note(slot_of(Pattern, "record A1")));
+    assert!(!looks(&drive).dim[at(Pattern, "erase")], "A1 has hits");
+    cell(&mut drive, panel_note(slot_of(Pattern, "record")));
     let mut count_in = false;
     for _ in 0..64 {
         drive.app.flush_audio();
@@ -167,12 +167,12 @@ fn erase_hits_during_the_count_in_is_grey() {
     assert!(count_in, "the count-in runs");
     hold(&mut drive, true);
     let panel = looks(&drive);
-    assert!(panel.dim[at(Pattern, "erase hits")]);
-    assert!(panel.dim[at(Pattern, "edit steps")]);
-    cell(&mut drive, panel_note(slot_of(Pattern, "erase hits")));
+    assert!(panel.dim[at(Pattern, "erase")]);
+    assert!(panel.dim[at(Pattern, "step")]);
+    cell(&mut drive, panel_note(slot_of(Pattern, "erase")));
     assert_eq!(drive.last_notice().text, "wait for the count-in");
     assert!(!drive.app.erase_pads);
-    cell(&mut drive, panel_note(slot_of(Pattern, "edit steps")));
+    cell(&mut drive, panel_note(slot_of(Pattern, "step")));
     assert_eq!(drive.last_notice().text, "wait for the count-in");
     assert!(!drive.app.pattern_view.edit);
 }
@@ -188,7 +188,7 @@ fn p6_and_f7_can_add_the_first_a1_step() {
             if keyboard {
                 drive.tap(KeyCode::F(7), M::NONE);
             } else {
-                labelled_cell(drive, Pattern, "edit steps");
+                labelled_cell(drive, Pattern, "step");
             }
         };
         assert!(drive.app.pads.pattern.is_none());
@@ -200,7 +200,7 @@ fn p6_and_f7_can_add_the_first_a1_step() {
         drive.tap(KeyCode::Char('n'), M::ALT);
         assert!(drive.app.pads.pattern.as_ref().unwrap().hits.is_empty());
         hold(&mut drive, true);
-        assert!(!looks(&drive).dim[at(Pattern, "edit steps")]);
+        assert!(!looks(&drive).dim[at(Pattern, "step")]);
         hold(&mut drive, false);
         toggle(&mut drive);
         assert!(drive.app.pattern_view.edit);
@@ -272,7 +272,7 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
             drive.tap(KeyCode::F(7), M::NONE);
             drive.tap(KeyCode::Char('1'), M::NONE)
         } else {
-            labelled_cell(&mut drive, Pattern, "edit steps");
+            labelled_cell(&mut drive, Pattern, "step");
             cell(&mut drive, 48)
         };
         assert!(drive.app.pattern_view.edit);
@@ -417,10 +417,10 @@ fn loop_play_shows_its_state_at_80x26() {
     }
     let mut drive = reach_drive_from(hold_drive(), Pattern, tone());
     hold(&mut drive, true);
-    let empty = at(Pattern, "hide empty");
-    assert_eq!(looks(&drive).states[empty], Some("hidden"));
-    cell(&mut drive, panel_note(slot_of(Pattern, "hide empty")));
-    assert_eq!(looks(&drive).states[empty], Some("shown"));
+    let empty = at(Pattern, "rows");
+    assert_eq!(looks(&drive).states[empty], Some("used"));
+    cell(&mut drive, panel_note(slot_of(Pattern, "rows")));
+    assert_eq!(looks(&drive).states[empty], Some("all"));
     let mut drive = reach_drive_from(hold_drive(), Files, tone());
     hold(&mut drive, true);
     let listen = at(Files, "listen file");
@@ -435,7 +435,7 @@ fn loop_play_shows_its_state_at_80x26() {
 #[test]
 fn every_state_cell_shows_one_of_its_states() {
     use panel::View::{Chop, ChopEdit, Files, PadEdit, Pads, Pattern};
-    let table: [(panel::View, &str, &[&str]); 14] = [
+    let table: [(panel::View, &str, &[&str]); 15] = [
         (Chop, "play range", &["to end", "to cut", "slice"]),
         (Chop, "loop play", &["on", "off"]),
         (Chop, "cursor step", &["even", "hits", "cuts"]),
@@ -447,7 +447,8 @@ fn every_state_cell_shows_one_of_its_states() {
         (PadEdit, "play mode", &["1 shot", "gate"]),
         (PadEdit, "pitch gate", &["on", "off"]),
         (PadEdit, "pin sample", &["on", "off"]),
-        (Pattern, "hide empty", &["shown", "hidden"]),
+        (Pattern, "rows", &["all", "used"]),
+        (Pattern, "count-in", &["1 bar"]),
         (Files, "listen file", &["on", "off"]),
         (Files, "star folder", &["on", "off"]),
     ];

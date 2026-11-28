@@ -701,6 +701,7 @@ mod tests {
     use super::*;
 
     /// Scenario "Layout rejects a split or reversed knob pair" (controller-reach).
+    /// Scenario "Pattern knob pairs share one row" (controller-reach).
     #[test]
     fn layout_rejects_a_split_or_reversed_knob_pair() {
         use input::Group;
@@ -732,22 +733,34 @@ mod tests {
         let config: toml::Value = toml::from_str(source).unwrap();
         let roles = profile.roles();
         let pairs = config["layout"]["knob_pairs"].as_array().unwrap();
-        for (pair, (expected_group, expected_left, expected_right)) in pairs.iter().zip([
-            (Group::Chop, "slice.start", "slice.end"),
-            (Group::Chop, "chop.region_start_pos", "chop.region_end_pos"),
-            (Group::Fx, "edit.param_2", "edit.param_3"),
+        let pattern = input::midi::Scope::Pattern;
+        for (pair, (expected_scope, expected_left, expected_right)) in pairs.iter().zip([
+            (Group::Chop.scope(), "slice.start", "slice.end"),
+            (
+                Group::Chop.scope(),
+                "chop.region_start_pos",
+                "chop.region_end_pos",
+            ),
+            (Group::Fx.scope(), "edit.param_2", "edit.param_3"),
+            (pattern, "smc.position", "pattern.row"),
+            (pattern, "pattern.bars", "transport.tempo"),
+            (pattern, "pattern.view", "pattern.quantize"),
         ]) {
-            let group = Group::from_key(pair["scope"].as_str().unwrap()).unwrap();
+            let name = pair["scope"].as_str().unwrap();
+            let scope = match name {
+                "pattern" => pattern,
+                name => Group::from_key(name).unwrap().scope(),
+            };
             let left = pair["left"].as_str().unwrap();
             let right = pair["right"].as_str().unwrap();
             assert_eq!(
-                (group, left, right),
-                (expected_group, expected_left, expected_right)
+                (scope, left, right),
+                (expected_scope, expected_left, expected_right)
             );
             let control = |role| {
                 let (_, key, _) = roles
                     .iter()
-                    .find(|(scope, _, action)| *scope == group.scope() && action == role)
+                    .find(|(found, _, action)| *found == scope && action == role)
                     .unwrap();
                 profile.name_of(*key).unwrap()
             };
@@ -757,7 +770,14 @@ mod tests {
                 "{left}/{right} use {first}/{second}"
             );
         }
-        assert_eq!(pairs.len(), 3);
+        assert_eq!(pairs.len(), 6);
+        // Knob 7 strength sits beside the master knob 8 on the top row.
+        let strength = roles
+            .iter()
+            .find(|(found, _, action)| *found == pattern && action == "pattern.strength")
+            .map(|(_, key, _)| profile.name_of(*key).unwrap())
+            .unwrap();
+        assert!(adjacent(strength, "e8"), "strength uses {strength}");
     }
 
     #[test]

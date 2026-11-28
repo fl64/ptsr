@@ -2071,6 +2071,7 @@ impl App {
                         super::panel::Choice::Back => {
                             self.panel_back();
                         }
+                        super::panel::Choice::Display => {}
                         super::panel::Choice::Dim => {
                             // A visible label that cannot act says so (134).
                             if let Some(label) = self.panel.label(view, cell) {
@@ -2987,6 +2988,19 @@ impl App {
             }
             return;
         }
+        if self.pattern_view.edit
+            && matches!(
+                target,
+                StepTarget::Param(
+                    Param::PatternBars | Param::PatternQuantize | Param::PatternStrength
+                )
+            )
+        {
+            if let Some(text) = self.pattern_setup_refusal() {
+                self.pattern_notice(text);
+            }
+            return;
+        }
         if self.pattern_view.overview
             && self.pattern_panel.is_none()
             && matches!(target, StepTarget::Param(param) if !super::pattern_view::is_a1_knob(param))
@@ -3058,6 +3072,22 @@ impl App {
             }
             StepTarget::List(ListTarget::SmcPosition) => {
                 self.smc_move_position(steps);
+                return;
+            }
+            // Knob 2 selects the shown row and knob 5 the view grid on the Pattern screen (177).
+            StepTarget::List(ListTarget::PatternRow) => {
+                if self.pattern_view.overview && !self.transport_input_blocked() && !self.help_open
+                {
+                    self.move_pattern_row(steps);
+                }
+                return;
+            }
+            StepTarget::List(ListTarget::PatternView) => {
+                if self.pattern_view.overview {
+                    for _ in 0..steps.unsigned_abs() {
+                        self.change_pattern_view(steps > 0);
+                    }
+                }
                 return;
             }
             StepTarget::List(ListTarget::Bank) => Some(if right {

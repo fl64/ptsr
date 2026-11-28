@@ -36,9 +36,18 @@ const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Chop, 34, &[Some("slice.end")]),
     (Group::Chop, 35, &[None]),
     (Group::Chop, 36, &[None]),
+    // Change 124, then the setup knobs of 175; 177 gives the Pattern screen its pairs.
     (Group::Pattern, 30, &[Some("bank")]),
-    (Group::Pattern, 31, &[Some("pattern.bars")]),
-    (Group::Pattern, 34, &[None]),
+    (
+        Group::Pattern,
+        31,
+        &[Some("pattern.bars"), Some("transport.tempo")],
+    ),
+    (Group::Pattern, 32, &[Some("pattern.quantize")]),
+    (Group::Pattern, 33, &[Some("pattern.strength")]),
+    (Group::Pattern, 34, &[None, Some("pattern.bars")]),
+    (Group::Pattern, 35, &[None]),
+    (Group::Pattern, 36, &[None]),
     (Group::Fx, 25, &[None]),
     (Group::Fx, 26, &[None]),
     (Group::Fx, 31, &[None]),
@@ -104,7 +113,7 @@ fn matches_old(current: Option<&MidiBinding>, old: &[Option<&str>]) -> bool {
 }
 
 impl App {
-    pub(super) fn smc_layout_slots(&self) -> Vec<Slot> {
+    pub(crate) fn smc_layout_slots(&self) -> Vec<Slot> {
         if !self.seeded.iter().any(|name| name == DEVICE)
             || !self.midi_devices.iter().any(|(port, name)| {
                 name == DEVICE && port.contains("SMC-PAD-Master") && !port.contains("(virtual)")

@@ -3981,10 +3981,7 @@ L="none"
         );
         assert!(!shown.contains("BANKS · pads"), "{shown}");
         assert_eq!(open[(79, 3)].symbol(), "┐", "{shown}");
-        assert!(
-            shown.contains("clear") && shown.contains("tempo"),
-            "{shown}"
-        );
+        assert!(shown.contains("clear") && shown.contains("tap"), "{shown}");
 
         let mut picker = make();
         picker.project_picker = Some(ProjectPicker {

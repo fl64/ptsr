@@ -398,8 +398,16 @@ impl App {
         } else if self.pattern_panel.is_some() {
             ("Transport", "Page", "param")
         } else if self.pattern_knobs() {
-            // Outside Step Edit, knob 1 selects the pad row (175).
-            ("Pattern", "Bar", "row")
+            // Outside Step Edit, knob 1 selects the pad row (175); in Step Edit, the step.
+            (
+                "Pattern",
+                "Bar",
+                if self.pattern_view.edit {
+                    "step"
+                } else {
+                    "row"
+                },
+            )
         } else {
             match self.panel_view() {
                 View::Pads => (self.pads.page().0, "Bank", ""),
@@ -428,6 +436,13 @@ impl App {
                 position => (position, true),
             },
             Some("master.volume") => ("master", true),
+            // The Pattern screen names each knob with one plain word (177).
+            Some("pattern.row") => ("row", true),
+            Some("pattern.view") => ("grid", true),
+            Some("pattern.bars") if self.pattern_knobs() => ("bars", true),
+            Some("transport.tempo") if self.pattern_knobs() => ("tempo", true),
+            Some("pattern.quantize") if self.pattern_knobs() => ("quantize", true),
+            Some("pattern.strength") if self.pattern_knobs() => ("strength", true),
             Some("settings.row") if self.path_picker.is_some() => ("folder", name == "e1"),
             Some("settings.row") => (
                 "row",
@@ -468,6 +483,8 @@ impl App {
                 position => position,
             },
             Some("settings.row") if short == "folder" => "select a folder",
+            Some("pattern.row") => "select a pad row",
+            Some("pattern.view") => "change the view grid",
             Some("chop.region_start_pos") => "trim start",
             Some("chop.region_end_pos") => "trim end",
             Some("chop.threshold") => "hit level",
