@@ -294,6 +294,16 @@ impl App {
                 }
                 _ => {}
             },
+            // Enter on the Pattern screen starts or ends Step Edit; a setup line, a pad in
+            // hand or a file in hand keeps Enter for its own work.
+            Action::PadEdit
+                if self.pattern_view.overview
+                    && self.pattern_panel.is_none()
+                    && self.pad_in_hand.is_none()
+                    && self.browser.in_hand.is_none() =>
+            {
+                self.toggle_step_edit();
+            }
             action
                 if self.pattern_view.overview
                     && super::pattern_view::is_pad_edit_action(action) =>

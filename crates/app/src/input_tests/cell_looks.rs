@@ -229,6 +229,7 @@ fn p6_and_f7_can_add_the_first_a1_step() {
 }
 
 /// Scenario "A1 keeps the chosen step through edit and Undo".
+/// Scenario "Editor entry keys keep the overview route".
 #[test]
 fn a1_keeps_the_chosen_step_through_edit_and_undo() {
     use panel::View::Pattern;
@@ -269,7 +270,7 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
         }
 
         let hit = if keyboard {
-            drive.tap(KeyCode::F(7), M::NONE);
+            drive.tap(KeyCode::Enter, M::NONE);
             drive.tap(KeyCode::Char('1'), M::NONE)
         } else {
             labelled_cell(&mut drive, Pattern, "step");

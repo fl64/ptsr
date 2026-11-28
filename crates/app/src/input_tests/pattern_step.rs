@@ -64,7 +64,6 @@ fn overview_does_not_change_the_selected_pad() {
     let pad = drive.app.pads.snapshot(0);
     let raw = drive.app.pads.pattern.clone();
     for (code, modifiers) in [
-        (KeyCode::Enter, M::NONE),
         (KeyCode::Backspace, M::NONE),
         (KeyCode::Tab, M::NONE),
         (KeyCode::Char('h'), M::NONE),
@@ -99,9 +98,62 @@ fn overview_does_not_change_the_selected_pad() {
     }
     assert_full_hit(&drive.pad_press(Source::Keyboard, 0), 0);
     assert_only_release(&drive.pad_release(Source::Keyboard, 0), 0);
+    // Enter is the Step Edit toggle here: it opens no pad edit and keeps the pad as it was
+    drive.tap(KeyCode::Enter, M::NONE);
+    assert!(drive.app.pattern_view.edit);
+    assert!(!drive.app.edit);
+    assert_eq!(drive.app.pads.snapshot(0), pad);
+    drive.tap(KeyCode::Enter, M::NONE);
+    assert!(!drive.app.pattern_view.edit);
     drive.tap(KeyCode::F(2), M::NONE);
     drive.tap(KeyCode::Enter, M::NONE);
     assert!(drive.app.edit);
+}
+
+/// Scenario "Editor entry keys keep the overview route".
+#[test]
+fn enter_opens_and_closes_step_edit_on_the_pattern_screen() {
+    let mut drive = Drive::new();
+    for hits in [vec![], vec![[0, 0, 100, 0]]] {
+        drive.tap(KeyCode::F(5), M::NONE);
+        assert!(drive.app.pattern_view.overview);
+        // absent A1: Enter asks for a pattern first and opens nothing
+        drive.tap(KeyCode::Enter, M::NONE);
+        assert!(!drive.app.pattern_view.edit, "{hits:?}");
+        assert!(drive.app.pads.pattern.is_none(), "{hits:?}");
+        assert!(drive.last_notice().text.contains("No A1"), "{hits:?}");
+        drive.app.pads.pattern = Some(pattern(hits.clone()));
+        drive.tap(KeyCode::Enter, M::NONE);
+        assert!(drive.app.pattern_view.edit, "{hits:?}");
+        assert!(drive.app.pattern_view.overview, "{hits:?}");
+        assert!(!drive.app.edit, "Enter opens no pad edit");
+        // Esc closes Step Edit first, then the Pattern screen
+        drive.tap(KeyCode::Esc, M::NONE);
+        assert!(!drive.app.pattern_view.edit);
+        assert!(drive.app.pattern_view.overview);
+        drive.tap(KeyCode::Esc, M::NONE);
+        assert!(!drive.app.pattern_view.overview);
+        // Enter on ordinary Pads opens the pad edit
+        drive.tap(KeyCode::Enter, M::NONE);
+        assert!(drive.app.edit);
+        drive.tap(KeyCode::Esc, M::NONE);
+        assert!(!drive.app.edit);
+        drive.app.pads.pattern = None;
+    }
+    // F2 leaves Step Edit and the Pattern screen together, without stopping playback
+    let mut playing = Drive::offline();
+    playing.app.pads.pattern = Some(pattern(vec![[0, 0, 100, 0]]));
+    playing.tap(KeyCode::F(5), M::NONE);
+    playing.tap(KeyCode::Enter, M::NONE);
+    assert!(playing.app.pattern_view.edit);
+    playing.app.send(Command::TransportPlay);
+    playing.render_blocks(1);
+    assert!(playing.app.transport_state().playing);
+    playing.tap(KeyCode::F(2), M::NONE);
+    assert!(!playing.app.pattern_view.edit);
+    assert!(!playing.app.pattern_view.overview);
+    assert!(playing.app.transport_state().playing, "F2 keeps playback");
+    assert!(playing.app.pads.pattern.is_some());
 }
 
 /// Scenario "Step input adds at an empty cursor without sound".
