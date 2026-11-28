@@ -3,7 +3,7 @@
 ### Requirement: Setup line accepts focus
 
 On the Pattern screen, the setup line SHALL accept a focus on bars, record quantize, strength and clear, in this order.
-The selected field SHALL be bright. Other values SHALL stay on the line without focus.
+The selected field SHALL be bright and in brackets. During the focus, the line SHALL show only these four fields, so they fit at 80x26. The other values SHALL return when the focus ends.
 During the focus, the header badge SHALL say `SETUP` and the short help SHALL name the keys.
 The Pattern screen SHALL NOT show a setup side panel.
 
@@ -18,6 +18,15 @@ The Pattern screen SHALL NOT show a setup side panel.
 - **AND** the selected field stays visible on the line
 
 ## MODIFIED Requirements
+
+### Requirement: Pattern work keeps the shared frame
+
+Pattern feedback SHALL keep the fixed title, status, strip, grid and three-row help positions. The setup line SHALL show bars, quantize and strength with the focused field and its edit restriction. Count digits SHALL use available content space without covering questions or text input. Safety indicators SHALL retain their existing width priority.
+
+#### Scenario: Pattern controls fit without moving the pads
+- **WHEN** the setup focus opens and closes from each current screen at 80×26 and 120×40
+- **THEN** the Pattern screen shows the focused field, current values and the clear field
+- **AND** the title, save failures and audio warnings retain their fixed frame
 
 ### Requirement: Pattern controls show restrictions in place
 

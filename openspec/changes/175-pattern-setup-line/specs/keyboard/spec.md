@@ -32,3 +32,14 @@ While the setup focus is on, keyboard commands that change a pad, a slice or an 
 - **WHEN** the setup focus is on and the owner presses H, Alt+G, Backspace and Tab, then a pad key
 - **THEN** the pad mode, Pitch Gate, sound and panel page stay unchanged
 - **AND** the pad key plays its pad
+
+### Requirement: A1 overview browses time and bars
+
+On the Pattern screen, effective J/L and Left/Right SHALL move one time cell. Effective I/K and Up/Down SHALL move one bar. With the panel hidden, SMC-PAD LEFT/RIGHT SHALL move bars. SMC-PAD E1 SHALL move cells in Step Edit and select pad rows outside it. Help SHALL name the active controls. Pad play, transport, grid view, bank changes and pattern actions SHALL keep their roles.
+
+#### Scenario: Overview browses cells and bars with both inputs
+
+- **WHEN** the owner changes cell and bar with the keyboard, and bar and row with the SMC-PAD, while the Pattern screen is open
+- **THEN** the keyboard and LEFT/RIGHT move the browse cursor through the same cells and bars, and E1 selects the next shown pad row
+- **AND** the help shows the controls for the active mode
+

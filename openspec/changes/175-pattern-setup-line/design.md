@@ -2,6 +2,7 @@
 
 - The owner accepted 174 on 2026-11-27 and runs 174–178 as one batch, without acceptance between the changes.
 - The owner approved one PR for 175–178 on 2026-11-27.
+- The owner checks batches later (2026-11-28).
 - Outside Step Edit, SMC-PAD knob 1 selects the pad row on the Pattern screen. The owner found the step
   role unclear without Step Edit (2026-11-27). In Step Edit, knob 1 still moves the step.
 - `N` on the Pattern screen moves the focus to the setup line. `Alt+N` stays for one release and opens the
