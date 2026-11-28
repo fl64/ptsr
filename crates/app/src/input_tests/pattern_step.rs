@@ -20,14 +20,16 @@ fn overview_browses_cells_and_bars_with_both_inputs() {
     let mut smc = Drive::smc_offline();
     smc.midi().recorded_smc_setup();
     for drive in [&mut keyboard, &mut smc] {
-        drive.app.pads.pattern = Some(pattern(vec![[0, 0, 100, 0]]));
+        drive.app.pads.pattern = Some(pattern(vec![[0, 0, 100, 0], [0, 17, 100, 0]]));
         drive.tap(KeyCode::F(5), M::NONE);
     }
     keyboard.tap(KeyCode::Right, M::NONE);
+    assert_eq!(keyboard.app.pattern_view.browse_cell, Some(1));
+    // Outside Step Edit, E1 selects the next shown row: pad 2 of bank 2 (175).
     smc.bytes(PORT, &[0xb0, 30, 65]);
     smc.frame();
-    assert_eq!(keyboard.app.pattern_view.browse_cell, Some(1));
-    assert_eq!(smc.app.pattern_view.browse_cell, Some(1));
+    assert_eq!((smc.app.pads.bank, smc.app.pads.selected), (1, 1));
+    assert_eq!(smc.app.pattern_view.browse_cell, None);
     keyboard.tap(KeyCode::Char('k'), M::NONE);
     smc.bytes(PORT, &[0xb0, 26, 127]);
     smc.bytes(PORT, &[0xb0, 26, 0]);
@@ -1110,4 +1112,40 @@ fn pattern_keys_act_on_the_pattern_screen() {
         assert_eq!(drive.app.screen, screen);
         assert!(!drive.app.pattern_view.overview);
     }
+}
+
+/// Scenario "Setup line focus selects and changes a field".
+#[test]
+fn setup_line_focus_selects_and_changes_a_field() {
+    let mut drive = Drive::new();
+    drive.app.pads.pattern = Some(pattern(vec![[0, 0, 100, 0]]));
+    drive.tap(KeyCode::F(5), M::NONE);
+    let setup = |drive: &Drive| drive.app.pattern_overview(&drive.keymap).setup;
+    drive.tap(KeyCode::Char('n'), M::NONE);
+    assert_eq!(drive.app.pattern_panel, Some(0));
+    for (row, field) in [
+        (0, "[bars 2]"),
+        (1, "[record quantize Off]"),
+        (2, "[strength 50 %]"),
+        (3, "[clear]"),
+    ] {
+        while drive.app.pattern_panel != Some(row) {
+            drive.tap(KeyCode::Char('k'), M::NONE);
+        }
+        assert!(setup(&drive).contains(field), "{field}: {}", setup(&drive));
+        assert!(drive.app.pattern_side_panel(&drive.keymap).is_none());
+    }
+    while drive.app.pattern_panel != Some(0) {
+        drive.tap(KeyCode::Char('i'), M::NONE);
+    }
+    drive.tap(KeyCode::Char('l'), M::NONE);
+    assert_eq!(drive.app.pads.pattern.as_ref().unwrap().bars, 3);
+    drive.tap(KeyCode::Esc, M::NONE);
+    assert!(drive.app.pattern_panel.is_none());
+    assert!(drive.app.pattern_view.overview);
+    assert!(
+        setup(&drive).starts_with("bars 3 · tempo "),
+        "{}",
+        setup(&drive)
+    );
 }

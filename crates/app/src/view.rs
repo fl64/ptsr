@@ -1373,7 +1373,12 @@ impl App {
         if matches!(self.ask, Some(super::Ask::ClearPattern { .. })) {
             return Vec::new();
         }
-        if self.pattern_view.overview && self.pattern_panel.is_none() {
+        // A running pass shows its own next step, also on the Pattern screen (175).
+        let pass = matches!(
+            recording.map(|state| state.phase),
+            Some(Phase::CountIn | Phase::Recording | Phase::Finishing)
+        );
+        if self.pattern_view.overview && self.pattern_panel.is_none() && !pass {
             let item = |actions: &[Action], label: &str| {
                 let keys = actions
                     .iter()
@@ -1668,6 +1673,17 @@ impl App {
                     .collect(),
             },
         );
+        if pass && self.pattern_view.overview {
+            // The Pattern screen has no pad commands: keep the pass and the clock help.
+            groups.truncate(at + 1);
+            let mut clock = super::transport_help(keymap, self.screen);
+            clock.items.truncate(1);
+            let marks = self.help_bindings(keymap, Action::HelpToggle).join("/");
+            if !marks.is_empty() {
+                clock.items.push((marks, "marks".into()));
+            }
+            groups.push(clock);
+        }
         groups
     }
 

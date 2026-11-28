@@ -1733,7 +1733,12 @@ fn tempo_turns_act_only_on_the_pattern_transport_page() {
         let bpm = drive.app.transport.bpm;
         turn(&mut drive, 36, 65);
         turn(&mut drive, 31, 65);
-        assert_eq!(drive.app.transport.bpm, bpm, "{view:?}");
+        // The Pattern screen has the tempo knob without the setup focus (175).
+        if view == panel::View::Pattern {
+            assert_ne!(drive.app.transport.bpm, bpm);
+        } else {
+            assert_eq!(drive.app.transport.bpm, bpm, "{view:?}");
+        }
     }
 
     let mut keyboard = reach_drive(panel::View::Pattern, sound.clone());
@@ -1756,6 +1761,8 @@ fn tempo_turns_act_only_on_the_pattern_transport_page() {
     assert!((controller.app.transport.bpm - bpm - 2.0).abs() < 0.0001);
     controller.tap(KeyCode::Char('n'), M::ALT);
     assert!(controller.app.pattern_panel.is_none());
+    // Tempo leaves the knob only with the Pattern screen (175).
+    controller.tap(KeyCode::F(2), M::NONE);
     let bpm = controller.app.transport.bpm;
     timed_knob_two(
         &mut controller,
@@ -2944,10 +2951,11 @@ fn shipped_left_and_right_buttons_match_keyboard_results_in_each_view() {
     let before = pattern.app.pads.pattern.clone();
     list_button(&mut pattern, true);
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 16);
+    // Outside Step Edit knob 1 selects a row and leaves the time cell (175).
     turn(&mut pattern, 30, 65);
-    assert_eq!(pattern.app.pattern_view.browse_cell, Some(17));
+    assert_eq!(pattern.app.pattern_view.browse_cell, Some(16));
     list_button(&mut pattern, true);
-    assert_eq!(pattern.app.pattern_view.browse_cell, Some(17));
+    assert_eq!(pattern.app.pattern_view.browse_cell, Some(16));
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 16);
     list_button(&mut pattern, false);
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 0);
@@ -3652,7 +3660,21 @@ fn check_a1_encoders_on_screen(screen: Screen) {
     for drive in [&mut keyboard, &mut controller] {
         drive.tap(KeyCode::Char('n'), M::ALT);
         assert!(drive.app.pattern_panel.is_none());
-        assert!(!drive.app.focus().mode.pattern_controls);
+        assert!(drive.app.pattern_view.overview, "{screen:?}");
+        assert!(drive.app.focus().mode.pattern_controls, "{screen:?}");
+    }
+    // Without the setup focus, the knobs still change the pattern on the Pattern screen.
+    let before = settings(&controller);
+    turn(&mut controller, 34, 65);
+    assert_ne!(
+        settings(&controller),
+        before,
+        "{screen:?}: knob 5 needs no setup cell"
+    );
+    for drive in [&mut keyboard, &mut controller] {
+        drive.tap(KeyCode::F(2), M::NONE);
+        assert!(!drive.app.pattern_view.overview);
+        assert!(!drive.app.focus().mode.pattern_controls, "{screen:?}");
     }
 }
 
@@ -5742,4 +5764,43 @@ fn setup_line_shows_the_current_settings() {
         controller.app.pattern_view.overview,
         keyboard.app.pattern_view.overview
     );
+}
+
+/// Scenario "Knob 1 selects a row outside Step Edit".
+#[test]
+fn knob_1_selects_a_row_outside_step_edit() {
+    let mut drive = smc_drive();
+    drive.app.pads.pattern = Some(session::PatternState {
+        slot: "A1".into(),
+        bars: 1,
+        quantize: "off".into(),
+        strength: 100,
+        hits: vec![[0, 0, 100, 0], [240, 17, 100, 0]],
+    });
+    drive.tap(KeyCode::F(5), M::NONE);
+    let role = |drive: &Drive| {
+        drive
+            .app
+            .smc_knob_detail("e1", Some("smc.position"))
+            .unwrap_or_default()
+    };
+    assert!(role(&drive).contains("row"), "{}", role(&drive));
+    drive.bytes(SMC, &[0xB0, 30, 65]);
+    let frame = drive.frame();
+    assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (1, 1));
+    assert!(
+        !frame
+            .commands()
+            .iter()
+            .any(|command| matches!(command, Command::PadPress { .. })),
+        "a row choice is silent"
+    );
+    assert_eq!(drive.app.pattern_view.browse_cell, None);
+    drive.tap(KeyCode::F(7), M::NONE);
+    assert!(drive.app.pattern_view.edit);
+    assert!(role(&drive).contains("step"), "{}", role(&drive));
+    let cursor = drive.app.pattern_view.cursor_cell;
+    turn(&mut drive, 30, 65);
+    assert_eq!(drive.app.pattern_view.cursor_cell, cursor + 1);
+    assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (1, 1));
 }

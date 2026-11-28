@@ -774,7 +774,13 @@ impl super::App {
             "count-in 1 bar".into(),
         ];
         if focus.is_some() {
-            fields.push(field(super::pattern_record::CLEAR_ROW, "clear".into()));
+            // With the focus, only the fields that the focus edits fit at 80 columns.
+            fields = vec![
+                fields[0].clone(),
+                fields[3].clone(),
+                fields[4].clone(),
+                field(super::pattern_record::CLEAR_ROW, "clear".into()),
+            ];
         }
         view.setup = fields.join(" · ");
         view.setup_focus = focus.is_some();
@@ -833,7 +839,8 @@ impl super::App {
         (view.rows, view.active_pads) = model.overview_page_cells(view.first_cell, end);
         let has_hits = view.active_pads.iter().any(|&mask| mask != 0);
         view.next = self.overview_next_step(keymap, has_hits, recording, clock);
-        if !has_hits && !self.pattern_view.edit {
+        let idle = recording.is_none_or(|state| state.phase == Phase::Idle);
+        if !has_hits && !self.pattern_view.edit && idle {
             view.empty = Some([
                 format!(
                     "{} records what you play",
@@ -885,8 +892,10 @@ impl super::App {
             .join(" · ");
             view.detail = Some(if refused {
                 format!("setup: {limit}")
-            } else {
+            } else if limit.is_empty() {
                 format!("setup · {keys}")
+            } else {
+                format!("setup · {limit} · {keys}")
             });
             return view;
         }

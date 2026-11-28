@@ -2308,8 +2308,6 @@ fn recording_feedback_phase_help_and_f1_keep_effective_keys_and_fallbacks() {
                 .any(|k| ["Ctrl+R", "Alt+R", "Ctrl+T"].contains(&k))
         }));
     }
-    // Alt+N in the loop above leaves the Pattern screen open (175); start from Pads.
-    drive.app.goto(Screen::Pads);
     drive.tap(KeyCode::F(8), M::NONE);
     app_capture_frames(&mut drive, 0);
     let help = |drive: &Drive| {
@@ -12913,7 +12911,10 @@ fn pattern_keys_follow_the_effective_binding() {
             .find(|(_, text)| text == "pattern keys")
             .cloned()
     };
-    assert_eq!(shown(&drive), Some(("Alt N/N".into(), "pattern keys".into())));
+    assert_eq!(
+        shown(&drive),
+        Some(("Alt N/N".into(), "pattern keys".into()))
+    );
     assert!(
         drive
             .app
@@ -12925,10 +12926,14 @@ fn pattern_keys_follow_the_effective_binding() {
         .keymap
         .overlay("[global]\n'Alt+N' = 'none'\n'Alt+U' = 'pattern.controls'\n")
         .unwrap();
-    assert_eq!(shown(&drive), Some(("Alt U".into(), "pattern keys".into())));
+    // N stays bound on Pads (175), so help lists it next to the owner key.
+    assert_eq!(
+        shown(&drive),
+        Some(("Alt U/N".into(), "pattern keys".into()))
+    );
     drive
         .keymap
-        .overlay("[global]\n'Alt+U' = 'none'\n")
+        .overlay("[global]\n'Alt+U' = 'none'\n[screens.pads]\nN = 'none'\n")
         .unwrap();
     assert_eq!(shown(&drive), None);
     let info = action_info("screen.pattern");

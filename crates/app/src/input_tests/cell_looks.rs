@@ -243,22 +243,21 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
             hits: Vec::new(),
         });
         drive.tap(KeyCode::F(5), M::NONE);
-        let step = |drive: &mut Drive| {
-            if keyboard {
-                drive.tap(KeyCode::Right, M::NONE);
-            } else {
-                turn(drive, 30, 65);
+        if keyboard {
+            let step = |drive: &mut Drive| drive.tap(KeyCode::Right, M::NONE);
+            for _ in 0..15 {
+                step(&mut drive);
             }
-        };
-        for _ in 0..15 {
+            assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(15));
+            drive.tap(KeyCode::F(1), M::NONE);
             step(&mut drive);
+            assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(15));
+            drive.tap(KeyCode::F(1), M::NONE);
+            step(&mut drive);
+        } else {
+            // Outside Step Edit knob 1 selects rows (175); RIGHT chooses the next bar.
+            list_button(&mut drive, true);
         }
-        assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(15));
-        drive.tap(KeyCode::F(1), M::NONE);
-        step(&mut drive);
-        assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(15));
-        drive.tap(KeyCode::F(1), M::NONE);
-        step(&mut drive);
         for width in [80, 120] {
             let view = drive.app.pattern_overview_at(&drive.keymap, width);
             assert_eq!(view.cursor, Some(16));
