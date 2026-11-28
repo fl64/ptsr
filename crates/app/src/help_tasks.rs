@@ -83,25 +83,39 @@ const PATTERN: [Recipe; 6] = [
     recipe(
         "Write steps",
         &[
-            step("start or end Step Edit", &[A::PatternStepEdit], ""),
-            step("move the step", &VALUE, "knob 1"),
-            pads("a pad adds or removes its hit at the step"),
+            step("start or end Step Edit", &[A::PadEdit], "PAD BANK + step"),
+            pads("each pad is one step of the row: a hit adds or removes it"),
+            step(
+                "pads = steps or pads = sounds",
+                &[A::PatternPadsMode],
+                "PAD BANK + steps / sounds",
+            ),
         ],
     ),
     recipe(
         "Change one hit",
         &[
-            step("select the step", &VALUE, "knob 1"),
-            step("start Step Edit", &[A::PatternStepEdit], ""),
-            pads("the pad removes its hit. Hit it again to add it back"),
+            step("select the step", &VALUE, "knob 1 in Step Edit"),
+            step(
+                "delete the hit at the step",
+                &[A::PadClear],
+                "PAD BANK + erase",
+            ),
         ],
     ),
     recipe(
         "Erase a pad",
         &[
-            step("turn erase on", &[A::PatternErase], ""),
-            pads("hold a pad: its hits go as the playhead passes"),
-            step("turn erase off", &[A::PatternErase], ""),
+            step(
+                "hold, then hit a pad: the pad loses its hits",
+                &[A::PadClear],
+                "PAD BANK + erase",
+            ),
+            step(
+                "in a pass, turn erase on or off",
+                &[A::PatternErase],
+                "PAD BANK + erase",
+            ),
         ],
     ),
     recipe(
@@ -110,7 +124,7 @@ const PATTERN: [Recipe; 6] = [
             step(
                 "focus the setup line: bars, quantize, strength",
                 &[A::PatternControls],
-                "knob 5 bars · knob 3 quantize",
+                "knob 3 bars · knob 6 quantize",
             ),
             step(
                 "tap the tempo, or step it",
@@ -121,7 +135,7 @@ const PATTERN: [Recipe; 6] = [
                         fine: false,
                     },
                 ],
-                "knob 2 tempo",
+                "knob 4 tempo",
             ),
             step(
                 "view grid finer / coarser",
