@@ -162,6 +162,183 @@ fn other_modes_keep_the_meaning_of_p4() {
     assert!(drive.app.pads.link[1].is_some());
 }
 
+/// Scenario "Recovery opens the editor without resetting bindings" (controller-reach).
+#[test]
+fn recovery_opens_the_editor_without_resetting_bindings() {
+    let files = TransitionFiles::new();
+    let mut drive = reach_drive_from(
+        hold_drive(),
+        panel::View::Pattern,
+        Arc::new(Sample::mono(vec![0.2; 256])),
+    );
+    let path = files.0.join("config.toml");
+    drive.app.user_path = Some(path.clone());
+    drive.app.save_midi();
+    let before = std::fs::read(&path).unwrap();
+    drive.app.pattern_view.browse_cell = Some(17);
+    drive.app.pads.bank = 2;
+    drive.app.pads.selected = 3;
+    drive.frame();
+
+    cell(&mut drive, 55);
+    assert!(matches!(drive.app.ask, Some(Ask::SmcRecovery(..))));
+    cell(&mut drive, 40);
+    assert!(drive.app.ask.is_none());
+    assert_eq!(drive.app.screen, Screen::Settings);
+    assert_eq!(drive.app.settings_tab, 2);
+    assert!(drive.app.help_overlay.controller.editor.is_some());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    drive.tap(KeyCode::F(1), M::NONE);
+    cell(&mut drive, 52);
+    assert!(!drive.app.help_open);
+    assert_eq!(drive.app.screen, Screen::Settings);
+    cell(&mut drive, 36);
+    assert_eq!(drive.app.screen, Screen::Pads);
+    assert!(drive.app.pattern_view.overview);
+    assert_eq!(drive.app.pattern_view.browse_cell, Some(17));
+    assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (2, 3));
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    for disconnect in [false, true] {
+        cell(&mut drive, 55);
+        cell(&mut drive, 56);
+        assert_eq!(drive.app.screen, Screen::Settings);
+        if disconnect {
+            drive.midi().recorded_disconnect(SMC);
+            drive.frame();
+        } else {
+            drive.tap(KeyCode::Esc, M::NONE);
+        }
+        assert!(drive.app.help_overlay.controller.editor.is_none());
+        assert!(drive.app.pattern_view.overview);
+        assert_eq!(drive.app.pattern_view.browse_cell, Some(17));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+}
+
+/// Scenario "Fixed editor controls work with remapped arrows and pads" (controller-reach).
+#[test]
+fn fixed_editor_controls_work_with_remapped_arrows_and_pads() {
+    use input::{Group, midi::Key};
+    const OTHER: &str = "SINCO SMC-PAD-Master 29:1";
+    let mut drive = smc_drive();
+    drive.midi().recorded_connect(OTHER);
+    drive.midi().recorded_smc_failure();
+    drive.frame();
+    for key in [Key::Note(52), Key::Note(56), Key::Cc(25), Key::Cc(26)] {
+        learn::assign(
+            &mut drive.app.learned,
+            "SMC-PAD",
+            Group::Settings,
+            key,
+            "bank.next",
+        );
+    }
+    drive.app.sync_learned("SMC-PAD", Group::Settings);
+    cell(&mut drive, 55);
+    cell(&mut drive, 56);
+    let row = drive.app.midi_row;
+    assert_eq!(drive.app.screen, Screen::Settings);
+    drive.bytes(OTHER, &[0xB0, 26, 127]);
+    drive.frame();
+    assert_eq!(drive.app.midi_row, row);
+    drive.bytes(SMC, &[0xB0, 26, 127]);
+    drive.frame();
+    assert_eq!(drive.app.midi_row, row + 1);
+    drive.bytes(SMC, &[0xB0, 26, 127]);
+    drive.frame();
+    assert_eq!(drive.app.midi_row, row + 1);
+    drive.bytes(SMC, &[0xB0, 26, 0]);
+    list_button(&mut drive, false);
+    assert_eq!(drive.app.midi_row, row);
+    assert!(drive.app.midi_open.contains(&Group::Pads));
+    cell(&mut drive, 56);
+    assert!(!drive.app.midi_open.contains(&Group::Pads));
+    cell(&mut drive, 40);
+    assert!(drive.app.midi_open.contains(&Group::Pads));
+    hold(&mut drive, false);
+    for (w, h) in [(80, 26), (120, 40)] {
+        let text = settings_editor_screen(&drive, w, h);
+        for words in ["MIDI editor", "LEFT/RIGHT rows", "P5 groups", "P1 back"] {
+            assert!(text.contains(words), "{text}");
+        }
+    }
+    cell(&mut drive, 52);
+    assert_eq!(drive.app.screen, Screen::Pads);
+    list_button(&mut drive, true);
+    assert_eq!(
+        drive.app.pads.bank, 1,
+        "arrows keep their route outside the editor"
+    );
+}
+
+fn settings_editor_screen(drive: &Drive, width: u16, height: u16) -> String {
+    use ratatui::{Terminal, backend::TestBackend};
+    let app = &drive.app;
+    let learning = app.learning_line();
+    let rows = app.midi_screen();
+    let settings = tui::Screen::Settings(tui::Settings {
+        row: 0,
+        output: None,
+        output_missing: None,
+        input: None,
+        input_missing: None,
+        input_level: 0.0,
+        buffer_size: 128,
+        buffer_choice: 128,
+        click_level: 0,
+        click_encoder: false,
+        graphics: false,
+        routing: false,
+        backend_jack: false,
+        tab: app.settings_tab,
+        midi_devices: &[],
+        input_log: &[],
+        midi_rows: &rows,
+        midi_row: app.midi_row,
+        learning: learning.as_deref(),
+        paths: None,
+        picker: None,
+    });
+    let status = tui::Status {
+        badges: Vec::new(),
+        save: app.save_status(),
+        backend: None,
+        recording: false,
+        buffer_size: 128,
+        sample_rate: 48_000,
+        load_peak: 0.0,
+        xruns: 0,
+        master_db: 0,
+        meters: ([-60.0; 2], [-60.0; 2], None, false),
+        notice: None,
+        no_releases: false,
+        project: None,
+    };
+    let help = tui::Help {
+        groups: &[],
+        hint: None,
+        full: None,
+        question: None,
+        learn: None,
+    };
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal
+        .draw(|frame| {
+            tui::draw_feedback(frame, &status, &settings, &help, &Default::default(), None)
+        })
+        .unwrap();
+    terminal
+        .backend()
+        .buffer()
+        .content()
+        .chunks(width as usize)
+        .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn blocked_save(drive: &mut Drive, files: &TransitionFiles) -> (PathBuf, PathBuf, Vec<u8>) {
     let path = files.0.join("config.toml");
     drive.app.user_path = Some(path.clone());

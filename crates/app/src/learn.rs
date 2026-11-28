@@ -1,5 +1,6 @@
 //! MIDI learn: waits for a control and keeps learned assignments in the `[midi]` config shape.
 
+pub(super) mod editor;
 pub(crate) mod smc_layout;
 
 use std::collections::HashMap;
@@ -1244,17 +1245,25 @@ impl App {
                     .any(|(p, name)| p == &port && name == "SMC-PAD")
                 {
                     let lines = vec![
-                        "MIDI recovery: restore the SMC-PAD map?".into(),
+                        "MIDI recovery: edit or reset the SMC-PAD map?".into(),
                         port.clone(),
-                        "This cannot be undone.".into(),
-                        "P4 reset · P1 keep".into(),
+                        "Reset cannot be undone.".into(),
+                        "P5 edit · P4 reset · P1 keep".into(),
                     ];
                     self.ask = Some(super::Ask::SmcRecovery(port, lines));
                 }
             }
-            midi::RecoveryPress::Back | midi::RecoveryPress::Reset if matches!(&self.ask, Some(super::Ask::SmcRecovery(owner, _)) if *owner == port) =>
+            midi::RecoveryPress::Back | midi::RecoveryPress::Reset | midi::RecoveryPress::Edit
+                if matches!(&self.ask, Some(super::Ask::SmcRecovery(owner, _)) if *owner == port) =>
             {
-                self.answer_smc_recovery(matches!(press, midi::RecoveryPress::Reset));
+                if matches!(press, midi::RecoveryPress::Edit) {
+                    self.open_smc_editor(port);
+                } else {
+                    self.answer_smc_recovery(matches!(press, midi::RecoveryPress::Reset));
+                }
+            }
+            _ if self.help_overlay.controller.editor.is_some() => {
+                self.smc_editor_press(&port, press);
             }
             _ => {}
         }
@@ -1787,6 +1796,9 @@ impl App {
         let Some(l) = self.learning.as_ref() else {
             if self.screen != Screen::Settings || self.settings_tab != 2 {
                 return None;
+            }
+            if self.help_overlay.controller.editor.is_some() {
+                return Some(" MIDI editor · LEFT/RIGHT rows · P5 groups · P1 back".into());
             }
             return match self.midi_list().get(self.midi_row) {
                 Some(MidiListRow::SmcLayoutList(_)) => Some(" Enter: show or hide changes".into()),

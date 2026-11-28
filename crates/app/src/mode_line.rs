@@ -18,7 +18,7 @@ impl App {
         }
         if matches!(self.ask, Some(super::Ask::SmcRecovery(..))) {
             return Some(if smc {
-                "MIDI recovery · P4 reset · P1 keep".into()
+                "MIDI · P5 edit · P4 reset · P1 keep".into()
             } else {
                 "MIDI recovery · Enter reset · Esc keep".into()
             });

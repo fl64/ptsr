@@ -1051,7 +1051,7 @@ impl App {
         self.erase_pads &= screen == Screen::Pads;
         self.edit = false;
         self.midi_run = None;
-        // a file saved in the folder while the program runs shows on the next visit (66)
+        self.help_overlay.controller.editor = None;
         if screen == Screen::Files && from != Screen::Files {
             self.browser.reread();
         }

@@ -39,7 +39,9 @@ hold, from either device layer. No reveal hit is necessary.
 | Action | Keyboard | SMC-PAD |
 | --- | --- | --- |
 | Open recovery | F12, MIDI, `reset to profile` | On an idle work screen, PAD BANK and P4 (2) |
-| Keep the current map | Esc (1) | P1 on either layer (1) |
+| Browse the map instead of a reset | F12, MIDI | From the recovery question, P5 on either layer (1) |
+| Move through the editor | Up or Down (1) | LEFT or RIGHT (1 per row). P5 on a group (1). |
+| Keep the map or go back | Esc (1) | P1 on either layer (1) |
 | Restore the default map | Enter (1) | Release the entry pad, then press P4 on either layer (1) |
 
 Recovery does not need Hold panel or working encoders. The question names the controller. The reset applies to the shared SMC-PAD map, not to other controller models. It does not change a device preset. With a failed save, the old map and the question stay. When another mode uses P4, finish that mode first.

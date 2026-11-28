@@ -170,6 +170,7 @@ pub struct Mode {
     pub pattern_controls: bool,
     pub smc_recovery_entry: bool,
     pub smc_recovery_question: bool,
+    pub smc_editor: bool,
 }
 
 impl Mode {
@@ -191,6 +192,7 @@ impl Mode {
             self.pattern_controls,
             self.smc_recovery_entry,
             self.smc_recovery_question,
+            self.smc_editor,
         ]
         .into_iter()
         .enumerate()
@@ -215,6 +217,7 @@ impl Mode {
             pattern_controls: bits & (1 << 13) != 0,
             smc_recovery_entry: bits & (1 << 14) != 0,
             smc_recovery_question: bits & (1 << 15) != 0,
+            smc_editor: bits & (1 << 16) != 0,
         }
     }
 }
@@ -249,7 +252,7 @@ impl Focus {
 
     /// Unpacks a snapshot, rejecting unknown screens, banks and reserved bits.
     pub fn unpack(bits: u32) -> Option<Self> {
-        if bits >> 23 != 0 {
+        if bits >> 24 != 0 {
             return None;
         }
         let screen = Screen::from_code(bits & 7)?;
@@ -518,7 +521,7 @@ mod focus_tests {
             .pack(),
             None
         );
-        for bit in 23..32 {
+        for bit in 24..32 {
             assert_eq!(Focus::unpack(1 << bit), None);
         }
         assert_eq!(Focus::unpack(u32::MAX), None);

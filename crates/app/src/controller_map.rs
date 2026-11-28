@@ -21,6 +21,7 @@ pub(super) struct State {
     /// The latest USB setup result for the measured SMC-PAD profile.
     pub smc_status: Option<(bool, String)>,
     pub smc_layout_open: bool,
+    pub editor: Option<super::learn::editor::State>,
     pub smc_shift_warned: std::collections::HashMap<String, input_sources::Connection>,
     pub smc_last_knob: Option<SmcKnobInput>,
 }

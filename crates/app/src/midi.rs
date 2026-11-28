@@ -42,6 +42,52 @@ pub(super) enum RecoveryPress {
     Open,
     Back,
     Reset,
+    Edit,
+    Choose,
+    Rows(i8),
+}
+
+fn recovery_key(msg: Msg) -> Option<Key> {
+    match msg {
+        Msg::NoteOn {
+            ch: 10,
+            note: n @ (36 | 39 | 40 | 52 | 55 | 56),
+            ..
+        }
+        | Msg::NoteOff {
+            ch: 10,
+            note: n @ (36 | 39 | 40 | 52 | 55 | 56),
+        } => Some(Key::Note(36 + (n - 36) % 16)),
+        Msg::Cc {
+            ch: 1,
+            cc: cc @ (25 | 26),
+            ..
+        } => Some(Key::Cc(cc)),
+        _ => None,
+    }
+}
+
+fn recovery_action(mode: input::Mode, key: Key, msg: Msg) -> Option<RecoveryPress> {
+    if mode.smc_editor {
+        match key {
+            Key::Note(36) => Some(RecoveryPress::Back),
+            Key::Note(40) => Some(RecoveryPress::Choose),
+            Key::Cc(25) => Some(RecoveryPress::Rows(-1)),
+            Key::Cc(26) => Some(RecoveryPress::Rows(1)),
+            _ => None,
+        }
+    } else if mode.smc_recovery_question {
+        match key {
+            Key::Note(36) => Some(RecoveryPress::Back),
+            Key::Note(39) => Some(RecoveryPress::Reset),
+            Key::Note(40) => Some(RecoveryPress::Edit),
+            _ => None,
+        }
+    } else if mode.smc_recovery_entry && matches!(msg, Msg::NoteOn { note: 55, .. }) {
+        Some(RecoveryPress::Open)
+    } else {
+        None
+    }
 }
 
 pub enum Event {
@@ -1025,7 +1071,7 @@ fn dispatch(
     let mut positions: HashMap<(String, u8, Key), u8> = HashMap::new();
     let mut fine: HashMap<String, (u8, Key)> = HashMap::new();
     let mut held_controls: HashSet<(String, u8, Key)> = HashSet::new();
-    let mut recovery_pads = HashSet::<(String, bool)>::new();
+    let mut recovery_controls = HashSet::<(String, Key)>::new();
     let mut gestures = Gestures::new(DEFAULT_HOLD);
     let mut defaults: HashMap<String, Profile> = HashMap::new();
     let mut pressed = DirectHolds::new();
@@ -1190,7 +1236,7 @@ fn dispatch(
                 positions.retain(|(device, _, _), _| *device != port);
                 fine.remove(&port);
                 held_controls.retain(|(device, _, _)| *device != port);
-                recovery_pads.retain(|(device, _)| *device != port);
+                recovery_controls.retain(|(device, _)| *device != port);
                 // a held gate pad would hang without its note off
                 pressed.retain(|(p, _, _), held| {
                     if *p == port {
@@ -1269,13 +1315,13 @@ fn dispatch(
             Raw::Msg(port, msg, stamp) => (port, msg, stamp),
         };
         let hold_routes = smc_ready && shared.pad_bank_shortcut().is_some();
-        if port.contains("SMC-PAD-Master")
-            && let Msg::NoteOff {
-                ch: 10,
-                note: note @ (36 | 39 | 52 | 55),
-            } = msg
-        {
-            recovery_pads.remove(&(port.clone(), matches!(note, 39 | 55)));
+        let fixed = port
+            .contains("SMC-PAD-Master")
+            .then(|| recovery_key(msg))
+            .flatten();
+        let release = matches!(msg, Msg::NoteOff { .. } | Msg::Cc { value: 0, .. });
+        if release && let Some(key) = fixed {
+            recovery_controls.remove(&(port.clone(), key));
         }
         let (acknowledged, snapshot) = shared.input();
         let focus = match snapshot {
@@ -1311,27 +1357,9 @@ fn dispatch(
                 continue;
             }
         };
-        if port.contains("SMC-PAD-Master")
-            && let Msg::NoteOn {
-                ch: 10,
-                note: note @ (36 | 39 | 52 | 55),
-                ..
-            } = msg
-        {
-            let yes = matches!(note, 39 | 55);
-            let fresh = recovery_pads.insert((port.clone(), yes));
-            let press = if focus.mode.smc_recovery_question {
-                Some(if yes {
-                    RecoveryPress::Reset
-                } else {
-                    RecoveryPress::Back
-                })
-            } else if focus.mode.smc_recovery_entry && note == 55 {
-                Some(RecoveryPress::Open)
-            } else {
-                None
-            };
-            if let Some(press) = press {
+        if !release && let Some(key) = fixed {
+            let fresh = recovery_controls.insert((port.clone(), key));
+            if let Some(press) = recovery_action(focus.mode, key, msg) {
                 if fresh {
                     if let Some(origin) = &mut ui.origin {
                         origin.activity = Activity::Press;
@@ -2044,6 +2072,7 @@ mod tests {
                 pattern_controls: false,
                 smc_recovery_entry: false,
                 smc_recovery_question: true,
+                smc_editor: false,
             },
         };
         let shared = Arc::new(Shared::default());

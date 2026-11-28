@@ -4671,6 +4671,14 @@ fn mode_cases() -> Vec<ModeCase> {
             },
             |d| d.app.screen_learn.is_some(),
         ),
+        (
+            "MIDI editor",
+            |d| {
+                cell(d, 55);
+                cell(d, 56);
+            },
+            |d| d.app.help_overlay.controller.editor.is_some(),
+        ),
         ("help", |d| screens_cell(d, 8), |d| d.app.help_open),
     ]
 }
@@ -4733,7 +4741,18 @@ fn every_mode_and_overlay_has_a_way_back_in_each_state() {
                     continue;
                 }
                 if overlay != "none" && name != "help" && name != "screen learn" {
-                    screens_cell(&mut drive, if overlay == "help" { 8 } else { 12 });
+                    if name == "MIDI editor" {
+                        if overlay == "help" {
+                            drive.tap(KeyCode::F(1), M::NONE);
+                        } else {
+                            drive.app.midi_row = drive.app.midi_list().iter().position(|row| {
+                                matches!(row, MidiListRow::Reset { name, .. } if name == "SMC-PAD")
+                            }).unwrap();
+                            drive.tap(KeyCode::Enter, M::NONE);
+                        }
+                    } else {
+                        screens_cell(&mut drive, if overlay == "help" { 8 } else { 12 });
+                    }
                     let shown = if overlay == "help" {
                         drive.app.help_open
                     } else {

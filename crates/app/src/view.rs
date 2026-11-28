@@ -464,7 +464,7 @@ impl App {
             answers.clear();
         }
         if matches!(ask, Ask::SmcRecovery(..)) {
-            answers.push("SMC P1: keep · P4: reset".into());
+            answers.push("SMC P5: edit · P4: reset · P1: keep".into());
         } else if !keyboard_blocked && !focus.mode.midi_learn {
             let maps = super::midi::parse_learned(&self.learned);
             for (index, (port, _)) in self.input_sources.connected().enumerate() {

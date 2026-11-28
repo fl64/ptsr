@@ -1027,6 +1027,11 @@ impl App {
             Action::Back if self.learning.is_some() => self.learning = None,
             // the help covers the screen: Esc closes it before the edit mode under it
             Action::Back if self.help_open => self.help_open = false,
+            Action::Back if self.help_overlay.controller.editor.is_some() => {
+                if !matches!(self.notice_origin, Origin::Device(_)) {
+                    self.close_smc_editor();
+                }
+            }
             Action::Back if self.pattern_view.edit => self.leave_step_edit(),
             // The A1 settings lie over the A1 view: Back closes the top one first (134).
             Action::Back if self.pattern_panel.is_some() => self.pattern_panel = None,
@@ -1451,6 +1456,7 @@ impl App {
                 pattern_controls: self.pattern_knobs(),
                 smc_recovery_entry: self.smc_recovery_available(),
                 smc_recovery_question: matches!(self.ask, Some(Ask::SmcRecovery(..))),
+                smc_editor: self.help_overlay.controller.editor.is_some(),
             },
         }
     }
@@ -1874,6 +1880,15 @@ impl App {
             midi::Event::Disconnected { port } => {
                 if matches!(&self.ask, Some(Ask::SmcRecovery(owner, _)) if owner == &port) {
                     self.ask = None;
+                }
+                if self
+                    .help_overlay
+                    .controller
+                    .editor
+                    .as_ref()
+                    .is_some_and(|editor| editor.owner == port)
+                {
+                    self.close_smc_editor();
                 }
                 self.panel.disconnect(&port);
                 self.help_overlay.controller.smc_shift_warned.remove(&port);
@@ -2865,6 +2880,7 @@ impl App {
     }
 
     fn move_settings_tab(&mut self, next: bool) {
+        self.help_overlay.controller.editor = None;
         self.settings_tab = (self.settings_tab + if next { 1 } else { 3 }) % 4;
         if self.settings_tab == 3 {
             self.settings_row = self.settings_row.min(1);
