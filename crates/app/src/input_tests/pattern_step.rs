@@ -53,7 +53,8 @@ fn overview_browses_cells_and_bars_with_both_inputs() {
     smc.frame();
     assert_eq!((smc.app.pads.bank, smc.app.pads.selected), (1, 1));
     assert_eq!(smc.app.pattern_view.browse_cell, None);
-    keyboard.tap(KeyCode::Char('k'), M::NONE);
+    // O moves the bar page on the Pattern screen (176); K now selects a row.
+    keyboard.tap(KeyCode::Char('o'), M::NONE);
     smc.bytes(PORT, &[0xb0, 26, 127]);
     smc.bytes(PORT, &[0xb0, 26, 0]);
     smc.frame();
@@ -62,7 +63,11 @@ fn overview_browses_cells_and_bars_with_both_inputs() {
     assert_eq!(smc.app.pattern_view.browse_cell, Some(next_bar));
     assert_eq!(keyboard.app.pads.pattern, smc.app.pads.pattern);
     let rows = keyboard.app.full_help_keys(&keyboard.keymap, true);
-    for (key, description) in [("L", "Select a time cell."), ("K", "Browse one bar.")] {
+    for (key, description) in [
+        ("L", "Select a time cell."),
+        ("K", "Select the row."),
+        ("O", "Move a bar page."),
+    ] {
         assert!(
             rows.iter()
                 .any(|(keys, text)| keys.contains(key) && text == description)
