@@ -198,6 +198,9 @@ fn every_current_keyboard_action_has_a_controller_route() {
                     action,
                     Action::PadRename | Action::BrowserFilter | Action::LearnToggle
                 )
+                // 176: the pads mode has no device cell. The SMC-PAD pads follow the
+                // mode of the screen; outside Step Edit the key turns the panel blocks.
+                || (action == Action::PatternPadsMode && screen == Screen::Pads)
             {
                 continue;
             }
@@ -4625,12 +4628,21 @@ fn mode_cases() -> Vec<ModeCase> {
             |d| d.app.pattern_panel.is_some(),
         ),
         (
-            "A1 step edit",
+            "A1 step edit, pads = steps",
             |d| {
                 screens_cell(d, 4);
                 labelled_cell(d, panel::View::Pattern, "step");
             },
-            |d| d.app.pattern_view.edit,
+            |d| d.app.pattern_view.edit && d.app.pattern_view.pads_steps,
+        ),
+        (
+            "A1 step edit, pads = sounds",
+            |d| {
+                screens_cell(d, 4);
+                labelled_cell(d, panel::View::Pattern, "edit steps");
+                d.tap(KeyCode::Tab, M::NONE);
+            },
+            |d| d.app.pattern_view.edit && !d.app.pattern_view.pads_steps,
         ),
         (
             "A1 erase",
@@ -4748,6 +4760,69 @@ fn every_mode_and_overlay_has_a_way_back_in_each_state() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Scenario "SMC-PAD pads write steps in Step Edit" (controller-reach).
+#[test]
+fn smc_pad_pads_write_steps_in_step_edit() {
+    let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
+    let mut drive = reach_drive_from(hold_drive(), panel::View::Pattern, sound);
+    drive.app.pads.gate[0] = false;
+    drive.app.pads.pattern = Some(session::PatternState {
+        slot: "A1".into(),
+        bars: 1,
+        quantize: "off".into(),
+        strength: 100,
+        hits: vec![],
+    });
+    labelled_cell(&mut drive, panel::View::Pattern, "edit steps");
+    assert!(drive.app.pattern_view.edit);
+    assert!(
+        drive.app.pattern_view.pads_steps,
+        "the panel opens Step Edit in pads = steps"
+    );
+    // device pads P13 and P15 are steps 13 and 15 of the selected row, pad 1
+    let hits = |drive: &Drive| drive.app.pads.pattern.as_ref().unwrap().hits.clone();
+    let presses = |frame: &Frame| -> Vec<(usize, f32)> {
+        frame
+            .commands()
+            .iter()
+            .filter_map(|command| match command {
+                Command::PadPress { pad, velocity } => Some((*pad, *velocity)),
+                _ => None,
+            })
+            .collect()
+    };
+    drive.bytes(SMC, &[0x99, 36, 40]);
+    let soft = drive.frame();
+    drive.bytes(SMC, &[0x89, 36, 0]);
+    drive.frame();
+    drive.bytes(SMC, &[0x99, 38, 127]);
+    let loud = drive.frame();
+    drive.bytes(SMC, &[0x89, 38, 0]);
+    drive.frame();
+    assert_eq!(
+        presses(&soft),
+        [(0, 40.0 / 127.0)],
+        "a soft step sounds once"
+    );
+    assert_eq!(presses(&loud), [(0, 1.0)], "a hard step sounds once");
+    assert_eq!(hits(&drive), vec![[2880, 0, 40, 0], [3360, 0, 127, 0]]);
+    assert_eq!(drive.app.history.len(), 2);
+    assert_eq!(drive.app.pattern_view.cursor_cell, 0);
+    // knob 1 moves the step in Step Edit
+    turn(&mut drive, 30, 65);
+    assert_eq!(drive.app.pattern_view.cursor_cell, 1);
+    assert_eq!(hits(&drive).len(), 2, "a knob turn edits nothing");
+    // the panel keeps Undo: it restores the last step
+    action_cell(&mut drive, 14);
+    assert_eq!(hits(&drive), vec![[2880, 0, 40, 0]]);
+    assert!(drive.app.pattern_view.edit, "Undo keeps Step Edit open");
+    // and Back: P1 ends Step Edit
+    let label = exit_by_hold(&mut drive);
+    assert_eq!(label.as_deref(), Some("back"));
+    assert!(!drive.app.pattern_view.edit);
+    assert!(drive.app.pattern_view.overview, "the Pattern screen stays");
 }
 
 /// Scenario "No mode is a dead end for the SMC-PAD" (command-panel): with PAD BANK `Off`,

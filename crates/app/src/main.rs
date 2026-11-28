@@ -24,6 +24,7 @@ mod pads;
 mod pads_source;
 use pads_source::{BIG_COLS, file_name};
 mod panel;
+mod pattern_keys;
 mod pattern_record;
 mod pattern_view;
 mod saving;
@@ -1065,41 +1066,6 @@ impl App {
         }
     }
 
-    fn key_notice_blocked(&self) -> bool {
-        self.pad_naming.is_some()
-            || self.project_picker.is_some()
-            || self.path_picker.is_some()
-            || self.ask.is_some()
-            || self.screen_learn.is_some()
-            || self.learning.is_some()
-            || self.help_open
-            || (self.screen == Screen::Files && self.browser.editing)
-    }
-
-    fn moved_key_notice(&mut self, keymap: &Keymap, k: &event::KeyEvent) -> bool {
-        if k.kind != event::KeyEventKind::Press || self.key_notice_blocked() {
-            return false;
-        }
-        let key = input::key_name(k);
-        if keymap
-            .resolve_in(self.screen, self.edit_keys(), k)
-            .is_some()
-            || keymap
-                .binding_for(self.screen, self.edit_keys(), &key)
-                .is_some()
-        {
-            return false;
-        }
-        let row = MOVED_KEYS.iter().find(|(screen, old, _)| {
-            screen.is_none_or(|screen| screen == self.screen) && *old == key
-        });
-        if let Some((_, _, message)) = row {
-            self.post_notice(Level::Warn, ((*message).into(), Instant::now()));
-            return true;
-        }
-        false
-    }
-
     /// The first key event of the session clears the startup notices: the owner has read
     /// them (22).
     fn dismiss_startup(&mut self) {
@@ -1862,14 +1828,6 @@ fn hint_for(app: &App) -> Option<&'static str> {
         ),
     }
 }
-
-// Temporary migration hints: remove after version 0.2.
-const MOVED_KEYS: &[(Option<Screen>, &str, &str)] = &[
-    (Some(Screen::Chop), "Ctrl+N", "normalize moved to Ctrl+G"),
-    (Some(Screen::Chop), "Ctrl+Y", "chop by hits moved to H"),
-    (Some(Screen::Pads), "J", "previous bank moved to U"),
-    (Some(Screen::Pads), "L", "next bank moved to O"),
-];
 
 const CLEANUP_DEFAULTS: &[(Option<Screen>, &str, &str)] = &[
     (None, "Space", "transport.toggle"),

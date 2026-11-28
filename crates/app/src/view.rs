@@ -2028,6 +2028,7 @@ impl App {
     }
 
     pub(super) fn frame_notice_at(&mut self, now: Instant) -> Option<String> {
+        self.release_step_play(now);
         self.pattern_feedback(now);
         if self
             .value_popup

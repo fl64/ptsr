@@ -1225,6 +1225,8 @@ fn add_pattern_step(app: &mut App, mode: Mode) {
         _ => add_pattern_overview(app, Mode::PatternOverviewOffGrid),
     }
     app.pattern_view.edit = true;
+    // these fixtures show pads = sounds: a pad is a row and the cursor is the cell
+    app.pattern_view.pads_steps = false;
     app.pattern_view.cursor_visited = true;
     app.pattern_view.cursor_cell = match mode {
         Mode::PatternStepEmpty => 3,
@@ -1235,7 +1237,7 @@ fn add_pattern_step(app: &mut App, mode: Mode) {
         _ => 0,
     };
     if mode == Mode::PatternStepAdd {
-        app.step_pad_hit(0, 80.0 / 127.0);
+        app.step_pad_hit(0, 80.0 / 127.0, 0);
     }
     if mode == Mode::PatternStepMultiple {
         app.pads.selected = 0;

@@ -12,6 +12,29 @@ fn pattern(hits: Vec<[u32; 4]>) -> session::PatternState {
     }
 }
 
+const PAD_KEYS: [char; 16] = [
+    '1', '2', '3', '4', 'q', 'w', 'e', 'r', 'a', 's', 'd', 'f', 'z', 'x', 'c', 'v',
+];
+
+/// A hit on pad `index` (0..16) of the keyboard.
+fn pad(drive: &mut Drive, index: usize, modifiers: M) -> Frame {
+    drive.tap(KeyCode::Char(PAD_KEYS[index]), modifiers)
+}
+
+/// Step Edit in pads = sounds, the mode of change 98a: a pad is a row and the time
+/// cursor is the cell.
+fn sounds(drive: &mut Drive) {
+    drive.tap(KeyCode::Tab, M::NONE);
+    assert!(
+        !drive.app.pattern_view.pads_steps,
+        "Tab selects pads = sounds"
+    );
+}
+
+fn hits(drive: &Drive) -> Vec<[u32; 4]> {
+    drive.app.pads.pattern.as_ref().unwrap().hits.clone()
+}
+
 /// Scenario "Overview browses cells and bars with both inputs".
 #[test]
 fn overview_browses_cells_and_bars_with_both_inputs() {
@@ -92,7 +115,8 @@ fn overview_does_not_change_the_selected_pad() {
             .any(|(_, text)| text == "Return to Pads to edit pads.")
     );
     for (keys, _) in &rows {
-        for key in ["Tab", "Bksp", "Ctrl+C", "Ctrl+X", "Alt+G"] {
+        // Tab selects the pads mode in Step Edit on this screen (176)
+        for key in ["Bksp", "Ctrl+C", "Ctrl+X", "Alt+G"] {
             assert!(!keys.split_whitespace().any(|shown| shown == key), "{keys}");
         }
     }
@@ -163,6 +187,7 @@ fn step_input_adds_keyboard_and_raw_midi_velocity_without_sound() {
     drive.app.pads.pattern = Some(pattern(vec![]));
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     drive.key(KeyCode::Char('1'), M::NONE, KeyEventKind::Press);
     drive.key(KeyCode::Char('1'), M::NONE, KeyEventKind::Repeat);
     drive.key(KeyCode::Char('1'), M::NONE, KeyEventKind::Release);
@@ -213,6 +238,7 @@ fn step_input_keeps_gate_length_and_saved_tick() {
     }
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     for _ in 0..3 {
         drive.tap(KeyCode::Char('l'), M::NONE);
     }
@@ -275,6 +301,7 @@ fn correction_feedback_separates_focus_add_remove_and_stale_target() {
     drive.app.pads.pattern = Some(pattern(vec![[240, 0, 90, 0], [241, 0, 70, 0]]));
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     drive.tap(KeyCode::Char('1'), M::NONE);
     assert!(drive.last_notice().text.contains("added one hit"));
     assert_eq!(drive.app.history.len(), 1);
@@ -373,6 +400,7 @@ fn step_addition_undo_removes_one_row_and_waits_for_newer_pad_edit() {
     drive.app.pads.pattern = Some(pattern(vec![]));
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     drive.tap(KeyCode::Char('1'), M::NONE);
     drive.tap(KeyCode::Char('l'), M::NONE);
     drive.tap(KeyCode::Char('2'), M::NONE);
@@ -462,6 +490,7 @@ fn step_additions_keep_order_behind_a_full_audio_queue() {
     drive.render_blocks(1);
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     let epoch = drive.project.epoch.load(Acquire);
     for _ in 0..1024 {
         drive
@@ -542,6 +571,7 @@ fn step_addition_render_has_one_timed_hit_and_silent_undo() {
     drive.app.pads.pattern = Some(raw);
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     drive.app.send(Command::TransportPlay);
     const BAR_BLOCKS: usize = 750;
     const BAR: usize = 96_000;
@@ -627,6 +657,7 @@ fn step_correction_removes_one_hit_and_undo_restores_it() {
     drive.app.pads.pattern = Some(raw.clone());
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     let first = drive.tap(KeyCode::Char('1'), M::NONE);
     assert!(first.commands().is_empty());
     assert_eq!(drive.app.pads.pattern.as_ref().unwrap().hits.len(), 3);
@@ -710,6 +741,7 @@ fn a_single_hit_on_another_pad_needs_only_one_press() {
     drive.app.pads.pattern = Some(pattern(vec![[0, 0, 100, 0], [1, 0, 70, 0], [0, 1, 90, 0]]));
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     drive.tap(KeyCode::Char('1'), M::NONE);
     assert!(drive.app.pattern_view.selected_event.is_some());
     drive.tap(KeyCode::Char('2'), M::NONE);
@@ -724,6 +756,7 @@ fn step_pad_hit_selects_its_row_and_toggles_only_its_hit() {
     drive.app.pads.pattern = Some(pattern(vec![[240, 0, 100, 0]]));
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     drive.tap(KeyCode::Char('l'), M::NONE);
 
     let added = drive.tap(KeyCode::Char('q'), M::NONE);
@@ -793,6 +826,9 @@ fn raw_midi_step_correction_orders_commands_and_keeps_pads_silent() {
     drive.bytes(PAD_PORT, &[0xb0, 95, 0]);
     drive.bytes(PAD_PORT, &[0xb0, 96, 127]);
     drive.bytes(PAD_PORT, &[0xb0, 96, 0]);
+    drive.frame();
+    // pads = sounds: a pad is its own row
+    drive.tap(KeyCode::Tab, M::NONE);
     drive.bytes(PAD_PORT, &[0x90, 36, 110]);
     drive.bytes(PAD_PORT, &[0x90, 36, 110]);
     drive.bytes(PAD_PORT, &[0x90, 36, 0]);
@@ -898,6 +934,7 @@ fn sounding_gate_releases_original_pad_and_silent_key_stays_silent_after_exit() 
     );
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     drive.tap(KeyCode::Char('o'), M::NONE);
     drive.key(KeyCode::Char('1'), M::NONE, KeyEventKind::Release);
     assert!(
@@ -979,6 +1016,7 @@ fn two_step_removals_keep_order_behind_a_full_audio_queue() {
     drive.render_blocks(1);
     drive.tap(KeyCode::F(5), M::NONE);
     drive.tap(KeyCode::F(7), M::NONE);
+    sounds(&mut drive);
     let epoch = drive.project.epoch.load(Acquire);
     for _ in 0..1024 {
         drive
@@ -1200,4 +1238,304 @@ fn setup_line_focus_selects_and_changes_a_field() {
         "{}",
         setup(&drive)
     );
+}
+
+/// The pad presses of a frame, as (pad, velocity).
+fn presses(frame: &Frame) -> Vec<(usize, f32)> {
+    frame
+        .commands()
+        .iter()
+        .filter_map(|command| match command {
+            Command::PadPress { pad, velocity } => Some((*pad, *velocity)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Scenario "Four kicks need four pad hits".
+#[test]
+fn four_kicks_need_four_pad_hits() {
+    let mut drive = Drive::offline();
+    let tone = || Arc::new(Sample::mono(vec![0.2; 4096]));
+    drive.load_pad(0, tone(), "kick");
+    drive.load_pad(1, tone(), "snare");
+    drive.app.pads.gate[0] = false;
+    drive.app.pads.gate[1] = false;
+    drive.app.pads.pattern = Some(pattern(vec![[240, 1, 90, 0]]));
+    drive.render_blocks(1);
+    drive.tap(KeyCode::F(5), M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    assert!(
+        drive.app.pattern_view.pads_steps,
+        "Step Edit opens in pads = steps"
+    );
+    // pads 1, 3, Q and E are steps 1, 3, 5 and 7
+    for (index, tick) in [(0, 0), (2, 480), (4, 960), (6, 1440)] {
+        assert_eq!(
+            presses(&pad(&mut drive, index, M::NONE)),
+            [(0, 80.0 / 127.0)],
+            "pad {index}: the kick row sounds once"
+        );
+        assert_eq!(
+            hits(&drive).last(),
+            Some(&[tick, 0, 80, 0]),
+            "pad {index} is step {}",
+            index + 1
+        );
+    }
+    assert_eq!(
+        hits(&drive),
+        vec![
+            [240, 1, 90, 0],
+            [0, 0, 80, 0],
+            [480, 0, 80, 0],
+            [960, 0, 80, 0],
+            [1440, 0, 80, 0]
+        ],
+        "the snare row does not change"
+    );
+    assert_eq!(
+        drive.app.pattern_view.cursor_cell, 0,
+        "the time cursor stays"
+    );
+    assert_eq!(drive.app.pads.selected_abs(), 0, "the row stays the kick");
+    assert_eq!(drive.app.history.len(), 4, "each new hit is one Undo step");
+}
+
+/// Scenario "Pads as steps keep the hit velocity".
+#[test]
+fn pads_as_steps_keep_the_hit_velocity() {
+    const PORT: &str = "SINCO SMC-PAD-Master 28:1";
+    let mut drive = Drive::smc_offline();
+    drive.midi().recorded_smc_setup();
+    drive.app.pads.pattern = Some(pattern(vec![]));
+    drive.tap(KeyCode::F(5), M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    // a keyboard pad, Shift with a keyboard pad, device pad P13 softly and P15 hard:
+    // steps 1, 2, 13 and 15
+    pad(&mut drive, 0, M::NONE);
+    assert_eq!(hits(&drive), vec![[0, 0, 80, 0]]);
+    pad(&mut drive, 1, M::SHIFT);
+    assert_eq!(hits(&drive), vec![[0, 0, 80, 0], [240, 0, 127, 0]]);
+    for (note, tick, velocity) in [(36, 2880, 40), (38, 3360, 120)] {
+        drive.bytes(PORT, &[0x99, note, velocity]);
+        // a repeat of the same press edits nothing
+        drive.bytes(PORT, &[0x99, note, velocity]);
+        drive.bytes(PORT, &[0x89, note, 0]);
+        assert_eq!(
+            presses(&drive.frame()),
+            [(0, f32::from(velocity) / 127.0)],
+            "device pad with note {note}"
+        );
+        assert_eq!(
+            hits(&drive).last(),
+            Some(&[tick, 0, u32::from(velocity), 0]),
+            "device pad with note {note}"
+        );
+    }
+    let written = hits(&drive);
+    assert_eq!(drive.app.history.len(), 4);
+    // a second hit on each step removes it, without sound
+    for index in [0, 1] {
+        assert!(presses(&pad(&mut drive, index, M::NONE)).is_empty());
+    }
+    for note in [36, 38] {
+        drive.bytes(PORT, &[0x99, note, 127]);
+        drive.bytes(PORT, &[0x89, note, 0]);
+        assert!(
+            presses(&drive.frame()).is_empty(),
+            "device pad with note {note}"
+        );
+    }
+    assert!(hits(&drive).is_empty(), "{written:?}");
+    assert_eq!(drive.app.history.len(), 8);
+}
+
+/// Scenario "Pads as steps follow fine and short pages".
+#[test]
+fn pads_as_steps_follow_fine_and_short_pages() {
+    const PORT: &str = "SINCO SMC-PAD-Master 28:1";
+    let mut drive = Drive::smc_offline();
+    drive.midi().recorded_smc_setup();
+    drive.app.pads.pattern = Some(pattern(vec![]));
+    // 1/32: one page of 80 columns is half a bar, 16 cells of 120 ticks
+    for _ in 0..2 {
+        drive.app.pattern_view.division.change(true);
+    }
+    drive.tap(KeyCode::F(5), M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    pad(&mut drive, 15, M::NONE);
+    assert_eq!(
+        hits(&drive),
+        vec![[1800, 0, 80, 0]],
+        "pad V reaches step 16"
+    );
+    assert_eq!(
+        drive.app.pattern_overview(&drive.keymap).first_cell,
+        0,
+        "the pads are the first 16 cells of the page"
+    );
+    // RIGHT moves to the next bar: the same pads edit the cells of that page
+    drive.bytes(PORT, &[0xb0, 26, 127]);
+    drive.bytes(PORT, &[0xb0, 26, 0]);
+    drive.frame();
+    assert_eq!(drive.app.pattern_view.cursor_cell, 32);
+    assert_eq!(drive.app.pattern_overview(&drive.keymap).first_cell, 32);
+    pad(&mut drive, 0, M::NONE);
+    assert_eq!(
+        hits(&drive),
+        vec![[1800, 0, 80, 0], [32 * 120, 0, 80, 0]],
+        "pad 1 is now the first step of bar 2"
+    );
+    // 1/32T: one page of 80 columns is one beat, 12 cells of 80 ticks
+    drive.app.pattern_view.division.change(true);
+    assert_eq!(drive.app.pattern_overview(&drive.keymap).first_cell, 24);
+    drive.app.pattern_view.cursor_cell = 0;
+    let history = drive.app.history.len();
+    pad(&mut drive, 11, M::NONE);
+    assert_eq!(
+        hits(&drive).last(),
+        Some(&[11 * 80, 0, 80, 0]),
+        "pad F edits"
+    );
+    pad(&mut drive, 12, M::NONE);
+    assert_eq!(
+        drive.app.history.len(),
+        history + 1,
+        "pad Z has no step here"
+    );
+    assert_eq!(hits(&drive).len(), 3, "pad Z edits nothing");
+    // 120 columns show two beats: 24 cells, and the pads reach the first 16
+    drive.app.resize_help(120, 40);
+    assert_eq!(drive.app.pattern_overview(&drive.keymap).first_cell, 0);
+    pad(&mut drive, 12, M::NONE);
+    assert_eq!(
+        hits(&drive).last(),
+        Some(&[12 * 80, 0, 80, 0]),
+        "pad Z edits"
+    );
+    assert_eq!(drive.app.history.len(), history + 2);
+}
+
+/// Scenario "Pads mode switch keeps the pattern".
+#[test]
+fn pads_mode_switch_keeps_the_pattern() {
+    let mut drive = Drive::new();
+    drive.app.pads.pattern = Some(pattern(vec![[0, 1, 90, 0]]));
+    drive.tap(KeyCode::F(5), M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    let dirty = drive.app.session_dirty;
+    sounds(&mut drive);
+    assert_eq!(
+        drive.app.session_dirty, dirty,
+        "the switch marks nothing dirty"
+    );
+    assert!(drive.app.history.is_empty(), "the switch adds no Undo step");
+    assert_eq!(
+        hits(&drive),
+        vec![[0, 1, 90, 0]],
+        "the switch changes no hit"
+    );
+    // pads = sounds: pad Q is its own row at the time cursor
+    assert!(presses(&pad(&mut drive, 4, M::NONE)).is_empty());
+    assert_eq!(hits(&drive), vec![[0, 1, 90, 0], [0, 4, 80, 0]]);
+    drive.tap(KeyCode::Esc, M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    assert!(
+        !drive.app.pattern_view.pads_steps,
+        "Step Edit opens in pads = sounds again"
+    );
+    assert_eq!(
+        hits(&drive),
+        vec![[0, 1, 90, 0], [0, 4, 80, 0]],
+        "the edit stays"
+    );
+    pad(&mut drive, 4, M::NONE);
+    assert_eq!(
+        hits(&drive),
+        vec![[0, 1, 90, 0]],
+        "a pad is still its own row"
+    );
+    // a project change returns Step Edit to pads = steps
+    drive.app.apply_session(session::Session::default());
+    drive.app.pads.pattern = Some(pattern(vec![]));
+    drive.tap(KeyCode::F(5), M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    assert!(drive.app.pattern_view.pads_steps);
+    pad(&mut drive, 4, M::NONE);
+    assert_eq!(
+        hits(&drive),
+        vec![[960, 0, 80, 0]],
+        "pad Q is step 5 of pad 1"
+    );
+}
+
+/// One key press through the keyboard route, with or without the kitty protocol. A
+/// terminal with key releases also reports the release.
+fn key_event(drive: &mut Drive, code: KeyCode, modifiers: M, kitty: bool) -> Frame {
+    let press = KeyEvent::new(code, modifiers);
+    assert!(!drive.app.keyboard_event(
+        &drive.keymap,
+        &press,
+        kitty,
+        &mut drive.down,
+        &mut drive.held,
+        &mut drive.mods,
+    ));
+    let frame = drive.frame();
+    if kitty {
+        assert!(!drive.app.keyboard_event(
+            &drive.keymap,
+            &KeyEvent::new_with_kind(code, modifiers, KeyEventKind::Release),
+            kitty,
+            &mut drive.down,
+            &mut drive.held,
+            &mut drive.mods,
+        ));
+        drive.frame();
+    }
+    frame
+}
+
+/// Scenario "Tab switches the pads mode in Step Edit".
+#[test]
+fn tab_switches_the_pads_mode_in_step_edit() {
+    for kitty in [true, false] {
+        let mut drive = Drive::new();
+        drive.app.pads.pattern = Some(pattern(vec![]));
+        drive.tap(KeyCode::F(5), M::NONE);
+        drive.tap(KeyCode::Enter, M::NONE);
+        key_event(&mut drive, KeyCode::Tab, M::NONE, kitty);
+        assert!(
+            !drive.app.pattern_view.pads_steps,
+            "Tab selects pads = sounds, kitty {kitty}"
+        );
+        key_event(&mut drive, KeyCode::Tab, M::NONE, kitty);
+        assert!(
+            drive.app.pattern_view.pads_steps,
+            "Tab selects pads = steps, kitty {kitty}"
+        );
+        // Shift+Tab is the previous group: with two modes it is the same switch
+        let (code, modifiers) = if kitty {
+            (KeyCode::Tab, M::SHIFT)
+        } else {
+            (KeyCode::BackTab, M::SHIFT)
+        };
+        key_event(&mut drive, code, modifiers, kitty);
+        assert!(
+            !drive.app.pattern_view.pads_steps,
+            "Shift+Tab switches too, kitty {kitty}"
+        );
+        // outside Step Edit, Tab does not change the pads mode
+        drive.tap(KeyCode::Esc, M::NONE);
+        drive.tap(KeyCode::Tab, M::NONE);
+        assert!(!drive.app.pattern_view.pads_steps, "kitty {kitty}");
+        // on Pads with the pad edit closed, Tab keeps the panel blocks
+        drive.tap(KeyCode::F(2), M::NONE);
+        let block = drive.app.pads.param;
+        drive.tap(KeyCode::Tab, M::NONE);
+        assert_ne!(drive.app.pads.param, block, "Tab turns the panel blocks");
+        drive.tap(KeyCode::Tab, M::SHIFT);
+        assert_eq!(drive.app.pads.param, block, "Shift+Tab turns them back");
+    }
 }

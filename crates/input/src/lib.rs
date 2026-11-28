@@ -787,6 +787,8 @@ pub enum Action {
     PatternViewNext,
     PatternOverviewEmptyToggle,
     PatternStepEdit,
+    /// Step Edit on the Pattern screen: pads = steps or pads = sounds.
+    PatternPadsMode,
     /// Asks, then empties A1 (98b).
     PatternClear,
     /// Settings screen: row up/down, value back/forward.
@@ -1019,6 +1021,7 @@ impl Action {
             "pattern.view_next" => Self::PatternViewNext,
             "pattern.overview_empty_toggle" => Self::PatternOverviewEmptyToggle,
             "pattern.step_edit" => Self::PatternStepEdit,
+            "pattern.pads_mode" => Self::PatternPadsMode,
             "pattern.clear" => Self::PatternClear,
             "pattern.param_prev" => Self::PatternParamPrev,
             "pattern.param_next" => Self::PatternParamNext,
@@ -1200,6 +1203,7 @@ pub fn short_label(action: &str) -> &'static str {
         "pattern.view_prev" => "view<",
         "pattern.view_next" => "view>",
         "pattern.overview_empty_toggle" => "rows",
+        "pattern.pads_mode" => "pads",
         "pattern.clear" => "clrA1",
         "pattern.bars" => "bars",
         "pattern.quantize" => "quant",
@@ -1957,6 +1961,12 @@ pub const ACTIONS: &[ActionInfo] = &[
     ActionInfo {
         name: "pad.clear",
         label: "clear the selected pad",
+        group: Group::Pads,
+        knob: false,
+    },
+    ActionInfo {
+        name: "pattern.pads_mode",
+        label: "Step Edit: pads = steps / pads = sounds",
         group: Group::Pads,
         knob: false,
     },

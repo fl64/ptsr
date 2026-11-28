@@ -359,6 +359,12 @@ impl App {
                 self.change_pattern_view(action == Action::PatternViewNext);
             }
             Action::PatternStepEdit => self.toggle_step_edit(),
+            // Tab on Pads: the pads mode in Step Edit, the next panel block elsewhere
+            Action::PatternPadsMode => {
+                if !self.switch_pattern_pads_mode() && self.screen == Screen::Pads {
+                    self.run(Action::PageNext);
+                }
+            }
             Action::EditValue { up, .. }
                 if self.pattern_view.overview && self.pattern_panel.is_none() =>
             {
@@ -1553,7 +1559,7 @@ impl App {
                 if !from_midi {
                     self.silent_pad_keys[local] = true;
                 }
-                self.step_pad_hit(abs, velocity);
+                self.step_pad_hit(abs, velocity, local);
             }
             return None;
         }
@@ -3432,6 +3438,8 @@ impl App {
         } else {
             action
         };
+        // In Step Edit a Tab key selects the pads mode group
+        let action = self.pattern_tab_key(&k, action);
         if kitty {
             match action {
                 Action::RecordMic(false) => return false,

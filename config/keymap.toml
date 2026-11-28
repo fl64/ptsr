@@ -157,7 +157,7 @@ Enter = "pad.edit"     # the pad edit on / off
 N = "pattern.controls"   # Pattern screen: focus the setup line; on Pads, open it (175)
 H = "pad.mode_next"    # one-shot / gate ("hold"); commands stay off the left half
 Backspace = "pad.clear"
-Tab = "edit.page_next"        # the panel's blocks, with the edit closed too (70)
+Tab = "pattern.pads_mode"     # Step Edit: pads = steps / pads = sounds; with the edit closed too: the panel's blocks (70)
 "Shift+Tab" = "edit.page_prev"
 I = "edit.param_prev"         # one parameter, with the edit closed too (70)
 K = "edit.param_next"

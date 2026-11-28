@@ -204,6 +204,9 @@ fn p6_and_f7_can_add_the_first_a1_step() {
         hold(&mut drive, false);
         toggle(&mut drive);
         assert!(drive.app.pattern_view.edit);
+        // pads = sounds adds a step without a pad sound; pads = steps sounds the row
+        drive.tap(KeyCode::Tab, M::NONE);
+        assert!(!drive.app.pattern_view.pads_steps);
 
         let frame = if keyboard {
             drive.tap(KeyCode::Char('1'), M::NONE)
@@ -278,11 +281,22 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
         };
         assert!(drive.app.pattern_view.edit);
         assert_eq!(drive.app.pattern_view.cursor_cell, 16);
-        assert!(
-            !hit.commands()
-                .iter()
-                .any(|command| matches!(command, Command::PadPress { .. }))
-        );
+        // pads = steps: pad 1 is the first step of the page, and the new step sounds the
+        // row once with the velocity of the hit
+        let presses: Vec<_> = hit
+            .commands()
+            .iter()
+            .filter_map(|command| match command {
+                Command::PadPress { pad, velocity } => Some((*pad, *velocity)),
+                _ => None,
+            })
+            .collect();
+        let velocity = if keyboard {
+            80.0 / 127.0
+        } else {
+            100.0 / 127.0
+        };
+        assert_eq!(presses, [(0, velocity)], "keyboard {keyboard}");
         let notice = drive.last_notice();
         assert!(notice.text.contains("step 17: added one hit"), "{notice:?}");
         assert!(notice.text.contains("Kick"), "{notice:?}");

@@ -1,5 +1,6 @@
 //! Read-only pattern projection. Recorded timing and playback settings stay unchanged.
 
+use super::pattern_keys::StepHit;
 use engine::pattern::{Grid, Hit, MAX_HITS, PlaybackRow, RawPattern, RowId, TICKS_PER_BAR};
 
 pub(super) fn is_pad_edit_action(action: input::Action) -> bool {
@@ -104,12 +105,17 @@ pub(super) struct State {
     pub overview: bool,
     pub hide_empty_banks: bool,
     pub edit: bool,
+    /// The pads mode of Step Edit: `true` is pads = steps, `false` is pads = sounds.
+    /// It stays for the next Step Edit until the project changes.
+    pub pads_steps: bool,
     pub cursor_cell: usize,
     pub cursor_visited: bool,
     pub browse_cell: Option<usize>,
     pub selected_event: Option<SelectedEvent>,
     pub midi_presses: std::collections::HashSet<(usize, u64)>,
     pub step_generations: Vec<u64>,
+    /// The pad a new step sounds, and when its cell is over: then its release goes out.
+    pub audition: Option<(usize, std::time::Instant)>,
 }
 
 impl Default for State {
@@ -119,12 +125,14 @@ impl Default for State {
             overview: false,
             hide_empty_banks: true,
             edit: false,
+            pads_steps: true,
             cursor_cell: 0,
             cursor_visited: false,
             browse_cell: None,
             selected_event: None,
             midi_presses: std::collections::HashSet::new(),
             step_generations: vec![0; MAX_HITS],
+            audition: None,
         }
     }
 }
@@ -221,7 +229,7 @@ impl Model {
         cells
     }
 
-    fn events_in_cell(&self, pad: usize, cell: usize) -> Vec<Event> {
+    pub(super) fn events_in_cell(&self, pad: usize, cell: usize) -> Vec<Event> {
         self.events
             .iter()
             .copied()
@@ -316,7 +324,7 @@ pub(super) fn position(
 }
 
 impl super::App {
-    fn step_model(&self) -> Result<Model, String> {
+    pub(super) fn step_model(&self) -> Result<Model, String> {
         let raw = self
             .pads
             .pattern
@@ -511,7 +519,7 @@ impl super::App {
         });
     }
 
-    pub(super) fn step_pad_hit(&mut self, abs: usize, velocity: f32) {
+    pub(super) fn step_pad_hit(&mut self, abs: usize, velocity: f32, local: usize) {
         if self.edit
             || self.pads.marking
             || self.pad_in_hand.is_some()
@@ -537,6 +545,15 @@ impl super::App {
         {
             return;
         }
+        if self.pattern_view.pads_steps {
+            self.pads_step_hit(local, velocity);
+        } else {
+            self.pads_sounds_hit(abs, velocity);
+        }
+    }
+
+    /// pads = sounds (98a): the pad is the row and the time cursor is the cell.
+    fn pads_sounds_hit(&mut self, abs: usize, velocity: f32) {
         self.pads.bank = abs / super::PADS_PER_BANK;
         self.pads.selected = abs % super::PADS_PER_BANK;
         let Ok(model) = self.step_model() else {
@@ -544,105 +561,12 @@ impl super::App {
         };
         let count = usize::from(model.bars) * model.division.cells_per_bar() as usize;
         self.pattern_view.cursor_cell = self.pattern_view.cursor_cell.min(count.saturating_sub(1));
-        let events = model.events_in_cell(abs, self.pattern_view.cursor_cell);
-        if self
-            .pattern_view
-            .selected_event
-            .as_ref()
-            .is_some_and(|choice| {
-                choice.event.played.pad() == abs
-                    && (self.pads.pattern.as_ref() != Some(&choice.pattern)
-                        || !events.contains(&choice.event))
-            })
-        {
-            self.pattern_view.selected_event = self.pads.pattern.clone().and_then(|pattern| {
-                events
-                    .first()
-                    .copied()
-                    .map(|event| SelectedEvent { event, pattern })
-            });
-            return;
-        }
-        let selected = self
-            .pattern_view
-            .selected_event
-            .as_ref()
-            .and_then(|choice| {
-                (choice.pattern == *self.pads.pattern.as_ref()?)
-                    .then(|| events.iter().find(|event| **event == choice.event).copied())
-                    .flatten()
-            });
-        let step = self.pattern_view.cursor_cell + 1;
-        let bank = self.pads.bank + 1;
-        let pad = super::pad_label(&self.pads, abs);
-        let target = match events.as_slice() {
-            [] => {
-                self.pattern_view.selected_event = None;
-                let expected = self.pads.pattern.clone().unwrap();
-                let tick =
-                    self.pattern_view.cursor_cell as u32 * self.pattern_view.division.spacing();
-                let velocity = (velocity * 127.0).round().clamp(1.0, 127.0) as u8;
-                let gate_ticks = if self.pads.gate[abs] {
-                    self.pattern_view.division.spacing()
-                } else {
-                    0
-                };
-                let result = self.add_step_event(abs, tick, velocity, gate_ticks, &expected);
-                match result {
-                    Ok(true) => self.post_notice(
-                        super::Level::Done,
-                        (
-                            format!(
-                                "A1 step {step}: added one hit · bank {bank} {pad}. Undo removes it."
-                            ),
-                            std::time::Instant::now(),
-                        ),
-                    ),
-                    Ok(false) => self.post_notice(
-                        super::Level::Info,
-                        (
-                            "A1 changed: select the cell again.".into(),
-                            std::time::Instant::now(),
-                        ),
-                    ),
-                    Err(error) => {
-                        self.post_notice(super::Level::Error, (error, std::time::Instant::now()))
-                    }
-                }
-                return;
-            }
-            [event] => Some(*event),
-            _ => selected,
-        };
-        let Some(target) = target else {
-            self.pattern_view.selected_event =
-                self.pads.pattern.clone().map(|pattern| SelectedEvent {
-                    event: events[0],
-                    pattern,
-                });
-            return;
-        };
-        let expected = self.pads.pattern.clone().unwrap();
-        let result = self.remove_step_event(target, &expected);
-        self.pattern_view.selected_event = None;
-        match result {
-            Ok(true) => self.post_notice(
-                super::Level::Done,
-                (
-                    format!(
-                        "A1 step {step}: removed one hit · bank {bank} {pad}. Undo restores it."
-                    ),
-                    std::time::Instant::now(),
-                ),
-            ),
-            Ok(false) => self.post_notice(
-                super::Level::Info,
-                (
-                    "A1 changed: select the hit again.".into(),
-                    std::time::Instant::now(),
-                ),
-            ),
-            Err(error) => self.post_notice(super::Level::Error, (error, std::time::Instant::now())),
+        let cell = self.pattern_view.cursor_cell;
+        let events = model.events_in_cell(abs, cell);
+        match self.step_hit_target(abs, &events) {
+            StepHit::Add => self.step_add(abs, cell, velocity, &model),
+            StepHit::Remove(event) => self.step_remove(abs, cell, event),
+            StepHit::Choose => {}
         }
     }
 

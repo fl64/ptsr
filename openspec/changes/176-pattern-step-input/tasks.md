@@ -1,8 +1,8 @@
 ## 1. Step input
 
 - [ ] 1.1 Open Step Edit with Enter on the Pattern screen. Keep F7 for one release with the moved-key notice.
-- [ ] 1.2 Add the pads = steps mode as the default and the `pattern.pads_mode` action on Tab.
-- [ ] 1.3 Map the 16 keyboard and SMC-PAD pads to the first 16 cells of the page. Add one step with the hit velocity and play it once. Remove one step silently.
+- [x] 1.2 Add the pads = steps mode as the default and the `pattern.pads_mode` action on Tab.
+- [x] 1.3 Map the 16 keyboard and SMC-PAD pads to the first 16 cells of the page. Add one step with the hit velocity and play it once. Remove one step silently.
 - [ ] 1.4 Give the resolved Pads actions their Pattern screen meaning: step, row, bar page, coarser view, delete and Step Edit.
 - [ ] 1.5 Bind Y, B and Ctrl+Backspace in `config/keymap.toml`. Add `pattern.row_delete` with its question.
 - [ ] 1.6 Show moved-key notices for Alt+E, Alt+N, Alt+B, Alt+Up, Alt+Down, Alt+Z and F7 unless the owner keymap binds them.
@@ -20,7 +20,7 @@
 - [ ] 2.2 Update the tests of the modified scenarios: entry keys, contextual keys, view keys, the pads = sounds add and row target, and the selected position.
 - [ ] 2.3 Offline render test «Pads as steps beat plays on its steps» with `renders/176-pattern-steps.wav` and the automatic checks.
 - [ ] 2.4 Catalogue fixtures at 80x26 and 120x40: `pads-pattern-step-steps`, `pads-pattern-step-sounds` and `pads-pattern-step-fine-page`.
-- [ ] 2.5 Add pads = steps and pads = sounds to the mode walker in `crates/app/src/input_tests/controller_reach.rs`.
+- [x] 2.5 Add pads = steps and pads = sounds to the mode walker in `crates/app/src/input_tests/controller_reach.rs`.
 - [ ] 2.6 Add the keymap consistency entries: `pattern.row_delete` ends in `delete`. Tab in Step Edit selects the pads mode group.
 
 ## 3. Documents
