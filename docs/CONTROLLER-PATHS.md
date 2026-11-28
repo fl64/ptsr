@@ -44,7 +44,7 @@ step and its cancel control. It stays after the PAD BANK release.
 | Two hands | Playing pads trigger sound. LEFT and RIGHT select banks (`1/1`). Knob 8 controls master in both banks (`0/0`). | Pad hits are separate. |
 | SMC-PAD command panel | Enter with PAD BANK. Use an action of the current view (`1/3`). LEFT and a screens view cell (`2/4`). RIGHT returns to the actions. | The USB shortcut can omit the reveal hit. |
 | Chop the sound of a pad | Select a pad. Pads `chop pad` on P7 (`1/3`). Knob 1 moves the cursor (`0/0`). Chop `cut here`, `cut by hits`, `equal parts`, `put on pads` or `fill pads` (`1/3`). PLAY previews (`1/1`). | Count target pads and answers separately. |
-| Edit a pad | Select a pad. Pads `edit pad` on P5 (`1/3`). A page cell, P9 `tone page` to P13 `fx page`, opens its page (`1/3`). With the panel hidden, LEFT or RIGHT changes the edit page, around from the last to the first (`1/1`). Turn knobs 7, 5, 3 and 1 for the page values, from top to bottom (`0/0`). | Back closes the edit. |
+| Edit a pad | Select a pad. Pads `edit pad` on P5 (`1/3`). A page cell, P9 `tone page` to P13 `fx page`, opens its page (`1/3`). With the panel hidden, LEFT or RIGHT changes the edit page, around from the last to the first (`1/1`). Turn knobs 7, 5, 3 and 6 for the page values, from top to bottom (`0/0`). Knob 1 selects a pad without sound (`0/0`). | Back closes the edit. |
 | Read modes and operation results | Pads Copy or Back (`1/3`). Screens Help (`2/4`). In Help, LEFT and RIGHT select tabs and P5/P6 move (`1/1`). | Badges, results, and current knob roles are observations. |
 | Read pad playback | Hit a playing pad. Read PLAY (`0/0`). | Pad hits and releases are separate. |
 | Your own keys | Edit `~/.config/ptsr/keymap.toml`. | Keyboard-only document edit. |
@@ -54,9 +54,9 @@ step and its cancel control. It stays after the PAD BANK release.
 | Copy a pad without a growing name | Pads `copy pad` on P6 (`1/3`). Hit a target pad. Pads `clear pad` on P8 and P4 yes (`2/4`). Screens Save (`2/4`). Fixed Undo (`1/3`). | Read the generated name. |
 | A project for a track | Screens Open (`2/4`). Turn knob 1 (`0/0`). P4 opens the project (`1/2`). With no project, P4 `new project` makes a project with a date name (`1/2`). | A typed name needs keyboard text. |
 | Load a sound onto a pad | Screens Files (`2/4`). Knob 1 moves through entries (`0/0`). With the panel hidden, LEFT or RIGHT changes folders (`1/1`). Files `load to pad` on P5 or `take file` on P6 (`1/3`). | The file filter needs keyboard text. Count the target separately. |
-| Set up a pad | Pads `edit pad` (`1/3`). A page cell or LEFT and RIGHT change the page (`1/1`). Turn knobs 7, 5, 3 and 1 (`0/0`). Pad edit `play mode`, `copy pad`, `pitch gate` or `reset pad` (`1/3`). | P1/P4 answer the reset question. |
+| Set up a pad | Pads `edit pad` (`1/3`). A page cell or LEFT and RIGHT change the page (`1/1`). Turn knobs 7, 5, 3 and 6 (`0/0`). Pad edit `play mode`, `copy pad`, `pitch gate` or `reset pad` (`1/3`). | P1/P4 answer the reset question. |
 | Mute groups: the closed hat stops the open hat | Pads Edit (`1/3`). With the panel hidden, select TONE with LEFT or RIGHT (`1/1` per page). Turn knob 3 for the mute group (`0/0`). | Listen to the pad hits. |
-| The pad panel in a small window | With the panel hidden, LEFT or RIGHT selects the edit page (`1/1`). Knobs 7, 5, 3 and 1 change values (`0/0`). | Read bank 1 and the master line at the bottom. |
+| The pad panel in a small window | With the panel hidden, LEFT or RIGHT selects the edit page (`1/1`). Knobs 7, 5, 3 and 6 change values, also with the edit closed (`0/0`). | Read bank 1 and the master line at the bottom. |
 | Effects: drive, reverb, delay | Screens FX (`2/4`). With the panel hidden, LEFT or RIGHT selects a slot (`1/1`). Knobs 2–4 edit the slot (`0/0`). In pad edit, P13 `fx page` (`1/3`), then knobs 5 and 3 set the pad sends (`0/0`). | Listen to each send. |
 | Undo a change to the pads | Fixed Undo (`1/3`). The notice says what came back. | Undo is grey with nothing to undo, and a press says «nothing to undo». |
 | What is set on a pad | Screens Pads (`2/4`). Hit a pad (`0/0`). Pads `play mode` on P12 (`1/3`). The cell shows the mode. | Read pad state and values. |
@@ -265,7 +265,7 @@ and listening checks. The transport reference is `renders/92-command-panel.wav`.
 | Action | Keyboard | SMC-PAD |
 | --- | --- | --- |
 | Open SOUND from TONE | Enter, Shift+Tab (2) | Hold PAD BANK, P5 Edit pad. Release. Hold PAD BANK, P14 Sound page (4). Release. |
-| Set Pan, Fine tune, Velocity or Curve | Up or Down selects a row. Left or Right changes its value (1 per step). | Turn E7, E5, E3 or E1 (0 presses). |
+| Set Pan, Fine tune, Velocity or Curve | Up or Down selects a row. Left or Right changes its value (1 per step). | Turn E7, E5, E3 or E6 (0 presses). |
 | Tune one cent | Shift+Left or Shift+Right (1 per step) | Hold PAD BANK and turn E5 (1). With the hold shortcut off, turn E5 (0 presses). |
 | Set Hold from SOUND | Tab twice to ENV, Down three times, Left or Right (6 for the first step). | Hold PAD BANK, P10 ENV page (2). Release. Turn E1. |
 | Return to Pads | Esc (1) | Hold PAD BANK and press P1 Back (2). Release. |
