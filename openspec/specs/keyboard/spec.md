@@ -330,22 +330,26 @@ Legacy Tab SHALL retain its action. Alt+I SHALL replace Ctrl+I when the terminal
 
 ### Requirement: Pattern control keys
 
-Alt+N SHALL toggle compact pattern controls. I/K and Up/Down SHALL select a row. J/L and Left/Right SHALL change a value row and do nothing on Clear A1. Enter SHALL run Clear A1, and Enter on a value row, Esc or Alt+N SHALL close controls. Alt+E SHALL toggle erasure in a pass and on Pads outside a pass. Esc SHALL first turn off erasure, then finish Recording or cancel CountIn. Alt+Z SHALL undo the pattern pass globally. Ctrl+Z on Pads SHALL use common history. Pad keys SHALL remain pads.
+On the Pattern screen, `N` SHALL start and end the setup line focus. On Pads, `N` SHALL open the Pattern screen with the focus. `Alt+N` SHALL do so from every screen. In the focus, I/K and Up/Down SHALL select a field, and J/L and Left/Right SHALL change a value. On the clear field, L and Enter SHALL show the clear question. Esc SHALL end the focus. Pad keys SHALL remain pads.
 
 #### Scenario: Adjust a pattern without opening a step grid
-- **WHEN** Alt+N opens controls on any current screen and direction keys change each parameter
-- **THEN** those keys edit the shown pattern parameter without changing underlying screen parameters
-- **AND** closing controls restores the original screen, bank, selection and edit page
+- **WHEN** the owner presses Alt+N on any current screen, or N on the Pattern screen, and direction keys change each field
+- **THEN** the Pattern screen shows the setup focus and those keys change only the selected pattern setting
+- **AND** Esc ends the focus and the Pattern screen, bank, selection and edit page stay
 
 #### Scenario: Pattern keys work in both layouts and protocols
-- **WHEN** recording, controls, erasure and pattern Undo keys arrive in English or Russian with extended or legacy key input
+- **WHEN** recording, setup, erasure and pattern Undo keys arrive in English or Russian with extended or legacy key input
 - **THEN** their logical actions agree and plain or Shift pad keys never execute those commands
-- **AND** repeats or releases do not toggle recording, controls or erasure again
+- **AND** repeats or releases do not toggle recording, the setup focus or erasure again
 
 #### Scenario: Enter runs Clear A1 from pattern controls
-- **WHEN** the owner selects Clear A1 in pattern controls, presses L, then presses Enter
-- **THEN** L changes nothing, and Enter shows the Clear A1 question without clearing
-- **AND** Enter on Bars closes controls
+- **WHEN** the owner selects the clear field on the setup line and presses L, then cancels and presses Enter
+- **THEN** each key shows the clear question without clearing
+- **AND** Enter on the bars field ends the setup focus
+
+### Requirement: Pattern erase and pass undo keys
+
+Alt+E SHALL toggle erasure in a pass and on Pads outside a pass. Esc SHALL first turn off erasure, then finish Recording or cancel CountIn. Alt+Z SHALL undo the pattern pass globally. Ctrl+Z on Pads SHALL use common history.
 
 #### Scenario: Esc leaves erasure first
 - **WHEN** erasure is on during Recording and the owner presses Esc twice
@@ -382,7 +386,10 @@ Text, pickers, questions and learning SHALL retain their existing source-specifi
 
 ### Requirement: Pattern view keys
 
-Pads and the A1 overview SHALL bind Alt+Up to `pattern.view_next` and Alt+Down to `pattern.view_prev`. Alt+Up SHALL select a finer view and Alt+Down a coarser view, and both SHALL stop at the ends. The keys SHALL change only the view. Pad parameters, raw rows, history, dirty state and sound routing SHALL stay unchanged. The keys SHALL work in both supported layouts and input protocols.
+Pads and the Pattern screen SHALL bind Alt+Up to `pattern.view_next` and Alt+Down to `pattern.view_prev`.
+On the Pattern screen, Y and H SHALL do the same. A finer or coarser view SHALL stop at the ends.
+The keys SHALL change only the view. Pad parameters, raw rows, history, dirty state and sound routing SHALL stay unchanged.
+The keys SHALL work in both supported layouts and input protocols.
 
 #### Scenario: Pattern view keys change only the view
 - **WHEN** the owner presses Alt+Up and Alt+Down on Pads in extended and legacy input, then plays a pad in either layout
@@ -390,7 +397,7 @@ Pads and the A1 overview SHALL bind Alt+Up to `pattern.view_next` and Alt+Down t
 - **AND** raw rows, history and dirty state stay unchanged, and the pad press still plays its pad
 
 #### Scenario: Overview view keys share the Pads division
-- **WHEN** the owner changes the view on Pads, opens the overview and changes it again
+- **WHEN** the owner changes the view on Pads, opens the Pattern screen and changes it again with Y and H
 - **THEN** both screens show the same division and the view stops at 1/64 and 1/4
 - **AND** neither change edits the pattern or pad parameters
 
@@ -405,10 +412,10 @@ New view defaults SHALL keep explicit owner bindings, `none`, active edit-layer 
 
 ### Requirement: Pattern controls own the edit controls
 
-While pattern controls are open, keyboard commands that change a pad, a slice or an effect SHALL change nothing. These include the pad mode, Pitch Gate, pad clear, rename, marks and edit pages. Pad keys SHALL still play pads. Screen, bank, transport, recording, erasure and Undo keys SHALL keep their roles.
+While the setup focus is on, keyboard commands that change a pad, a slice or an effect SHALL change nothing. These include the pad mode, Pitch Gate, pad clear, rename, marks and edit pages. Pad keys SHALL still play pads. Screen, bank, transport, recording, erasure and Undo keys SHALL keep their roles.
 
 #### Scenario: Pad commands wait while pattern controls are open
-- **WHEN** pattern controls are open on Pads and the owner presses H, Alt+G, Backspace and Tab, then a pad key
+- **WHEN** the setup focus is on and the owner presses H, Alt+G, Backspace and Tab, then a pad key
 - **THEN** the pad mode, Pitch Gate, sound and panel page stay unchanged
 - **AND** the pad key plays its pad
 
@@ -442,25 +449,30 @@ Owner overrides and `none` SHALL keep their existing priority rules.
 
 ### Requirement: A1 correction has its own key in the overview
 
-F5 SHALL keep opening the A1 overview. F7 SHALL toggle correction only while that overview is open. F2 SHALL return to Pads and close correction. Unclaimed Esc SHALL close correction before it closes the overview. Other screens SHALL keep their existing keys.
+F5 SHALL keep opening the Pattern screen. Enter SHALL start and end Step Edit only while that screen is open.
+F7 SHALL do the same for one release. F2 SHALL return to Pads and close Step Edit.
+Unclaimed Esc SHALL close Step Edit before it closes the Pattern screen. Other screens SHALL keep their existing keys.
 
 #### Scenario: Editor entry keys keep the overview route
-- **WHEN** the owner presses F5, F7, Esc and F2 with absent, empty or playing A1
-- **THEN** F5 opens the overview, F7 enters or leaves correction when permitted, and Esc closes the nearest mode
+- **WHEN** the owner presses F5, Enter, F7, Esc and F2 with absent, empty or playing A1
+- **THEN** F5 opens the Pattern screen, Enter and F7 enter or leave Step Edit when permitted, and Esc closes the nearest mode
 - **AND** F2 returns to Pads without creating A1 or stopping playback
 
 ### Requirement: A1 correction keys use contextual actions
 
-In correction, J/L and Left/Right SHALL select time cells. I/K and Up/Down SHALL select an event. Alt+Up and Alt+Down SHALL keep their shared view action. U/O SHALL keep bank control. Ctrl+Z and Alt+Z SHALL retain their permitted Undo roles. On ordinary Pads, pad parameter keys SHALL keep their roles.
+In Step Edit, J/L and Left/Right SHALL select time cells. I/K SHALL select the row.
+Up/Down SHALL select an event in a cell with several hits of the selected row.
+Y/H, Alt+Up and Alt+Down SHALL change the view. U/O SHALL move the bar page.
+Ctrl+Z and Ctrl+Y SHALL undo and redo. On ordinary Pads, pad parameter keys SHALL keep their roles.
 
 #### Scenario: Correction keys change the target without changing a pad
-- **WHEN** the owner uses step, event, view and bank keys in correction, then leaves it and uses the same keys
-- **THEN** correction selects its target without changing pad parameters or raw hits
-- **AND** ordinary Pads keeps its pad actions and the overview uses its navigation
+- **WHEN** the owner uses step, row, event, view and page keys in Step Edit, then leaves it and uses the same keys
+- **THEN** Step Edit selects its target without changing pad parameters or raw hits
+- **AND** ordinary Pads keeps its pad actions and the Pattern screen uses its navigation
 
 #### Scenario: Correction keys respect owner bindings and input owners
 - **WHEN** the owner moves or disables a key, opens F1 or text, or holds an edit-layer key
-- **THEN** effective bindings and input priority apply before correction actions
+- **THEN** effective bindings and input priority apply before Step Edit actions
 - **AND** pad-block keys remain pads and Shift on a pad never becomes a command
 
 ### Requirement: One confirm action for questions and pickers
@@ -534,12 +546,11 @@ The folder picker SHALL pass the release of a keyboard Gate it did not start. Th
 
 ### Requirement: A1 overview browses time and bars
 
-On the Pattern screen, effective J/L and Left/Right SHALL move one time cell. Effective I/K and Up/Down SHALL move one bar. SMC-PAD E1 SHALL move cells and LEFT/RIGHT SHALL move bars when the panel is hidden. Help SHALL name the active controls. Pad play, transport, grid view, bank changes and pattern actions SHALL keep their roles.
+On the Pattern screen, effective J/L and Left/Right SHALL move one time cell. I/K SHALL select the row. U/O SHALL move the bar page. SMC-PAD knob 1 SHALL select the row outside Step Edit and move the step in Step Edit. SMC-PAD LEFT and RIGHT SHALL move bar pages when the panel is hidden. Help SHALL name the active controls. Pad play, transport, grid view, bank changes and pattern actions SHALL keep their roles.
 
 #### Scenario: Overview browses cells and bars with both inputs
-
-- **WHEN** the owner changes cell and bar with the keyboard or SMC-PAD while the Pattern screen is open
-- **THEN** the browse cursor moves through the same cells and bars
+- **WHEN** the owner moves the time cell with J/L, the bar page with U/O, and the bar page with SMC-PAD LEFT and RIGHT while the Pattern screen is open
+- **THEN** U/O and LEFT/RIGHT move through the same bar pages, and the selected cell stays visible
 - **AND** the help shows the controls for the active mode
 
 ### Requirement: A1 overview keeps pad edits on Pads
@@ -560,3 +571,44 @@ These keys are record, erase, pass undo, setup, tap tempo, view grid, all rows, 
 - **WHEN** the owner uses Ctrl+R, Alt+E, Alt+Z, Alt+N, Alt+B, Alt+Up, Alt+Down, F7 and Space on the Pattern screen
 - **THEN** each key does what it did in the old overview and the Pattern screen stays open
 - **AND** F2, F3, F4, F6 and F12 open their own screens
+
+### Requirement: Pattern screen keys use the right hand
+
+On the Pattern screen, J/L SHALL move the step, I/K SHALL select the row and U/O SHALL move the bar page.
+Y SHALL select a finer view and H a coarser view. Alt+B SHALL tap the tempo.
+Backspace SHALL delete the hit at the cursor. Ctrl+Backspace SHALL ask to clear the selected row.
+The keys SHALL follow owner bindings of their actions. Pad keys SHALL stay pads.
+
+#### Scenario: Pattern screen keys act with the right hand
+- **WHEN** the owner presses J, L, I, K, U, O, Y, H and Alt+B on the Pattern screen in both layouts
+- **THEN** the step, the row, the bar page, the view and the tempo change as named
+- **AND** no pad parameter, bank or pad sound changes
+
+#### Scenario: Pattern screen keys follow owner bindings
+- **WHEN** the owner moves `bank.next` to another key and sets `transport.tap` to `none`
+- **THEN** the new key moves the bar page and Alt+B does not tap
+- **AND** the help shows the effective keys
+
+### Requirement: Old pattern keys name their new keys
+
+Alt+E, Alt+N, Alt+Up, Alt+Down, Alt+Z and F7 SHALL keep their action for one release.
+After the action, the notice row SHALL name the new key. A key that the owner's keymap binds SHALL show no notice.
+
+#### Scenario: Old pattern keys act and name the new key
+- **WHEN** the owner presses Alt+N, Alt+Up and F7 on the Pattern screen
+- **THEN** each key does its old action
+- **AND** the notice row names N, Y and Enter, unless the action shows its own result
+
+#### Scenario: Owner bindings hide the moved-key notice
+- **WHEN** the owner's keymap binds Alt+Up to `pattern.view_next` and the owner presses Alt+Up
+- **THEN** the view changes and the notice row shows no moved-key text
+
+### Requirement: Tab switches the Step Edit pads mode
+
+In Step Edit on the Pattern screen, Tab SHALL switch between pads = steps and pads = sounds.
+Outside Step Edit, Tab SHALL keep its current role. Tab SHALL work without the kitty keyboard protocol.
+
+#### Scenario: Tab switches the pads mode in Step Edit
+- **WHEN** the owner presses Tab twice in Step Edit, then leaves Step Edit and presses Tab
+- **THEN** the mode changes to pads = sounds and back to pads = steps
+- **AND** outside Step Edit, Tab does not change the pads mode
