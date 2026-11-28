@@ -13070,3 +13070,68 @@ fn pitch_gate_more(drive: &mut Drive) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
+
+/// Scenario "One Undo history covers passes and steps".
+#[test]
+fn one_undo_history_covers_passes_and_steps() {
+    let mut drive = app_capture_drive(vec![]);
+    app_capture_sound(
+        &mut drive,
+        0,
+        Arc::new(Sample::mono(vec![0.02; 1024])),
+        false,
+    );
+    swap_routes(&mut drive, Source::Keyboard);
+    let empty = drive.app.pads.pattern.clone();
+    app_capture_start(&mut drive, 1);
+    drive.pad_press(Source::Keyboard, 0);
+    app_capture_frames(&mut drive, 128);
+    drive.pad_release(Source::Keyboard, 0);
+    app_capture_finish(&mut drive, 1);
+    let passed = drive.app.pads.pattern.clone();
+    assert_ne!(passed, empty, "the pass wrote a hit");
+    drive.app.goto(Screen::Pads);
+    drive.tap(KeyCode::F(5), M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    // pads = steps: the second pad key writes step 2 of the selected row.
+    drive.tap(KeyCode::Char('2'), M::NONE);
+    let stepped = drive.app.pads.pattern.clone();
+    assert_ne!(stepped, passed, "the step wrote a hit");
+    drive.tap(KeyCode::Enter, M::NONE);
+    drive.tap(KeyCode::Backspace, M::CONTROL);
+    drive.tap(KeyCode::Enter, M::NONE);
+    let cleared = drive.app.pads.pattern.clone();
+    assert!(
+        cleared.as_ref().unwrap().hits.is_empty(),
+        "the row clear took both hits"
+    );
+    for expected in [&stepped, &passed, &empty] {
+        drive.tap(KeyCode::Char('z'), M::CONTROL);
+        app_capture_frames(&mut drive, 0);
+        assert_eq!(
+            &drive.app.pads.pattern, expected,
+            "Ctrl+Z goes back in time order"
+        );
+    }
+    drive.tap(KeyCode::Char('y'), M::CONTROL);
+    app_capture_frames(&mut drive, 0);
+    assert_eq!(
+        drive.app.pads.pattern, passed,
+        "Ctrl+Y brings the pass back"
+    );
+
+    // A newer pad swap blocks an older pass: the notice names the swap.
+    drive.tap(KeyCode::F(2), M::NONE);
+    drive.registry_command(Source::Keyboard, KeyCode::Char('x'), M::CONTROL, 110);
+    drive.pad_press(Source::Keyboard, 15);
+    drive.pad_release(Source::Keyboard, 15);
+    drive.tap(KeyCode::Char('z'), M::ALT);
+    assert!(
+        drive
+            .last_notice()
+            .text
+            .contains("the newer swap comes first"),
+        "{}",
+        drive.last_notice().text
+    );
+}

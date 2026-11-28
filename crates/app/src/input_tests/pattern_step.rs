@@ -114,8 +114,8 @@ fn overview_does_not_change_the_selected_pad() {
             .any(|(_, text)| text == "Return to Pads to edit pads.")
     );
     for (keys, _) in &rows {
-        // Tab selects the pads mode in Step Edit on this screen (176)
-        for key in ["Bksp", "Ctrl+C", "Ctrl+X", "Alt+G"] {
+        // Tab selects the pads mode in Step Edit and Backspace deletes a hit here (176)
+        for key in ["Ctrl+C", "Ctrl+X", "Alt+G"] {
             assert!(!keys.split_whitespace().any(|shown| shown == key), "{keys}");
         }
     }
@@ -1535,4 +1535,82 @@ fn tab_switches_the_pads_mode_in_step_edit() {
         drive.tap(KeyCode::Tab, M::SHIFT);
         assert_eq!(drive.app.pads.param, block, "Shift+Tab turns them back");
     }
+}
+
+/// Scenario "Pads as steps beat plays on its steps".
+#[test]
+fn pads_as_steps_beat_plays_on_its_steps() {
+    use engine::checks::{first_loud, first_non_finite, max_step, peak};
+    const PORT: &str = "SINCO SMC-PAD-Master 28:1";
+    let mut drive = Drive::smc_offline();
+    drive.midi().recorded_smc_setup();
+    let wave = (0..8_000)
+        .map(|index| {
+            let attack = (index as f32 / 64.0).min(1.0);
+            let release = ((8_000 - index) as f32 / 256.0).min(1.0);
+            0.2 * attack * release
+        })
+        .collect();
+    let tone = Arc::new(Sample::mono(wave));
+    drive.load_pad(0, tone.clone(), "generated");
+    drive.app.send(Command::SetPadSound {
+        pad: 0,
+        sound: Some(tone),
+    });
+    let mut raw = pattern(vec![]);
+    raw.bars = 1;
+    drive.app.send(Command::SetPattern {
+        pattern: Some(Arc::new(raw.checked().unwrap().compile())),
+    });
+    drive.app.pads.pattern = Some(raw);
+    drive.tap(KeyCode::F(5), M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    assert!(
+        drive.app.pattern_view.pads_steps,
+        "Step Edit opens in pads = steps"
+    );
+    // Four beats of one bar, written only with SMC-PAD pads 1, 5, 9 and 13:
+    // loud, medium, soft and loud, with the hit velocity.
+    for (note, velocity) in [(48, 127), (44, 70), (40, 30), (36, 127)] {
+        drive.bytes(PORT, &[0x99, note, velocity]);
+        drive.bytes(PORT, &[0x89, note, 0]);
+        drive.frame();
+    }
+    let velocities = drive
+        .app
+        .pads
+        .pattern
+        .as_ref()
+        .unwrap()
+        .hits
+        .iter()
+        .map(|hit| hit[2])
+        .collect::<Vec<_>>();
+    assert_eq!(velocities.len(), 4, "{velocities:?}");
+    // Let the auditions of the new steps ring out before the transport starts.
+    drive.render_blocks(750);
+    drive.app.send(Command::TransportPlay);
+    const BAR_BLOCKS: usize = 750;
+    const BEAT: usize = 24_000;
+    let (left, right) = drive.render_blocks(BAR_BLOCKS);
+    let mut levels = Vec::new();
+    for channel in [&left, &right] {
+        assert_eq!(first_non_finite(channel), None);
+        assert!(peak(channel) < 1.0, "no clipping");
+        assert!(max_step(channel) < 0.05, "click: {}", max_step(channel));
+        for beat in 0..4 {
+            let at = beat * BEAT;
+            let onset = first_loud(channel, at.saturating_sub(64)..at + 128, 1e-6).unwrap();
+            assert!(onset.abs_diff(at) <= 1, "beat {beat}: onset {onset}");
+        }
+    }
+    for beat in 0..4 {
+        levels.push(peak(&left[beat * BEAT..beat * BEAT + 8_000]));
+    }
+    assert!(
+        levels[2] < levels[1] && levels[1] < levels[0],
+        "soft < medium < loud: {levels:?}"
+    );
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../renders/176-pattern-steps.wav");
+    engine::offline::write_wav(&path, 48_000, &left, &right).unwrap();
 }

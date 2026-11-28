@@ -829,33 +829,68 @@ impl App {
                     .join(" ")
             };
             let (exit_keys, exit) = if self.pattern_view.edit {
+                let pads = if self.pattern_view.pads_steps {
+                    "Write the steps of the selected row. A removed step is silent."
+                } else {
+                    "Edit one hit in the current cell. Pads stay silent."
+                };
                 if let Some((_, text)) = rows.iter_mut().find(|(key, _)| key == "1-4 Q-R A-F Z-V") {
-                    *text = "Edit one hit in the current cell. Pads stay silent.".into();
+                    *text = pads.into();
                 }
                 (
-                    [Action::Back, Action::PatternStepEdit],
+                    vec![Action::PadEdit, Action::Back, Action::PatternStepEdit],
                     "Close Step Edit and keep this cell.",
                 )
             } else {
                 (
-                    [Action::ScreenPads, Action::Back],
+                    vec![Action::ScreenPads, Action::Back],
                     "Return to Pads to edit pads.",
                 )
             };
             let cell_keys = [false, true].map(|up| Action::EditValue { up, fine: false });
+            // Letters select the row; the arrows keep the hit choice of a cell (176).
+            let split = |arrows: bool| {
+                [Action::ParamPrev, Action::ParamNext]
+                    .into_iter()
+                    .flat_map(|action| self.help_bindings(keymap, action))
+                    .filter(|key| matches!(key.as_str(), "↑" | "↓") == arrows)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            let letters = |actions: &[Action]| {
+                actions
+                    .iter()
+                    .flat_map(|&action| self.help_bindings(keymap, action))
+                    .filter(|key| !key.starts_with("Pg") && !key.contains('+'))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
             rows.splice(
                 0..0,
                 [
                     (keys(&exit_keys), exit.into()),
                     (keys(&cell_keys), "Select a time cell.".into()),
+                    (split(false), "Select the row.".into()),
                     (
-                        keys(&[Action::ParamPrev, Action::ParamNext]),
+                        split(true),
                         if self.pattern_view.edit {
                             "Select the hit in this cell."
                         } else {
                             "Browse one bar."
                         }
                         .into(),
+                    ),
+                    (
+                        letters(&[Action::BankPrev, Action::BankNext]),
+                        "Move a bar page.".into(),
+                    ),
+                    (
+                        letters(&[Action::PatternViewNext, Action::PadModeNext]),
+                        "Finer or coarser view.".into(),
+                    ),
+                    (
+                        letters(&[Action::PadClear]),
+                        "Delete the hit at the cursor. Held with a pad: erase that pad.".into(),
                     ),
                     (
                         "SMC-PAD".into(),

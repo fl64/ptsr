@@ -10,6 +10,7 @@ mod gestures;
 mod help_tasks;
 mod midi_state;
 mod notices_help;
+mod pattern_keys;
 mod pattern_step;
 mod pattern_view;
 mod patterns;

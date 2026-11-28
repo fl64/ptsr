@@ -207,12 +207,11 @@ impl App {
     /// Backspace held with a pad on the Pattern screen: every hit of that pad goes, as
     /// the erase mode does (98b), and the pad makes no sound.
     pub(super) fn erase_pad_with_backspace(&mut self, abs: usize, from_keyboard: bool) -> bool {
-        if !self.pattern_screen()
-            || !self
-                .pattern_view
-                .backspace
-                .is_some_and(|at| at.elapsed() < BACKSPACE_HOLD)
-        {
+        let held = self
+            .pattern_view
+            .backspace
+            .is_some_and(|at| at.elapsed() < BACKSPACE_HOLD);
+        if !self.pattern_screen() || !held {
             return false;
         }
         if from_keyboard {
