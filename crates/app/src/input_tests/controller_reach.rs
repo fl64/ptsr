@@ -278,7 +278,7 @@ fn every_current_keyboard_action_has_a_controller_route() {
                     profile.control_action(screen, false, "e6") == Some("chop.region_end_pos")
                 }
                 // A row clears through the erase cell and a hit on its pad (176).
-                Action::PatternRowDelete => slot_of(panel::View::Pattern, "erase hits") > 0,
+                Action::PatternRowDelete => slot_of(panel::View::Pattern, "erase") > 0,
                 // Knobs 5 and 6 turned to the ends clear the trim (138).
                 Action::ChopRegionClear => {
                     profile.control_action(screen, false, "e5") == Some("chop.region_start_pos")
@@ -2696,8 +2696,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
             }
         }
     }
-    // The Pattern view has 10 action cells until `steps / sounds` arrives with 176 (177).
-    assert_eq!(checked + special, 56);
+    assert_eq!(checked + special, 57);
 
     for view in ALL_VIEWS {
         let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
@@ -3957,7 +3956,7 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 56);
+    assert_eq!(checked, 57);
 }
 
 /// Scenario "A hold takes LEFT and RIGHT over saved roles" (controller-reach).
@@ -4650,7 +4649,7 @@ fn mode_cases() -> Vec<ModeCase> {
             "A1 step edit, pads = sounds",
             |d| {
                 screens_cell(d, 4);
-                labelled_cell(d, panel::View::Pattern, "edit steps");
+                labelled_cell(d, panel::View::Pattern, "step");
                 d.tap(KeyCode::Tab, M::NONE);
             },
             |d| d.app.pattern_view.edit && !d.app.pattern_view.pads_steps,
@@ -4786,7 +4785,7 @@ fn smc_pad_pads_write_steps_in_step_edit() {
         strength: 100,
         hits: vec![],
     });
-    labelled_cell(&mut drive, panel::View::Pattern, "edit steps");
+    labelled_cell(&mut drive, panel::View::Pattern, "step");
     assert!(drive.app.pattern_view.edit);
     assert!(
         drive.app.pattern_view.pads_steps,

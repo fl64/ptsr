@@ -76,8 +76,7 @@ fn pattern_actions_view_shows_its_cells() {
     ] {
         assert_eq!(label(slot), expected, "slot {slot}");
     }
-    // P11 `steps / sounds` needs the pads mode action of change 176.
-    assert_eq!(labels[6], None);
+    assert_eq!(labels[6].as_deref(), Some("steps / sounds"));
     assert!(
         labels
             .iter()
@@ -201,6 +200,17 @@ fn knob_2_selects_the_row_in_step_edit() {
         "knob 1 moves the step"
     );
     // The badge names the row and a pad writes into it with pads = steps (176).
+    let badge = drive.app.pattern_overview(&drive.keymap).mode.unwrap();
+    assert!(badge.starts_with("STEP · pads = steps of"), "{badge}");
+    let before = drive.app.pads.pattern.as_ref().unwrap().hits.len();
+    device_pad(&mut drive, 13, 90);
+    let hits = &drive.app.pads.pattern.as_ref().unwrap().hits;
+    assert_eq!(hits.len(), before + 1);
+    assert_eq!(
+        hits.last().unwrap()[1],
+        1,
+        "the step lands in the row of knob 2"
+    );
 }
 
 /// Scenario "Count-in cell shows one bar and does nothing" (command-panel).
@@ -344,4 +354,205 @@ seeded = ["SMC-PAD"]
     ] {
         assert_eq!(pattern[&format!("cc {cc}")], role, "cc {cc}");
     }
+}
+
+/// The SMC-PAD pad of the playing layer with its printed number: P1 is bottom left.
+fn device_pad(drive: &mut Drive, number: u8, velocity: u8) -> Frame {
+    let note = 35 + number;
+    drive.bytes(SMC, &[0x99, note, velocity]);
+    drive.bytes(SMC, &[0x89, note, 0]);
+    drive.frame()
+}
+
+/// Scenario "Steps and sounds waits for Step Edit" (command-panel).
+#[test]
+fn steps_and_sounds_waits_for_step_edit() {
+    let mut drive = two_rows();
+    let slot = slot_of(panel::View::Pattern, "steps / sounds");
+    let index = usize::from(slot - 1);
+    hold(&mut drive, true);
+    assert!(drive.app.panel_snapshot().unwrap().dim[index]);
+    let steps = drive.app.pattern_view.pads_steps;
+    cell(&mut drive, panel_note(slot));
+    hold(&mut drive, false);
+    assert_eq!(drive.app.pattern_view.pads_steps, steps);
+    assert!(
+        drive.last_notice().text.contains("Step Edit"),
+        "{}",
+        drive.last_notice().text
+    );
+    hold(&mut drive, true);
+    cell(
+        &mut drive,
+        panel_note(slot_of(panel::View::Pattern, "step")),
+    );
+    assert!(drive.app.pattern_view.edit);
+    assert!(!drive.app.panel_snapshot().unwrap().dim[index]);
+    cell(&mut drive, panel_note(slot));
+    hold(&mut drive, false);
+    assert_ne!(drive.app.pattern_view.pads_steps, steps);
+    let badge = drive.app.pattern_overview(&drive.keymap).mode.unwrap();
+    assert_eq!(badge, "STEP · pads = sounds");
+}
+
+/// Scenario "Six pattern routes take the counted presses" (controller-reach).
+#[test]
+fn six_pattern_routes_take_the_counted_presses() {
+    // The route starts with a snare hit and no kick hit.
+    let start = |mut drive: Drive| {
+        drive.app.pads.pattern.as_mut().unwrap().hits = vec![[960, 1, 100, 0]];
+        drive
+    };
+    // Keyboard: every key press counts; pad keys count apart as pad hits.
+    let mut keys = start(two_rows());
+    let mut presses = 0u32;
+    fn press(drive: &mut Drive, presses: &mut u32, code: KeyCode, modifiers: M) {
+        *presses += 1;
+        drive.tap(code, modifiers);
+    }
+    let record = keys
+        .keymap
+        .resolve(Screen::Pads, &KeyEvent::new(KeyCode::Char('r'), M::CONTROL));
+    assert_eq!(
+        record,
+        Some(Action::PatternRecord),
+        "record a beat: Ctrl+R twice"
+    );
+    press(&mut keys, &mut presses, KeyCode::Enter, M::NONE);
+    for code in ['1', '3', 'q', 'e'] {
+        keys.tap(KeyCode::Char(code), M::NONE);
+    }
+    press(&mut keys, &mut presses, KeyCode::Enter, M::NONE);
+    assert_eq!(presses, 2, "write four kicks");
+    let kick = |drive: &Drive| {
+        drive
+            .app
+            .pads
+            .pattern
+            .as_ref()
+            .unwrap()
+            .hits
+            .iter()
+            .filter(|h| h[1] == 0)
+            .count()
+    };
+    assert_eq!(
+        kick(&keys),
+        4,
+        "the first kick toggles off, three more and the old one"
+    );
+    presses = 0;
+    keys.tap(KeyCode::Char('2'), M::NONE);
+    press(&mut keys, &mut presses, KeyCode::Enter, M::NONE);
+    keys.tap(KeyCode::Char('w'), M::NONE);
+    press(&mut keys, &mut presses, KeyCode::Enter, M::NONE);
+    assert_eq!(presses, 2, "add a ghost snare");
+    let snare = |drive: &Drive| {
+        drive
+            .app
+            .pads
+            .pattern
+            .as_ref()
+            .unwrap()
+            .hits
+            .iter()
+            .filter(|h| h[1] == 1)
+            .count()
+    };
+    let snares = snare(&keys);
+    presses = 0;
+    press(&mut keys, &mut presses, KeyCode::Enter, M::NONE);
+    keys.tap(KeyCode::Char('w'), M::NONE);
+    press(&mut keys, &mut presses, KeyCode::Enter, M::NONE);
+    assert_eq!(presses, 2, "delete a hit");
+    assert_eq!(snare(&keys), snares - 1);
+    presses = 0;
+    let bars = keys.app.pads.pattern.as_ref().unwrap().bars;
+    press(&mut keys, &mut presses, KeyCode::Char('n'), M::NONE);
+    press(&mut keys, &mut presses, KeyCode::Char('l'), M::NONE);
+    press(&mut keys, &mut presses, KeyCode::Esc, M::NONE);
+    assert_eq!(presses, 3, "change the length");
+    assert_eq!(keys.app.pads.pattern.as_ref().unwrap().bars, bars + 1);
+    assert_eq!(
+        keys.keymap
+            .resolve(Screen::Pads, &KeyEvent::new(KeyCode::Char('b'), M::ALT)),
+        Some(Action::TapTempo),
+        "tap the tempo: Alt+B twice"
+    );
+
+    // SMC-PAD: PAD BANK and each cell count; playing-layer pads count apart.
+    let mut smc = start(two_rows());
+    let mut presses = 0u32;
+    let step_cell = |drive: &mut Drive, presses: &mut u32| {
+        *presses += 2;
+        hold(drive, true);
+        cell(drive, panel_note(slot_of(panel::View::Pattern, "step")));
+        hold(drive, false);
+    };
+    let back = |drive: &mut Drive, presses: &mut u32| {
+        *presses += 2;
+        hold(drive, true);
+        // P1 Back is note 52 on the second pad layer.
+        cell(drive, 52);
+        hold(drive, false);
+    };
+    step_cell(&mut smc, &mut presses);
+    for number in [13, 15, 9, 11] {
+        device_pad(&mut smc, number, 100);
+    }
+    back(&mut smc, &mut presses);
+    assert_eq!(presses, 4, "write four kicks");
+    assert_eq!(kick(&smc), 4);
+    assert!(!smc.app.pattern_view.edit);
+    presses = 0;
+    let bars = smc.app.pads.pattern.as_ref().unwrap().bars;
+    turn(&mut smc, 32, 65);
+    assert_eq!(presses, 0, "change the length");
+    assert_eq!(smc.app.pads.pattern.as_ref().unwrap().bars, bars + 1);
+    presses = 0;
+    hold(&mut smc, true);
+    presses += 1;
+    for _ in 0..2 {
+        cell(&mut smc, panel_note(slot_of(panel::View::Pattern, "tap")));
+        presses += 1;
+    }
+    hold(&mut smc, false);
+    assert_eq!(presses, 3, "tap the tempo");
+}
+
+/// Scenario "Pattern help follows the last input device" (screen-help).
+#[test]
+fn pattern_help_follows_the_last_input_device() {
+    let mut drive = two_rows();
+    hold(&mut drive, true);
+    cell(
+        &mut drive,
+        panel_note(slot_of(panel::View::Pattern, "step")),
+    );
+    hold(&mut drive, false);
+    turn(&mut drive, 31, 65);
+    let shown = |drive: &Drive| {
+        drive
+            .app
+            .pattern_help_groups(&drive.keymap, vec![], None, true)
+            .iter()
+            .flat_map(|group| {
+                group
+                    .items
+                    .iter()
+                    .map(|(key, text)| format!("{key} {text}"))
+            })
+            .collect::<Vec<_>>()
+            .join(" | ")
+    };
+    let smc = shown(&drive);
+    assert!(
+        smc.contains("steps / sounds") && smc.contains("E2 row"),
+        "{smc}"
+    );
+    assert!(!smc.contains("Enter") && !smc.contains("Tab"), "{smc}");
+    drive.tap(KeyCode::Tab, M::NONE);
+    let keys = shown(&drive);
+    assert!(keys.contains("Tab"), "{keys}");
+    assert!(!keys.contains("P11"), "{keys}");
 }

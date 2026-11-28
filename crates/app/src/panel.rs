@@ -795,6 +795,7 @@ mod tests {
             "mute return",
             "new project",
             "next hit",
+            "steps / sounds",
             "no",
             "norm",
             "open",
@@ -910,8 +911,18 @@ mod tests {
                 View::Pattern,
                 &[
                     // Device pads 13–16, 9–12, 5–8; P11 `steps / sounds` comes with 176.
-                    "rows", "metro", "count-in", "next hit", "grid -", "grid +", "", "clear",
-                    "record", "step", "erase", "tap",
+                    "rows",
+                    "metro",
+                    "count-in",
+                    "next hit",
+                    "grid -",
+                    "grid +",
+                    "steps / sounds",
+                    "clear",
+                    "record",
+                    "step",
+                    "erase",
+                    "tap",
                 ],
             ),
             (

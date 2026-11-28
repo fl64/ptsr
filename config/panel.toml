@@ -50,6 +50,7 @@ cells = [
   { cell = 4, label = "next hit", action = "edit.param_next" },
   { cell = 5, label = "grid -", action = "pattern.view_prev", pair = "grid:lower" },
   { cell = 6, label = "grid +", action = "pattern.view_next", pair = "grid:upper" },
+  { cell = 7, label = "steps / sounds", action = "pattern.pads_mode" },
   { cell = 8, label = "clear", action = "pattern.clear" },
   { cell = 9, label = "record", action = "pattern.record" },
   { cell = 10, label = "step", action = "pattern.step_edit" },

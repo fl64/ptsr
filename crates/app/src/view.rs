@@ -1488,6 +1488,33 @@ impl App {
                     "pads = sounds"
                 };
                 if self.input_sources.last_is_smc() {
+                    // Name the shipped cells by their printed pad number (177).
+                    let cell = |label: &str| {
+                        (1..=16u8)
+                            .find(|&slot| {
+                                self.panel.label(super::panel::View::Pattern, slot) == Some(label)
+                            })
+                            .map(|slot| {
+                                format!("PAD BANK+P{}", tui::device_number(usize::from(slot)))
+                            })
+                    };
+                    let cells = |pairs: &[(&str, &str)]| {
+                        pairs
+                            .iter()
+                            .filter_map(|&(label, text)| cell(label).map(|key| (key, text.into())))
+                            .collect::<Vec<_>>()
+                    };
+                    let mut step = vec![
+                        ("E1".into(), "step".into()),
+                        ("E2".into(), "row".into()),
+                        ("◀ ▶".into(), "bar".into()),
+                    ];
+                    step.extend(cells(&[("next hit", "event")]));
+                    let mut pads = vec![("pads".into(), pad_mode.into())];
+                    pads.extend(cells(&[
+                        ("steps / sounds", "steps / sounds"),
+                        ("erase", "erase"),
+                    ]));
                     return vec![
                         tui::HelpGroup {
                             name: "STEP EDIT",
@@ -1498,18 +1525,11 @@ impl App {
                         },
                         tui::HelpGroup {
                             name: "STEP",
-                            items: vec![
-                                ("E1".into(), "step".into()),
-                                ("◀ ▶".into(), "bar".into()),
-                                ("P14 P15".into(), "event".into()),
-                            ],
+                            items: step,
                         },
                         tui::HelpGroup {
                             name: "PADS",
-                            items: vec![
-                                ("pads".into(), pad_mode.into()),
-                                ("PAD BANK+P11".into(), "erase hits".into()),
-                            ],
+                            items: pads,
                         },
                     ];
                 }
