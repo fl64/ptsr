@@ -687,13 +687,18 @@ impl App {
                 return None;
             }
             // The control row's pad 4 is dim when nothing waits for a yes (134).
-            let label = self
-                .panel
-                .label(self.panel_view(), cell)
-                .unwrap_or(if cell == 16 { "-" } else { "unavailable" });
+            let view = self.panel_view();
+            let label = self.panel.label(view, cell).unwrap_or(if cell == 16 {
+                "-"
+            } else {
+                "unavailable"
+            });
+            let choose_unavailable = view == super::panel::View::Settings
+                && self.panel.action(view, cell) == Some(Action::SettingsLearn)
+                && self.settings_choose_refusal().is_some();
             Some((
                 label,
-                cell >= 15 || matches!(label, "unavailable" | "mixer"),
+                choose_unavailable || cell >= 15 || matches!(label, "unavailable" | "mixer"),
             ))
         };
         let value_role = |name: &str| {

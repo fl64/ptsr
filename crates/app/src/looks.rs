@@ -48,6 +48,7 @@ impl App {
                 .into_iter()
                 .any(|a| self.pads.file[a].is_some()))
             .then(|| Grey::Why("nothing to reset".into())),
+            (View::Settings, Action::SettingsLearn) => self.settings_choose_refusal().and_then(why),
             (View::Pattern, Action::ParamPrev | Action::ParamNext) if !self.pattern_view.edit => {
                 why("Open Step Edit to select a hit.")
             }
@@ -112,6 +113,14 @@ impl App {
             (View::ChopEdit, Action::MarkerDelete | Action::SliceEndDelete) => {
                 self.join_blocked(Some(action)).then_some(Grey::Itself)
             }
+            _ => None,
+        }
+    }
+
+    pub(super) fn settings_choose_refusal(&self) -> Option<&'static str> {
+        match self.settings_tab {
+            0 => Some("Audio uses value controls, not Choose."),
+            1 => Some("Input only shows MIDI activity."),
             _ => None,
         }
     }

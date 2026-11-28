@@ -34,6 +34,87 @@ fn setup_keeps_settings_open_on_a_second_selection() {
     assert_eq!(drive.app.screen, Screen::Pads);
 }
 
+/// Scenario "Settings Choose is dim on Audio and Input" (command-panel).
+#[test]
+fn settings_choose_is_dim_on_audio_and_input() {
+    use panel::View::Settings;
+    for (width, height) in [(80, 26), (120, 40)] {
+        let files = TransitionFiles::new();
+        let mut drive = hold_drive();
+        drive.app.paths.projects = files.0.clone();
+        screens_cell(&mut drive, 7);
+        assert_eq!(drive.app.screen, Screen::Settings);
+        let slot = slot_of(Settings, "choose");
+        let check_help = |drive: &mut Drive, unavailable| {
+            drive.app.resize_help(width, height);
+            screens_cell(drive, 8);
+            let keys = full_help(&drive.keymap, drive.app.screen, true);
+            drive.app.prepare_key_help(&drive.keymap, &keys, None);
+            let view = drive.app.help_overlay.controller_view.as_ref().unwrap();
+            let tui::ControllerBody::Drawing { rows, .. } = &view.body else {
+                panic!("expected the SMC-PAD drawing");
+            };
+            let choose = rows
+                .iter()
+                .flatten()
+                .flatten()
+                .find(|c| c.name == "PB5")
+                .unwrap();
+            assert_eq!(choose.free, unavailable);
+            let screen = f1_message_screen(drive, width, height).join("\n");
+            assert!(screen.contains("choose"), "{screen}");
+            exit_by_hold(drive);
+        };
+        for (tab, notice) in [
+            (0, "Audio uses value controls, not Choose."),
+            (1, "Input only shows MIDI activity."),
+        ] {
+            hold(&mut drive, true);
+            let panel = looks(&drive);
+            assert_eq!(
+                panel.labels[usize::from(slot - 1)].as_deref(),
+                Some("choose")
+            );
+            assert!(panel.dim[usize::from(slot - 1)]);
+            let row = drive.app.settings_row;
+            let values = (
+                drive.app.cfg.buffer_size,
+                drive.app.cfg.click_level,
+                drive.app.ui.graphics,
+            );
+            cell(&mut drive, panel_note(slot));
+            assert_eq!(drive.last_notice().text, notice);
+            assert_eq!((drive.app.settings_tab, drive.app.settings_row), (tab, row));
+            assert_eq!(
+                (
+                    drive.app.cfg.buffer_size,
+                    drive.app.cfg.click_level,
+                    drive.app.ui.graphics
+                ),
+                values
+            );
+            hold(&mut drive, false);
+            check_help(&mut drive, true);
+            list_button(&mut drive, true);
+        }
+        assert_eq!(drive.app.settings_tab, 2);
+        hold(&mut drive, true);
+        assert!(!looks(&drive).dim[usize::from(slot - 1)]);
+        hold(&mut drive, false);
+        list_button(&mut drive, true);
+        check_help(&mut drive, false);
+        labelled_cell(&mut drive, Settings, "choose");
+        assert_eq!(drive.app.path_picker.as_ref().unwrap().at, files.0);
+        exit_by_hold(&mut drive);
+        assert!(drive.app.path_picker.is_none());
+
+        drive.tap(KeyCode::Enter, M::NONE);
+        assert!(drive.app.path_picker.is_some());
+        drive.tap(KeyCode::Esc, M::NONE);
+        assert!(drive.app.path_picker.is_none());
+    }
+}
+
 /// Scenario "Settings help names Paths" (screen-help).
 #[test]
 fn settings_help_names_paths() {
