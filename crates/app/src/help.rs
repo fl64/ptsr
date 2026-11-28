@@ -34,6 +34,12 @@ pub(super) fn describe(a: Action) -> String {
             "A1 overview: show or hide empty bank sections.".into()
         }
         Action::PatternStepEdit => "A1 overview: enter or leave step correction.".into(),
+        Action::PatternPadsMode => {
+            "Step Edit: pads = steps / pads = sounds; else the next panel block".into()
+        }
+        Action::PatternRowDelete => {
+            "Pattern screen: clear the hits of the selected row after a question".into()
+        }
         Action::PadsStripToggle => "Pads: switch between the Sound and Rhythm strips.".into(),
         Action::PadsSourcePin => "Pads: pin the selected sample or follow pad playback.".into(),
         Action::PatternClear => "clear all of A1 after a question. Ctrl+Z restores.".into(),
@@ -184,25 +190,50 @@ pub(super) fn describe(a: Action) -> String {
 
 type HelpRow = (Vec<(i8, String)>, String);
 
+/// KEYS: the keys of the screen, then the keys of all screens, by task group (178).
+pub(super) fn keys_tab(
+    keymap: &Keymap,
+    screen: Screen,
+    overview: bool,
+    kitty: bool,
+) -> Vec<(String, String)> {
+    key_rows(
+        keymap.bindings(screen),
+        screen,
+        overview,
+        kitty,
+        false,
+        |_, _| None,
+    )
+}
+
 pub(super) fn key_rows(
     bindings: Vec<(String, Action)>,
     screen: Screen,
+    overview: bool,
     kitty: bool,
     setup: bool,
     describe_mode: impl Fn(Action, &str) -> Option<&'static str>,
 ) -> Vec<(String, String)> {
-    // per section: rows of (keys with their place, text); pairs gather into one row
-    let mut sections: Vec<Vec<HelpRow>> = vec![Vec::new(); super::HELP_SECTIONS.len() + 1];
+    use super::help_tasks::{GROUPS, group, pattern_only, shared};
+    // per section: setup, then the screen groups, then the shared groups;
+    // rows of (keys with their place, text); pairs gather into one row
+    let mut sections: Vec<Vec<HelpRow>> = vec![Vec::new(); 1 + 2 * GROUPS.len()];
     sections[1].push((
         vec![(0, "1-4 Q-R A-F Z-V".to_string())],
         "play pads; Shift = full velocity".to_string(),
     ));
     for (k, a) in bindings {
+        if !overview && pattern_only(a) {
+            continue;
+        }
         let mode_text = describe_mode(a, &k);
         let section = if setup && mode_text.is_some() {
             &mut sections[0]
         } else {
-            &mut sections[super::help_section(a) + 1]
+            let part = if shared(a, overview) { GROUPS.len() } else { 0 };
+            let index = GROUPS.iter().position(|(g, _)| *g == group(a)).unwrap_or(2);
+            &mut sections[1 + part + index]
         };
         let (key, text) = match (mode_text, a) {
             (Some(text), _) => ((0, k), text.into()),
@@ -238,13 +269,18 @@ pub(super) fn key_rows(
             })
             .collect::<Vec<_>>()
     });
+    let title = if overview { "PATTERN" } else { screen.title() };
+    let names = std::iter::once("A1 SETUP".to_string())
+        .chain(GROUPS.iter().map(|(_, name)| format!("{title} · {name}")))
+        .chain(
+            GROUPS
+                .iter()
+                .map(|(_, name)| format!("ALL SCREENS · {name}")),
+        );
     let mut rows = Vec::new();
-    for (name, section) in std::iter::once("A1 SETUP")
-        .chain(super::HELP_SECTIONS)
-        .zip(sections)
-    {
+    for (name, section) in names.zip(sections) {
         if !section.is_empty() {
-            rows.push((String::new(), name.to_string()));
+            rows.push((String::new(), name));
             rows.extend(section);
         }
     }
@@ -287,6 +323,9 @@ pub(super) fn key_rows(
 /// The F1 tabs, in Tab order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Page {
+    /// THIS SCREEN: the task recipes (178).
+    Tasks,
+    /// KEYS: the keys by task group.
     Help,
     Messages,
     Controller,
@@ -302,14 +341,21 @@ pub(super) struct State {
     pub caption: Option<String>,
     pub navigation: String,
     key_rows: usize,
+    /// Text columns of the current page: two for KEYS on a wide terminal (178).
+    columns: usize,
     pending_pages: Vec<bool>,
     pub size: (u16, u16),
+    /// The selected recipe and the recipe with an open `more` line (178).
+    pub recipe: usize,
+    pub more: Option<usize>,
+    /// THIS SCREEN keeps its own position; KEYS keeps `keys_scroll`.
+    pub tasks_scroll: usize,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
-            page: Page::Help,
+            page: Page::Tasks,
             controller: Default::default(),
             controller_view: None,
             scroll: 0,
@@ -317,8 +363,12 @@ impl Default for State {
             caption: None,
             navigation: String::new(),
             key_rows: 0,
+            columns: 1,
             pending_pages: Vec::new(),
             size: (80, 26),
+            recipe: 0,
+            more: None,
+            tasks_scroll: 0,
         }
     }
 }
@@ -327,6 +377,23 @@ impl State {
     pub fn messages(&self) -> bool {
         self.page == Page::Messages
     }
+
+    /// The position of the open key or recipe page.
+    pub fn page_scroll(&self) -> usize {
+        if self.page == Page::Tasks {
+            self.tasks_scroll
+        } else {
+            self.keys_scroll
+        }
+    }
+
+    fn page_scroll_mut(&mut self) -> &mut usize {
+        if self.page == Page::Tasks {
+            &mut self.tasks_scroll
+        } else {
+            &mut self.keys_scroll
+        }
+    }
 }
 
 impl App {
@@ -334,7 +401,10 @@ impl App {
         self.help_open = !self.help_open;
         self.help_overlay.pending_pages.clear();
         if self.help_open {
-            self.help_overlay.page = Page::Help;
+            self.help_overlay.page = Page::Tasks;
+            self.help_overlay.recipe = 0;
+            self.help_overlay.more = None;
+            self.help_overlay.tasks_scroll = 0;
             self.help_overlay.scroll = 0;
             self.help_overlay.keys_scroll = 0;
             self.help_overlay.key_rows = 0;
@@ -348,9 +418,33 @@ impl App {
         recording: Option<engine::capture::Snapshot>,
     ) {
         self.help_overlay.caption = self.help_recording_caption(recording);
-        self.help_overlay.key_rows =
-            tui::help_key_lines(rows, self.help_overlay.size.0.saturating_sub(2)).len();
-        self.help_overlay.keys_scroll = self.help_overlay.keys_scroll.min(self.help_keys_max());
+        let width = self.help_overlay.size.0.saturating_sub(2);
+        let tasks = self.help_overlay.page == Page::Tasks;
+        let (lines, columns) = tui::help_key_layout(rows, width, tasks);
+        self.help_overlay.key_rows = lines;
+        self.help_overlay.columns = columns;
+        if tasks {
+            // Keep the selected recipe heading on the page.
+            let heading = rows
+                .iter()
+                .position(|(key, text)| key.is_empty() && text.starts_with('▸'))
+                .unwrap_or(0);
+            let top = tui::help_key_layout(&rows[..heading], width, true).0;
+            let height = tui::help_page_height(
+                self.help_overlay.size.1,
+                self.help_overlay.caption.is_some(),
+            )
+            .max(1);
+            let scroll = &mut self.help_overlay.tasks_scroll;
+            if top < *scroll {
+                *scroll = top;
+            } else if top >= *scroll + height {
+                *scroll = top + 1 - height;
+            }
+        }
+        let max = self.help_keys_max();
+        let scroll = self.help_overlay.page_scroll_mut();
+        *scroll = (*scroll).min(max);
         for next in std::mem::take(&mut self.help_overlay.pending_pages) {
             self.step_key_page(next);
         }
@@ -409,6 +503,7 @@ impl App {
         key_rows(
             bindings,
             self.screen,
+            self.pattern_view.overview,
             kitty,
             true,
             |action, key| match action {
@@ -473,12 +568,12 @@ impl App {
     }
 
     fn help_keys_max(&self) -> usize {
-        self.help_overlay
-            .key_rows
-            .saturating_sub(tui::help_page_height(
+        self.help_overlay.key_rows.saturating_sub(
+            tui::help_page_height(
                 self.help_overlay.size.1,
                 self.help_overlay.caption.is_some(),
-            ))
+            ) * self.help_overlay.columns.max(1),
+        )
     }
 
     pub(super) fn help_page(&mut self, next: bool) {
@@ -502,7 +597,11 @@ impl App {
             return;
         }
         match cell {
-            9 | 10 if self.help_overlay.page == Page::Help => self.help_page(cell == 10),
+            9 | 10 if matches!(self.help_overlay.page, Page::Help | Page::Tasks) => {
+                self.help_page(cell == 10)
+            }
+            // P4 is Yes: it opens or closes the details of the recipe (178).
+            16 if self.help_overlay.page == Page::Tasks => self.toggle_recipe_more(),
             9 | 10 => {
                 let code = match (self.help_overlay.page, cell) {
                     (Page::Messages, 9) => K::PageUp,
@@ -516,6 +615,35 @@ impl App {
         }
     }
 
+    /// Up / Down or knob 1 select a recipe on THIS SCREEN (178).
+    pub(super) fn select_recipe(&mut self, steps: i32) {
+        let last = self.recipes().len().saturating_sub(1) as i64;
+        let recipe = (self.help_overlay.recipe as i64 + i64::from(steps)).clamp(0, last);
+        self.help_overlay.recipe = recipe as usize;
+    }
+
+    fn recipe_has_more(&self) -> bool {
+        self.recipes()
+            .get(self.help_overlay.recipe)
+            .is_some_and(|recipe| !recipe.more.is_empty())
+    }
+
+    /// Enter or P4 opens or closes the `more` line of the selected recipe.
+    pub(super) fn toggle_recipe_more(&mut self) {
+        let index = self.help_overlay.recipe;
+        if self
+            .recipes()
+            .get(index)
+            .is_some_and(|r| !r.more.is_empty())
+        {
+            self.help_overlay.more = if self.help_overlay.more == Some(index) {
+                None
+            } else {
+                Some(index)
+            };
+        }
+    }
+
     /// LEFT and RIGHT select the Help tabs (134).
     pub(super) fn help_tab(&mut self, next: bool) {
         use event::{KeyCode as K, KeyEvent, KeyModifiers as M};
@@ -526,14 +654,16 @@ impl App {
     }
 
     fn step_key_page(&mut self, next: bool) {
-        let current = self.help_overlay.keys_scroll.min(self.help_keys_max());
+        let current = self.help_overlay.page_scroll().min(self.help_keys_max());
         let step = tui::help_page_height(
             self.help_overlay.size.1,
             self.help_overlay.caption.is_some(),
         )
-        .max(1);
-        self.help_overlay.keys_scroll = if next {
-            current.saturating_add(step).min(self.help_keys_max())
+        .max(1)
+            * self.help_overlay.columns.max(1);
+        let max = self.help_keys_max();
+        *self.help_overlay.page_scroll_mut() = if next {
+            current.saturating_add(step).min(max)
         } else {
             current.saturating_sub(step)
         };
@@ -578,10 +708,12 @@ impl App {
             (code @ (K::Tab | K::BackTab), mods @ (M::NONE | M::SHIFT)) => {
                 if key.kind == Kind::Press {
                     let back = code == K::BackTab || mods == M::SHIFT;
+                    // THIS SCREEN, KEYS, CONTROLLER, MESSAGES (178).
                     self.help_overlay.page = match (self.help_overlay.page, back) {
-                        (Page::Help, false) | (Page::Controller, true) => Page::Messages,
-                        (Page::Messages, false) | (Page::Help, true) => Page::Controller,
-                        (Page::Controller, false) | (Page::Messages, true) => Page::Help,
+                        (Page::Tasks, false) | (Page::Controller, true) => Page::Help,
+                        (Page::Help, false) | (Page::Messages, true) => Page::Controller,
+                        (Page::Controller, false) | (Page::Tasks, true) => Page::Messages,
+                        (Page::Messages, false) | (Page::Help, true) => Page::Tasks,
                     };
                     if self.help_overlay.page == Page::Controller {
                         self.controller_start();
@@ -599,6 +731,20 @@ impl App {
                     _ => (0, 1),
                 };
                 self.controller_select(dr, dc);
+            }
+            (code @ (K::Up | K::Down), M::NONE) if self.help_overlay.page == Page::Tasks => {
+                if key.kind == Kind::Press || key.kind == Kind::Repeat {
+                    self.select_recipe(if code == K::Up { -1 } else { 1 });
+                }
+            }
+            // Enter opens details only where a recipe has them; otherwise it keeps its
+            // role behind help, as on the other tabs.
+            (K::Enter, M::NONE)
+                if self.help_overlay.page == Page::Tasks && self.recipe_has_more() =>
+            {
+                if key.kind == Kind::Press {
+                    self.toggle_recipe_more();
+                }
             }
             (K::F(1) | K::Esc, M::NONE) => {
                 if key.kind == Kind::Press {

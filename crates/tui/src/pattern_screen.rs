@@ -12,8 +12,13 @@ pub struct PatternOverview {
     pub status: String,
     /// Loop length and tempo, for example `2 bars  120 BPM`.
     pub length: String,
-    /// The active mode badge, for example `STEP EDIT` or `● REC 1.2`.
+    /// The mode badge of the header, for example `● REC 1.2` or `STEP · pads = steps of`.
     pub mode: Option<String>,
+    /// The row name that ends the badge. A long name ends with `…`.
+    pub mode_name: Option<String>,
+    /// Step Edit in pads = steps: the row over the steps shows the pad keys, not the
+    /// beat numbers.
+    pub pads_steps: bool,
     pub state_label: Option<String>,
     pub next: Option<String>,
     pub rows: Vec<Vec<PatternCell>>,
@@ -33,6 +38,8 @@ pub struct PatternOverview {
     pub detail: Option<String>,
     /// The always visible setup values.
     pub setup: String,
+    /// The setup line has the input focus.
+    pub setup_focus: bool,
     /// Two lines for a pattern with no visible hits.
     pub empty: Option<[String; 2]>,
 }
@@ -145,7 +152,23 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
     if let Some(state) = &view.state_label {
         title.push_str(&format!("  {state}"));
     }
-    let badge = view.mode.as_ref().map(|mode| format!("[{mode}] "));
+    // The badge takes at most three fifths of the line, enough for a word of a long row
+    // name: the name ends with `…` at a word boundary when one fits.
+    let badge = view.mode.as_ref().map(|mode| {
+        let name = view
+            .mode_name
+            .as_deref()
+            .map_or_else(String::new, |name| format!(" {name}"));
+        let room = width * 3 / 5;
+        if Span::raw(format!("[{mode}{name}]")).width() <= room {
+            format!("[{mode}{name}] ")
+        } else if let Some(name) = view.mode_name.as_deref() {
+            let keep = room.saturating_sub(Span::raw(format!("[{mode} ]")).width());
+            format!("[{mode} {}] ", clip_name(name, keep))
+        } else {
+            format!("[{}] ", clip_name(mode, room.saturating_sub(2)))
+        }
+    });
     let badge_width = badge.as_deref().map_or(0, |badge| Span::raw(badge).width());
     let title = clip_label(&title, width.saturating_sub(badge_width));
     let gap = width.saturating_sub(Span::raw(&title).width() + badge_width);
@@ -217,11 +240,16 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
         Span::styled(format!("{text}{}", " ".repeat(padding)), style)
     };
 
-    // Beat numbers over their first cell.
+    // The row over the steps: beat numbers, or in pads = steps the key of the pad that is
+    // the step.
     if area.height > 1 {
         let mut spans = vec![label(String::new(), Style::new())];
         for cell in first..first + count {
-            let glyph = if cell.is_multiple_of(beat_cells) {
+            let glyph = if view.pads_steps {
+                pads.pads
+                    .get(cell - first)
+                    .map_or_else(|| "·".into(), |pad| pads::key_tag(pad.key))
+            } else if cell.is_multiple_of(beat_cells) {
                 ((cell % bar_cells) / beat_cells + 1).to_string()
             } else {
                 "·".into()
@@ -340,7 +368,11 @@ fn footer(frame: &mut Frame, area: Rect, view: &PatternOverview, y: u16) {
     let line = |y: u16| Rect::new(area.x, y, area.width, 1);
     frame.render_widget(Line::from(clip_label(&detail, width)).fg(CYAN), line(y));
     frame.render_widget(
-        Line::from(clip_label(&format!(" setup  {}", view.setup), width)).fg(DIM),
+        Line::from(clip_label(&format!(" setup  {}", view.setup), width)).fg(if view.setup_focus {
+            CYAN
+        } else {
+            DIM
+        }),
         line(y + 1),
     );
 }

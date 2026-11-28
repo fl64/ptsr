@@ -61,6 +61,10 @@ impl App {
                 })
             }
             (View::Pattern, Action::PatternControls) => self.pattern_setup_refusal().and_then(why),
+            // The pads mode belongs to Step Edit (177).
+            (View::Pattern, Action::PatternPadsMode) => {
+                (!self.pattern_view.edit).then(|| Grey::Why("open Step Edit first".into()))
+            }
             (
                 View::Pattern,
                 Action::PatternStepEdit | Action::PatternErase | Action::PatternClear,
@@ -177,9 +181,9 @@ impl App {
             Action::PadPitchGateToggle => on(self.pads.pitch_gate[abs]),
             Action::PadMarkToggle => on(self.pads.marking),
             Action::PatternOverviewEmptyToggle => Some(if self.pattern_view.hide_empty_banks {
-                "hidden"
+                "used"
             } else {
-                "shown"
+                "all"
             }),
             Action::BrowserPreviewToggle => on(self.preview_on),
             Action::BrowserFavorite => on(self.browser.favorite_now()),

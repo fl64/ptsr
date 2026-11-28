@@ -14,7 +14,7 @@ goal and steps. First read the sections "Terms" and "Two hands".
 - Playhead: the thin green line. It moves while the sound plays.
 - Screens: `F2` pads, `F3` chop, `F4` FX, `F6` files, `F12` settings.
 - `Esc` goes back one step.
-- `F1` shows the help for the screen that is open.
+- `F1` opens on `THIS SCREEN`: short recipes for the tasks of the open screen. `Tab` shows `KEYS`.
 
 Notes:
 
@@ -118,7 +118,7 @@ Separate manual checks are in [Live checks, section 87](LIVE-CHECKS.md#87-visual
    An arrow marks a new keyboard press or actual controller activity for one second. Compact `M1`, `M2` labels distinguish connected devices.
    Recording shows elapsed seconds. Narrow windows retain save and sound warnings before optional project, audio and input details.
    `Save failed` remains until a manual save succeeds. Dismissing its notice does not permit automatic retries.
-6. Press `F1`. Help opens first. Press `Tab` for Messages. The latest 50 results show their levels and origins, newest first.
+6. Press `F1`. `THIS SCREEN` opens first. Press `Shift+Tab` for Messages. The latest 50 results show their levels and origins, newest first.
    `Tab` and `Shift+Tab` switch pages. `Up` and `Down` scroll Messages. `PageUp` and `PageDown` scroll one page.
    `F1` or `Esc` closes help. Local navigation does not change the parameter behind it. History ends when the process closes.
 

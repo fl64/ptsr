@@ -49,7 +49,8 @@ fn overview_bank_and_view_changes_leave_a1_unchanged() {
         } else {
             drive.tap(KeyCode::F(5), M::NONE);
             drive.tap(KeyCode::Up, M::ALT);
-            drive.tap(KeyCode::Char('o'), M::NONE);
+            // U/O move a bar page on the Pattern screen; PgUp/PgDn turn the bank (176).
+            drive.tap(KeyCode::PageDown, M::NONE);
         }
         assert!(drive.app.pattern_view.overview);
         assert_eq!(drive.app.pads.bank, 1);
@@ -97,8 +98,8 @@ fn overview_empty_bank_switch_and_navigation_keep_a1_unchanged() {
     assert_eq!(visible.active_pads[2], 0, "hidden raw hit is not visible");
     drive.tap(KeyCode::Char('h'), M::ALT);
     assert!(!drive.app.pattern_view.hide_empty_banks);
-    drive.tap(KeyCode::Char('o'), M::NONE);
-    drive.tap(KeyCode::Char('o'), M::NONE);
+    drive.tap(KeyCode::PageDown, M::NONE);
+    drive.tap(KeyCode::PageDown, M::NONE);
     assert_eq!(drive.app.pads.bank, 2);
     let selected = drive.app.pattern_overview(&drive.keymap);
     assert!(!selected.hide_empty);
@@ -717,7 +718,8 @@ fn pattern_view_help_names_view_keys_and_marks() {
         drive.app.pads.pattern = Some(pattern());
         let keys = view(&help(&drive)).expect("view keys with A1");
         if overlay.is_none() {
-            assert!(keys.contains('↑') && keys.contains('↓'), "{keys}");
+            // Y is the finer view key (176); H keeps the pad mode on Pads.
+            assert!(keys.contains('Y') && keys.contains('↓'), "{keys}");
         } else {
             assert!(keys.contains("F9"), "{keys}");
             assert!(

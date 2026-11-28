@@ -81,6 +81,9 @@ knob_pairs = [
   { scope = "chop", left = "slice.start", right = "slice.end" },
   { scope = "chop", left = "chop.region_start_pos", right = "chop.region_end_pos" },
   { scope = "fx", left = "edit.param_2", right = "edit.param_3" },
+  { scope = "pattern", left = "smc.position", right = "pattern.row" },
+  { scope = "pattern", left = "pattern.bars", right = "transport.tempo" },
+  { scope = "pattern", left = "pattern.view", right = "pattern.quantize" },
 ]
 
 [screens.global]
@@ -134,11 +137,14 @@ e6 = "chop.region_end_pos"
 e7 = "chop.threshold"
 
 [screens.pattern]
+# Pairs on one row (177): 1 step, 2 row; 3 bars, 4 tempo; 5 view grid, 6 quantize; 7 strength, 8 master
 e1 = "smc.position"
-e2 = "transport.tempo"
-e3 = "pattern.quantize"
-e4 = "pattern.strength"
-e5 = "pattern.bars"
+e2 = "pattern.row"
+e3 = "pattern.bars"
+e4 = "transport.tempo"
+e5 = "pattern.view"
+e6 = "pattern.quantize"
+e7 = "pattern.strength"
 
 [screens.fx]
 left = "smc.list_prev"

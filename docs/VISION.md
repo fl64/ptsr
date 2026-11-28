@@ -304,7 +304,7 @@ A pattern is the content of a MIDI track clip. Resolution is 960 ppqn. The audio
   Pad edits use Pads (F2).
 - In Step Edit, select one hit on the current pad and step. Read its number and velocity.
 - Planned: the [pattern track](plans/UI-UX.md#31-pattern-track) makes F5 one Pattern screen.
-  In step edit, the 16 pads can be the 16 steps of the selected row.
+  In Step Edit (Enter), the 16 pads are the 16 steps of the selected row by default; Tab switches to pads = sounds (176).
 - **Substeps (ratchets):** 2, 3, 4, 6, 8 hits in a step, with decreasing or increasing volume.
 - **Per-step parameters:** velocity, pitch, gate length, reverse, sample start point, trigger probability, off-grid shift (microtiming).
 - **Parameter locks:** any pad parameter can have its own value on one step: filter, cutoff, decay, drive, sends, the slice. The step plays with this value, and the next step returns to the pad value. You set a lock in step mode: hold a step and turn a knob.
@@ -421,8 +421,11 @@ Tap tempo shows the first keyboard tap and the new BPM in the notice row.
 At 80x26, the A1 command panel takes the grid area. Help and the project picker take priority.
 An absent A1 names the Setup control. Setup shows its own keys and controller actions.
 F5 opens the Pattern screen: one header line, rows of used pads, wide step cells, three velocity levels,
-a velocity lane, a detail line and a setup line (174). Later changes of the
-[pattern track](plans/PATTERNS.md#pattern-track-owner-review-2026-11-27) replace F7 and the `Alt+N` panel.
+a velocity lane, a detail line and a setup line (174). `N` focuses the setup line (175).
+Enter starts Step Edit, where the 16 pads are the 16 steps of the row (176).
+On the SMC-PAD, bank 1 knobs work in pairs: 1 step and 2 row, 3 bars and 4 tempo,
+5 view grid and 6 record quantize, 7 strength and 8 master (177).
+F1 opens on the tasks of the screen (178). On every screen, knob 1 selects and knobs 2–7 change values (179).
 The keys in use are in `config/keymap.toml`. The table below is historical.
 
 | Key | Screen | Content |

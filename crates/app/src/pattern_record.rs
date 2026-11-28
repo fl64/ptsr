@@ -775,6 +775,13 @@ impl Capture {
 }
 
 impl crate::App {
+    /// The knobs use the pattern context in setup and on the Pattern screen (175).
+    pub(super) fn pattern_knobs(&self) -> bool {
+        // Step Edit keeps the pattern knobs too: knob 1 moves the step, knob 2 the row (177).
+        self.pattern_panel.is_some()
+            || (self.screen == input::Screen::Pads && self.pattern_view.overview)
+    }
+
     pub(super) fn pattern_setup_refusal(&self) -> Option<&'static str> {
         self.pattern_view.edit.then_some("Close Step Edit first.")
     }
@@ -792,7 +799,12 @@ impl crate::App {
                 self.pattern_notice(text);
                 return;
             }
-            if self.pattern_panel.take().is_some() {
+            // Setup lives on the Pattern screen; other screens open it with focus.
+            if !(self.screen == input::Screen::Pads && self.pattern_view.overview) {
+                self.goto(input::Screen::Pads);
+                self.pattern_view.overview = true;
+                self.pattern_view.browse_cell = None;
+            } else if self.pattern_panel.take().is_some() {
                 return;
             }
             self.flush_audio();
@@ -1322,7 +1334,7 @@ impl crate::App {
         Some(step)
     }
 
-    fn pattern_notice(&mut self, text: &str) {
+    pub(super) fn pattern_notice(&mut self, text: &str) {
         self.post_notice(crate::Level::Warn, (text.into(), std::time::Instant::now()));
     }
 
@@ -1493,6 +1505,23 @@ impl crate::App {
             self.pattern_notice(text);
             return;
         }
+        // the undo of the device that erased (138)
+        let undo = if self.input_sources.last_is_smc() {
+            "PAD BANK + 2 undo"
+        } else {
+            "Ctrl+Z"
+        };
+        self.erase_pad_hits(abs, undo);
+    }
+
+    /// Every raw A1 row of pad `abs` goes as one Undo step. `undo` names the control that
+    /// brings the hits back.
+    pub(super) fn erase_pad_hits(&mut self, abs: usize, undo: &'static str) {
+        self.flush_audio();
+        if let Some(text) = self.pattern_tidy_refusal() {
+            self.pattern_notice(text);
+            return;
+        }
         let name = crate::pad_label(&self.pads, abs);
         let step = format!("erase pad {}", tui::pads::pad_tag(abs));
         let result = self.tidy_pattern(&step, |pattern, rows| {
@@ -1503,12 +1532,6 @@ impl crate::App {
             Ok(removed)
         });
         let count = *result.as_ref().unwrap_or(&0);
-        // the undo of the device that erased (138)
-        let undo = if self.input_sources.last_is_smc() {
-            "PAD BANK + 2 undo"
-        } else {
-            "Ctrl+Z"
-        };
         self.tidy_notice(
             result,
             format!("A1: {name} erased, {}. {undo} restores.", hits(count)),
@@ -1606,12 +1629,15 @@ impl crate::App {
         {
             self.undo_pads();
         } else {
-            let text = if self.history.is_empty() {
-                "No pattern pass to undo."
-            } else {
-                "Pattern Undo blocked: undo the newer pad or FX edit with normal Undo first."
+            // Name the newer edit that comes first in the one history (176).
+            let text = match self.history.last() {
+                None => "No pattern pass to undo.".to_string(),
+                Some(step) => format!(
+                    "Pattern Undo blocked: the newer {} comes first. Ctrl+Z undoes it.",
+                    step.what
+                ),
             };
-            self.post_notice(crate::Level::Warn, (text.into(), std::time::Instant::now()));
+            self.post_notice(crate::Level::Warn, (text, std::time::Instant::now()));
         }
     }
 

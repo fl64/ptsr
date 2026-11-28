@@ -328,7 +328,7 @@ fn resize_and_questions_keep_overlays_readable() {
                             .any(|row| row.contains("brings them back."))
                     );
                 } else {
-                    assert!(shown.rows.iter().any(|row| row.contains("HELP")));
+                    assert!(shown.rows.iter().any(|row| row.contains("THIS SCREEN")));
                 }
                 assert!(
                     shown

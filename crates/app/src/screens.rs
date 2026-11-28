@@ -45,6 +45,9 @@ enum Mode {
     Warn,
     Error,
     Help,
+    HelpKeys,
+    PatternHelp,
+    PatternHelpKeys,
     Messages,
     Unsaved,
     SaveFailed,
@@ -101,6 +104,12 @@ enum Mode {
     PatternStepTarget,
     PatternStepAdd,
     PatternStepSafety,
+    PatternStepSteps,
+    PatternActions,
+    PatternActionsStep,
+    PatternKnobs,
+    PatternStepSounds,
+    PatternStepFinePage,
     PatternErasePads,
     PitchGateOff,
     PitchGateA1,
@@ -153,6 +162,9 @@ impl Mode {
         Self::Warn,
         Self::Error,
         Self::Help,
+        Self::HelpKeys,
+        Self::PatternHelp,
+        Self::PatternHelpKeys,
         Self::Messages,
         Self::Unsaved,
         Self::SaveFailed,
@@ -209,6 +221,12 @@ impl Mode {
         Self::PatternStepTarget,
         Self::PatternStepAdd,
         Self::PatternStepSafety,
+        Self::PatternStepSteps,
+        Self::PatternActions,
+        Self::PatternActionsStep,
+        Self::PatternKnobs,
+        Self::PatternStepSounds,
+        Self::PatternStepFinePage,
         Self::PatternErasePads,
         Self::PitchGateOff,
         Self::PitchGateA1,
@@ -261,6 +279,9 @@ impl Mode {
             Self::Warn => "warn",
             Self::Error => "error",
             Self::Help => "help",
+            Self::HelpKeys => "help-keys",
+            Self::PatternHelp => "pattern-help",
+            Self::PatternHelpKeys => "pattern-help-keys",
             Self::Messages => "messages",
             Self::Unsaved => "unsaved",
             Self::SaveFailed => "save-failed",
@@ -317,6 +338,12 @@ impl Mode {
             Self::PatternStepTarget => "pattern-step-target",
             Self::PatternStepAdd => "pattern-step-add",
             Self::PatternStepSafety => "pattern-step-safety",
+            Self::PatternStepSteps => "pattern-step-steps",
+            Self::PatternActions => "pattern-actions",
+            Self::PatternActionsStep => "pattern-actions-step",
+            Self::PatternKnobs => "pattern-knobs",
+            Self::PatternStepSounds => "pattern-step-sounds",
+            Self::PatternStepFinePage => "pattern-step-fine-page",
             Self::PatternErasePads => "pattern-erase-pads",
             Self::PitchGateOff => "pitch-gate-off",
             Self::PitchGateA1 => "pitch-gate-a1",
@@ -335,6 +362,8 @@ impl Mode {
 
     fn applies(self, screen: Screen) -> bool {
         match self {
+            // F1 tabs by task: Pads and the Pattern screen (178).
+            Self::HelpKeys | Self::PatternHelp | Self::PatternHelpKeys => screen == Screen::Pads,
             Self::SourceLive
             | Self::SourceOverflow
             | Self::SourceSilent
@@ -364,7 +393,14 @@ impl Mode {
             | Self::PatternStepTarget
             | Self::PatternStepAdd
             | Self::PatternStepSafety
+            | Self::PatternStepSteps
+            | Self::PatternStepSounds
+            | Self::PatternStepFinePage
+            | Self::PatternActions
+            | Self::PatternActionsStep
+            | Self::PatternKnobs
             | Self::PatternErasePads
+            | Self::PatternControls
             | Self::Tone
             | Self::Envelope
             | Self::Filter
@@ -474,7 +510,6 @@ fn validate(cases: &[Case]) -> Result<(), String> {
             "pattern-stopped",
             "pattern-empty",
             "pattern-pending",
-            "pattern-controls",
             "pattern-count-in",
             "pattern-recording",
             "pattern-erase",
@@ -491,6 +526,8 @@ fn validate(cases: &[Case]) -> Result<(), String> {
         }
         match screen {
             Screen::Pads => {
+                // Setup opens the Pattern screen, a Pads mode (175).
+                modes.push("pattern-controls".into());
                 modes.extend(
                     pads::page_names()
                         .into_iter()
@@ -513,6 +550,9 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pattern-view-multiple",
                         "pattern-view-hidden",
                         "pattern-view-safety",
+                        "help-keys",
+                        "pattern-help",
+                        "pattern-help-keys",
                         "pattern-overview-absent",
                         "pattern-overview-empty",
                         "pattern-overview-straight",
@@ -531,6 +571,12 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pattern-step-target",
                         "pattern-step-add",
                         "pattern-step-safety",
+                        "pattern-step-steps",
+                        "pattern-step-sounds",
+                        "pattern-step-fine-page",
+                        "pattern-actions",
+                        "pattern-actions-step",
+                        "pattern-knobs",
                         "pattern-erase-pads",
                         "pitch-gate-off",
                         "pitch-gate-a1",
@@ -697,6 +743,9 @@ fn fixture(case: Case, now: Instant) -> App {
             | Mode::PanelUnavailable
             | Mode::PanelImageOn
             | Mode::PanelImageOff
+            | Mode::PatternActions
+            | Mode::PatternActionsStep
+            | Mode::PatternKnobs
     ) {
         fixture_smc_knob_strip(&mut app, now);
     }
@@ -854,12 +903,19 @@ fn fixture(case: Case, now: Instant) -> App {
             app.notices
                 .push(Notice::new(level, Origin::Keyboard, text), now);
         }
-        Mode::Help | Mode::Messages => {
+        Mode::Help
+        | Mode::HelpKeys
+        | Mode::PatternHelp
+        | Mode::PatternHelpKeys
+        | Mode::Messages => {
+            if matches!(case.mode, Mode::PatternHelp | Mode::PatternHelpKeys) {
+                add_pattern_overview(&mut app, Mode::PatternOverviewStraight);
+            }
             app.help_open = true;
-            app.help_overlay.page = if case.mode == Mode::Messages {
-                crate::help::Page::Messages
-            } else {
-                crate::help::Page::Help
+            app.help_overlay.page = match case.mode {
+                Mode::Messages => crate::help::Page::Messages,
+                Mode::HelpKeys | Mode::PatternHelpKeys => crate::help::Page::Help,
+                _ => crate::help::Page::Tasks,
             };
             for (level, origin, text) in [
                 (
@@ -1058,7 +1114,20 @@ fn fixture(case: Case, now: Instant) -> App {
         | Mode::PatternStepCursor
         | Mode::PatternStepTarget
         | Mode::PatternStepAdd
-        | Mode::PatternStepSafety => add_pattern_step(&mut app, case.mode),
+        | Mode::PatternStepSafety
+        | Mode::PatternStepSteps
+        | Mode::PatternStepSounds
+        | Mode::PatternStepFinePage => add_pattern_step(&mut app, case.mode),
+        Mode::PatternKnobs => add_pattern_overview(&mut app, Mode::PatternOverviewStraight),
+        // The Pattern actions view of change 177 opens over the Pattern screen.
+        Mode::PatternActions | Mode::PatternActionsStep => {
+            if case.mode == Mode::PatternActions {
+                add_pattern_overview(&mut app, Mode::PatternOverviewStraight);
+            } else {
+                add_pattern_step(&mut app, Mode::PatternStepStraight);
+            }
+            app.panel.press("SMC-PAD-Master offline", 1);
+        }
         Mode::PatternErasePads => {
             add_pattern_view(&mut app, Mode::PatternViewMultiple);
             app.apply(Action::PatternErase);
@@ -1202,6 +1271,10 @@ fn add_pattern_step(app: &mut App, mode: Mode) {
         _ => add_pattern_overview(app, Mode::PatternOverviewOffGrid),
     }
     app.pattern_view.edit = true;
+    // pads = steps is the default of Step Edit; the older fixtures show pads = sounds,
+    // where a pad is a row and the cursor is the cell
+    app.pattern_view.pads_steps =
+        matches!(mode, Mode::PatternStepSteps | Mode::PatternStepFinePage);
     app.pattern_view.cursor_visited = true;
     app.pattern_view.cursor_cell = match mode {
         Mode::PatternStepEmpty => 3,
@@ -1212,7 +1285,7 @@ fn add_pattern_step(app: &mut App, mode: Mode) {
         _ => 0,
     };
     if mode == Mode::PatternStepAdd {
-        app.step_pad_hit(0, 80.0 / 127.0);
+        app.step_pad_hit(0, 80.0 / 127.0, 0);
     }
     if mode == Mode::PatternStepMultiple {
         app.pads.selected = 0;
@@ -1226,9 +1299,19 @@ fn add_pattern_step(app: &mut App, mode: Mode) {
             .hits
             .push([240, 4, 90, 0]);
     }
-    if mode == Mode::PatternStepSafety {
+    if matches!(
+        mode,
+        Mode::PatternStepSafety | Mode::PatternStepSteps | Mode::PatternStepSounds
+    ) {
+        // a row with a long name
         app.pads.bank = 1;
         app.pads.selected = 4;
+    }
+    if mode == Mode::PatternStepFinePage {
+        // 1/32: half a bar is one page at 80 columns
+        for _ in 0..2 {
+            app.pattern_view.division.change(true);
+        }
     }
 }
 
@@ -1324,7 +1407,7 @@ fn render_app_layers(
             | Mode::PatternStepSafety
             | Mode::PanelImageOff
     );
-    let help_keys = app.full_help_recording_keys(keymap, kitty, pattern_recording);
+    let help_keys = app.help_page_rows(keymap, kitty, pattern_recording);
     if app.help_open {
         app.prepare_key_help(keymap, &help_keys, pattern_recording);
     }
@@ -1506,7 +1589,7 @@ fn render_app_layers(
         }
     };
     let pattern_controls = show_pattern_controls
-        .then(|| app.pattern_controls_view(keymap))
+        .then(|| app.pattern_side_panel(keymap))
         .flatten();
     let value = (case.mode == Mode::Value).then(|| tui::Value {
         object: "Master".into(),
@@ -1600,18 +1683,38 @@ fn check_frame(case: Case, buffer: &Buffer) {
         | Mode::PatternStepCursor
         | Mode::PatternStepTarget
         | Mode::PatternStepAdd
-        | Mode::PatternStepSafety => require("[STEP EDIT]"),
-        Mode::Help | Mode::Messages => {
-            require("HELP");
+        | Mode::PatternStepSafety => require("[STEP · pads = sounds]"),
+        Mode::PatternStepSteps => require("[STEP · pads = steps of rec-20261031-200404"),
+        Mode::PatternStepSounds => require("[STEP · pads = sounds]"),
+        Mode::PatternStepFinePage => require("[STEP · pads = steps of kick]"),
+        Mode::Help
+        | Mode::HelpKeys
+        | Mode::PatternHelp
+        | Mode::PatternHelpKeys
+        | Mode::Messages => {
+            require("THIS SCREEN");
+            require("KEYS");
             require("MESSAGES");
-            if case.mode == Mode::Help && case.screen == Screen::Pads {
-                require("PITCH GATE");
-                require("PG n/a (PG on: needs linked slice)");
-                require("linked slices with pitch above zero");
+            match case.mode {
+                Mode::Help if case.screen == Screen::Pads => {
+                    require("[THIS SCREEN]");
+                    require("Play pads");
+                    require("Set up a pad");
+                }
+                Mode::HelpKeys => {
+                    require("[KEYS]");
+                    require("PADS · PLAY");
+                }
+                Mode::PatternHelp => {
+                    require("Record a beat");
+                    require("Length, tempo and grid");
+                }
+                Mode::PatternHelpKeys => require("PATTERN · "),
+                _ => {}
             }
         }
         _ => assert!(
-            rows[1].contains(case.screen.title()),
+            rows[1].contains(case.screen.title()) || rows[1].contains("F5 PATTERN"),
             "{} loses screen identity: {}",
             case.name(),
             rows[1]
@@ -1623,6 +1726,20 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("‹ screens");
             require("back");
             require("redo");
+        }
+        Mode::PatternActions => {
+            require("PATTERN");
+            require("/ sounds");
+            require("count-in");
+        }
+        Mode::PatternActionsStep => {
+            require("[STEP");
+            require("/ sounds");
+        }
+        Mode::PatternKnobs => {
+            require("F5 PATTERN");
+            require("quantize");
+            require("strength");
         }
         Mode::PanelContext => {
             require("SCREENS");
@@ -1802,16 +1919,8 @@ fn check_frame(case: Case, buffer: &Buffer) {
             }
         }
         Mode::PatternControls => {
-            for label in [
-                "A1 PATTERN",
-                "bars",
-                "▸ quantize",
-                "strength",
-                "CLEAR",
-                "close",
-            ] {
-                require(label);
-            }
+            // The fields need a valid pattern; the frame test checks them.
+            require("[SETUP]");
         }
         Mode::Info => require("Offline fixture: the target is unchanged"),
         Mode::Done => require("Offline fixture: operation complete"),
@@ -2257,8 +2366,10 @@ mod tests {
                             rows[size.1 as usize - 4].contains(&warning.text),
                             "{screen:?}/{cause}/{controls}: {text}"
                         );
+                        // Setup opens the Pattern screen, whose header shows the pass badge (175).
                         assert!(
-                            rows[1].contains(if cause == "newer" { "A1" } else { "REC A1" }),
+                            rows[1].contains(if cause == "newer" { "A1" } else { "REC A1" })
+                                || rows[1].contains("F5 PATTERN"),
                             "{text}"
                         );
                         assert!(
@@ -2380,14 +2491,11 @@ L="none"
                         .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
                         .collect::<Vec<_>>()
                         .join("\n");
-                    assert!(
-                        text.contains(if removed {
-                            "none select  none change"
-                        } else {
-                            "↑/↓ select  ←/→ change"
-                        }),
-                        "{text}"
-                    );
+                    // The setup focus names its keys in the help band (175).
+                    assert!(text.contains("select") && text.contains("change"), "{text}");
+                    if removed {
+                        assert!(text.contains("none"), "{text}");
+                    }
                     check_frame(
                         Case {
                             mode: Mode::Normal,
@@ -2443,22 +2551,20 @@ L="none"
                             }
                             _ => unreachable!(),
                         }
-                        let overlay = (layer == "controls").then(|| {
-                            let model = match screen {
-                                Screen::Pads | Screen::Files | Screen::Chop => {
-                                    let pads =
-                                        pads_view(&mut app.pads, None, None, vec![], None, 48_000);
-                                    tui::Screen::Pads(app.mark_pads(pads))
-                                }
-                                _ => tui::Screen::Fx(app.fx_view()),
-                            };
-                            tui::pattern_controls_area(Rect::new(0, 0, size.0, size.1), &model)
-                        });
+                        // Setup opens the Pattern screen, which the Pads frame draws (175).
+                        let shown = if layer == "controls" {
+                            Case {
+                                screen: Screen::Pads,
+                                ..case
+                            }
+                        } else {
+                            case
+                        };
                         let mut reference = fixture(case, now);
                         reference.ui.hide_pads = app.ui.hide_pads;
                         reference.edit = app.edit;
                         let (_, baseline) = render_app(case, &keymap, reference, now);
-                        let (bytes, frame) = render_app(case, &keymap, app, now);
+                        let (bytes, frame) = render_app(shown, &keymap, app, now);
                         check_frame(
                             Case {
                                 mode: Mode::Normal,
@@ -2471,28 +2577,32 @@ L="none"
                             .chunks(size.0 as usize)
                             .map(|r| r.iter().map(|c| c.symbol()).collect())
                             .collect();
+                        // Setup opens the Pattern screen from every screen (175).
+                        let title = if layer == "controls" {
+                            "F5 PATTERN"
+                        } else {
+                            label
+                        };
                         assert!(
-                            rows[1].contains(label),
+                            rows[1].contains(title),
                             "{screen:?}/{mode:?}/{layer}: {}",
                             rows.join("\n")
                         );
                         if layer == "controls" {
-                            assert!(rows.iter().any(|r| r.contains("A1 PATTERN")));
+                            assert!(rows[1].contains("[SETUP]"));
                         }
                         if layer == "question" {
                             assert!(rows[1].contains("ASK"), "{}", rows[1]);
                             assert!(rows.iter().any(|r| r.contains("Reset this pad?")));
                         }
-                        for y in [0, 2, 3] {
+                        // The Pattern screen keeps the status row; the body is its own.
+                        let fixed: &[u16] = if layer == "controls" {
+                            &[0]
+                        } else {
+                            &[0, 2, 3]
+                        };
+                        for &y in fixed {
                             for x in 0..size.0 {
-                                if overlay.is_some_and(|area| {
-                                    x >= area.x
-                                        && x < area.right()
-                                        && y >= area.y
-                                        && y < area.bottom()
-                                }) {
-                                    continue;
-                                }
                                 assert_eq!(
                                     frame[(x, y)],
                                     baseline[(x, y)],
@@ -2528,102 +2638,73 @@ L="none"
         let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
         for screen in Screen::ALL {
             for size in SIZES {
-                for hidden in [false, true] {
-                    for safety in [false, true] {
-                        let case = Case {
-                            screen,
-                            size,
-                            mode: if safety { Mode::Safety } else { Mode::Normal },
-                        };
-                        let now = Instant::now();
-                        let make_app = || {
-                            let mut app = fixture(case, now);
-                            app.ui.hide_pads = hidden;
-                            if screen == Screen::Chop {
-                                let chop = app.chop.as_ref().unwrap();
-                                app.pads.file[0] = Some(chop.file.clone());
-                                app.pads.sound[0] = Some(chop.sound.clone());
-                                app.pads.region[0] = chop.slices()[0];
-                                app.pads.link[0] = Some((chop.start_id(0), chop.epoch));
-                                app.pads.slice[0] = Some(1);
-                            }
-                            app.apply(Action::PatternControls);
-                            app.apply(Action::Back);
-                            if screen == Screen::Chop {
-                                assert!(
-                                    app.chop_display(app.chop.as_ref().unwrap())
-                                        .slice_keys
-                                        .is_none(),
-                                    "the reference fixture must show real pads"
-                                );
-                            }
-                            app
-                        };
-                        let (_, closed) = render_app(case, &keymap, make_app(), now);
-                        check_frame(case, &closed);
-                        // Opening controls intentionally changes Chop's pad selection and dimming.
-                        // Isolate the overlay from that input-role change, with full cell equality.
-                        let mut base = make_app();
-                        base.apply(Action::PatternControls);
-                        let (_, reference) = render_app_layers(case, &keymap, base, now, false);
-                        check_frame(case, &reference);
-                        for selected in 0..3 {
-                            let mut app = make_app();
-                            app.apply(Action::PatternControls);
-                            for _ in 0..selected {
-                                app.apply(Action::PatternParamNext);
-                            }
-                            let controls = app.pattern_controls_view(&keymap).unwrap();
-                            assert_eq!(controls.selected, selected);
-                            let (_, actual) = render_app(case, &keymap, app, now);
-                            check_frame(case, &actual);
-                            let text = actual
-                                .content()
-                                .chunks(size.0 as usize)
-                                .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
-                                .collect::<Vec<_>>()
-                                .join("\n");
-                            for label in [
-                                "A1 PATTERN",
-                                "bars",
-                                "quantize",
-                                "strength",
-                                "CLEAR",
-                                "close",
-                            ] {
-                                assert!(text.contains(label), "{text}");
-                            }
-                            let area = match screen {
-                                Screen::Pads | Screen::Files | Screen::Chop => {
-                                    // The same frame geometry is used by the production overlay.
-                                    let mut app = make_app();
-                                    let pads =
-                                        pads_view(&mut app.pads, None, None, vec![], None, 48000);
-                                    let pads = app.mark_pads(pads);
-                                    tui::pattern_controls_area(
-                                        Rect::new(0, 0, size.0, size.1),
-                                        &tui::Screen::Pads(pads),
-                                    )
-                                }
-                                _ => tui::pattern_controls_area(
-                                    Rect::new(0, 0, size.0, size.1),
-                                    &tui::Screen::Fx(make_app().fx_view()),
-                                ),
-                            };
-                            for y in 0..size.1 {
-                                for x in 0..size.0 {
-                                    if !area.contains((x, y).into()) {
-                                        assert_eq!(
-                                            actual[(x, y)],
-                                            reference[(x, y)],
-                                            "{screen:?} {size:?} hidden={hidden} safety={safety} outside panel at {x},{y}"
-                                        );
-                                    }
-                                }
-                            }
-                        }
+                for safety in [false, true] {
+                    let case = Case {
+                        screen,
+                        size,
+                        mode: if safety { Mode::Safety } else { Mode::Normal },
+                    };
+                    let now = Instant::now();
+                    let mut app = fixture(case, now);
+                    app.apply(Action::PatternControls);
+                    assert!(app.pattern_view.overview, "{screen:?}");
+                    // Setup opens the Pattern screen, which the Pads frame draws.
+                    let shown = Case {
+                        screen: Screen::Pads,
+                        ..case
+                    };
+                    let text = screen_text(shown, &keymap, app, now);
+                    let rows = text.lines().collect::<Vec<_>>();
+                    assert!(
+                        rows[1].contains("F5 PATTERN") && rows[1].contains("[SETUP]"),
+                        "{text}"
+                    );
+                    assert!(text.contains("[bars "), "the focused field shows: {text}");
+                    for label in ["record quantize", "strength", "clear"] {
+                        assert!(text.contains(label), "{label}: {text}");
                     }
+                    if safety {
+                        assert!(rows[0].contains("Save failed"), "{}", rows[0]);
+                    }
+                    let mut closed = fixture(case, now);
+                    closed.apply(Action::PatternControls);
+                    closed.apply(Action::Back);
+                    let text = screen_text(shown, &keymap, closed, now);
+                    assert!(
+                        !text.contains("[SETUP]") && text.contains(" setup  bars"),
+                        "{text}"
+                    );
                 }
+            }
+        }
+    }
+
+    /// Scenario "Setup line focus shows its badge and keys".
+    #[test]
+    fn setup_line_focus_shows_its_badge_and_keys() {
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for size in SIZES {
+            let case = Case {
+                screen: Screen::Pads,
+                mode: Mode::PatternOverviewStraight,
+                size,
+            };
+            let now = Instant::now();
+            let mut app = fixture(case, now);
+            app.apply(Action::PatternControls);
+            app.apply(Action::PatternParamNext);
+            let text = screen_text(case, &keymap, app, now);
+            let rows = text.lines().collect::<Vec<_>>();
+            assert!(rows[1].contains("[SETUP]"), "{size:?}: {}", rows[1]);
+            assert!(text.contains("[record quantize"), "{size:?}: {text}");
+            assert!(
+                rows.iter()
+                    .any(|row| row.contains(" setup  bars") && row.contains("clear")),
+                "{size:?}: the focused line fits whole: {text}"
+            );
+            let help = rows[usize::from(size.1) - 3..].join("\n");
+            for key in ["I/K", "J/L", "Esc", "/N"] {
+                assert!(help.contains(key), "{size:?} {key}: {help}");
             }
         }
     }
@@ -2673,150 +2754,14 @@ L="none"
                 }
                 let shown = text(app);
                 assert!(shown.contains(hint), "{size:?}: {hint}\n{shown}");
+                // N also closes the focus (175), so the keys read Alt+N/Enter/Esc/N.
                 let enter = if rows == 3 {
                     "Enter clear"
                 } else {
-                    "Enter/Esc close"
+                    "Enter/Esc/N close"
                 };
                 assert!(shown.contains(enter), "{size:?}: {enter}\n{shown}");
             }
-        }
-    }
-
-    /// Scenario "Pattern controls replace the pad panel".
-    #[test]
-    fn pattern_controls_replace_the_pad_panel() {
-        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
-        let rows = |buffer: &Buffer, area: Rect| -> String {
-            (area.y..area.bottom())
-                .map(|y| {
-                    (area.x..area.right())
-                        .map(|x| buffer[(x, y)].symbol())
-                        .collect::<String>()
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        };
-        for screen in [Screen::Pads, Screen::Chop, Screen::Files, Screen::Fx] {
-            for size in SIZES {
-                let case = Case {
-                    screen,
-                    size,
-                    mode: Mode::Normal,
-                };
-                let now = Instant::now();
-                let mut closed = fixture(case, now);
-                closed.apply(Action::PatternControls);
-                closed.apply(Action::Back);
-                let (_, closed) = render_app(case, &keymap, closed, now);
-                let mut app = fixture(case, now);
-                app.apply(Action::PatternControls);
-                let area = {
-                    let screen_view = match screen {
-                        Screen::Fx => tui::Screen::Fx(app.fx_view()),
-                        _ => {
-                            let pads = pads_view(&mut app.pads, None, None, vec![], None, 48000);
-                            tui::Screen::Pads(app.mark_pads(pads))
-                        }
-                    };
-                    tui::pattern_controls_area(Rect::new(0, 0, size.0, size.1), &screen_view)
-                };
-                let (_, open) = render_app(case, &keymap, app, now);
-                check_frame(case, &open);
-                let text = rows(&open, area);
-                for label in [
-                    "A1 PATTERN",
-                    "bars",
-                    "quantize",
-                    "strength",
-                    "CLEAR",
-                    "close",
-                ] {
-                    assert!(text.contains(label), "{screen:?} {size:?}:\n{text}");
-                }
-                for pad in ["volume", "attack", "cutoff", "TONE", "ENV"] {
-                    assert!(!text.contains(pad), "{screen:?} {size:?} {pad}:\n{text}");
-                }
-                if screen == Screen::Pads {
-                    assert!(
-                        rows(&closed, area).contains("volume"),
-                        "closing restores the pad panel"
-                    );
-                }
-                // every cell outside the column stays; the help rows name the controls keys
-                for y in 0..size.1 - 3 {
-                    for x in 0..size.0 {
-                        if !area.contains((x, y).into()) && screen != Screen::Chop {
-                            assert_eq!(open[(x, y)], closed[(x, y)], "{screen:?} {size:?} {x},{y}");
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// Scenario "Pattern controls use the pad edit frame".
-    #[test]
-    fn pattern_controls_use_the_pad_edit_frame() {
-        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
-        for size in SIZES {
-            let case = Case {
-                screen: Screen::Pads,
-                size,
-                mode: Mode::Normal,
-            };
-            let now = Instant::now();
-            let mut edit = fixture(case, now);
-            edit.edit = true;
-            let (_, edit) = render_app(case, &keymap, edit, now);
-            let mut app = fixture(case, now);
-            app.apply(Action::PatternControls);
-            let area = {
-                let pads = pads_view(&mut app.pads, None, None, vec![], None, 48000);
-                tui::pattern_controls_area(
-                    Rect::new(0, 0, size.0, size.1),
-                    &tui::Screen::Pads(app.mark_pads(pads)),
-                )
-            };
-            let title = |buffer: &Buffer| -> String {
-                (area.x..area.right())
-                    .map(|x| buffer[(x, area.y)].symbol())
-                    .collect()
-            };
-            let lit = |buffer: &Buffer, word: &str| {
-                let row = title(buffer);
-                let x = row.find(word).unwrap_or_else(|| panic!("{word} in {row}"));
-                let x = area.x + row[..x].chars().count() as u16;
-                buffer[(x, area.y)].bg
-            };
-            let frame_fg = |buffer: &Buffer| buffer[(area.x, area.y)].fg;
-            let (_, bars) = render_app(case, &keymap, app, now);
-            assert!(
-                title(&bars).contains("PATTERN"),
-                "{size:?}: {}",
-                title(&bars)
-            );
-            assert_ne!(lit(&bars, "PATTERN"), lit(&bars, "CLEAR"), "{size:?}");
-            // the pad edit frame: the same colour on its own panel corner
-            let edit_corner = (0..size.1)
-                .flat_map(|y| (0..size.0).map(move |x| (x, y)))
-                .find(|&(x, y)| edit[(x, y)].symbol() == "┌" && edit[(x, y)].fg == frame_fg(&bars));
-            assert!(
-                edit_corner.is_some(),
-                "{size:?}: the pad edit frame has the same colour"
-            );
-            let mut app = fixture(case, now);
-            app.apply(Action::PatternControls);
-            for _ in 0..3 {
-                app.apply(Action::PatternParamNext);
-            }
-            let (_, clear) = render_app(case, &keymap, app, now);
-            assert_eq!(
-                lit(&clear, "CLEAR"),
-                lit(&bars, "PATTERN"),
-                "{size:?}: CLEAR lit"
-            );
-            assert_eq!(lit(&clear, "PATTERN"), lit(&bars, "CLEAR"), "{size:?}");
         }
     }
 
@@ -2879,6 +2824,9 @@ L="none"
                     | Mode::PatternStepTarget
                     | Mode::PatternStepAdd
                     | Mode::PatternStepSafety
+                    | Mode::PatternStepSteps
+                    | Mode::PatternStepSounds
+                    | Mode::PatternStepFinePage
             ) && !app
                 .pattern_record_state()
                 .is_some_and(|state| state.phase != engine::capture::Phase::Idle)
@@ -2889,7 +2837,13 @@ L="none"
             check_frame(case, &buffer);
             if !matches!(
                 case.mode,
-                Mode::Help | Mode::Messages | Mode::Picker | Mode::PickerName
+                Mode::Help
+                    | Mode::HelpKeys
+                    | Mode::PatternHelp
+                    | Mode::PatternHelpKeys
+                    | Mode::Messages
+                    | Mode::Picker
+                    | Mode::PickerName
             ) {
                 let title = buffer.content()[case.size.0 as usize..2 * case.size.0 as usize]
                     .iter()
@@ -3315,7 +3269,10 @@ L="none"
                     .chunks(size.0 as usize)
                     .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
                     .collect::<Vec<_>>();
-                assert!(rows.iter().any(|row| row.contains("[STEP EDIT]")));
+                assert!(
+                    rows.iter()
+                        .any(|row| row.contains("[STEP · pads = sounds]"))
+                );
                 assert!(rows.iter().any(|row| row.contains("F5 PATTERN")));
                 if mode == Mode::PatternStepSafety {
                     assert!(
@@ -3339,6 +3296,79 @@ L="none"
             .unwrap();
         let case = missing.remove(gone);
         assert!(validate(&missing).unwrap_err().contains(&case.name()));
+    }
+
+    /// Scenario "Step Edit badge and pad keys show the pads mode".
+    #[test]
+    fn step_edit_badge_and_pad_keys_show_the_pads_mode() {
+        let keymap = Keymap::from_toml(DEFAULT_KEYMAP).unwrap().0;
+        // The header line and the row over the steps, each with runs of spaces as one.
+        let lines = |mode: Mode, size: (u16, u16)| -> (String, String) {
+            let case = Case {
+                screen: Screen::Pads,
+                mode,
+                size,
+            };
+            let (_, buffer) = render(case, &keymap);
+            let rows: Vec<String> = buffer
+                .content()
+                .chunks(size.0 as usize)
+                .map(|row| {
+                    row.iter()
+                        .map(|cell| cell.symbol())
+                        .collect::<String>()
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .collect();
+            let title = rows
+                .iter()
+                .position(|row| row.contains("F5 PATTERN"))
+                .unwrap();
+            (rows[title].clone(), rows[title + 1].clone())
+        };
+        for size in SIZES {
+            let long = if size.0 == 80 {
+                "[STEP · pads = steps of rec-20261031-200404 20…]"
+            } else {
+                "[STEP · pads = steps of rec-20261031-200404 20 minute take]"
+            };
+            let (title, over) = lines(Mode::PatternStepSteps, size);
+            assert!(
+                title.contains(long) && title.contains("F5 PATTERN"),
+                "{size:?}: {title}"
+            );
+            assert!(
+                over.ends_with("1 2 3 4 Q W E R A S D F Z X C V"),
+                "{size:?}: {over}"
+            );
+            let (title, over) = lines(Mode::PatternStepSounds, size);
+            assert!(
+                title.contains("[STEP · pads = sounds]"),
+                "{size:?}: {title}"
+            );
+            assert!(
+                over.ends_with("1 · · · 2 · · · 3 · · · 4 · · ·"),
+                "{size:?}: {over}"
+            );
+            let (title, over) = lines(Mode::PatternStepFinePage, size);
+            assert!(
+                title.contains("[STEP · pads = steps of kick]"),
+                "{size:?}: {title}"
+            );
+            let beyond = if size.0 == 80 {
+                // half a bar: one page of 16 cells
+                String::new()
+            } else {
+                // one bar of 32 cells: the pads reach the first 16
+                " ·".repeat(16)
+            };
+            assert!(
+                over.ends_with(&format!("1 2 3 4 Q W E R A S D F Z X C V{beyond}")),
+                "{size:?}: {over}"
+            );
+        }
     }
 
     /// Scenario "Pattern key names its destination".
@@ -3558,7 +3588,7 @@ L="none"
                     "{text}"
                 );
                 assert!(
-                    text.contains("grid 1/16 · record quantize 1/8 70%"),
+                    text.contains("grid 1/16 · record quantize 1/8 · strength 70 %"),
                     "{text}"
                 );
             }
@@ -3878,22 +3908,21 @@ L="none"
             }));
             let help = render_text(setup_with_help);
             assert!(help.contains("Close A1 Setup."), "{help}");
-            assert!(help.contains("Alt+N/Enter/Esc close"), "{help}");
+            assert!(help.contains("Alt+N/Enter/Esc/N close"), "{help}");
             assert!(!help.contains("Bksp clear"), "{help}");
             assert!(!help.contains("PANEL │ HELP"), "{help}");
 
             let shown = render_text(make_setup());
             assert!(
-                shown.contains("A1 SETUP") && shown.contains("Enter/Esc close"),
+                shown.contains("A1 SETUP") && shown.contains("Enter/Esc/N close"),
                 "{shown}"
             );
             assert!(!shown.contains("Bksp clear"), "{shown}");
-            if size.0 == 80 {
-                assert!(
-                    !shown.contains("PATTERN actions") && !shown.contains("BANKS · pads"),
-                    "{shown}"
-                );
-            }
+            // Setup is a line on the Pattern screen; the command panel stays (175).
+            assert!(
+                shown.contains("[SETUP]") && !shown.contains("BANKS · pads"),
+                "{shown}"
+            );
         }
     }
 
@@ -3955,7 +3984,7 @@ L="none"
         ] {
             let case = Case {
                 screen: Screen::Pads,
-                mode: Mode::Help,
+                mode: Mode::HelpKeys,
                 size,
             };
             let make = || {
@@ -3976,13 +4005,23 @@ L="none"
                     .map(|cell| cell.symbol())
                     .collect::<String>()
             };
+            // KEYS shows two columns at 120 columns, so a page holds twice the rows (178).
+            let height = height * if size.0 >= 120 { 2 } else { 1 };
             let first = title(make());
             assert!(first.contains(&format!("1-{height}/")), "{first}");
 
+            let total: usize = first
+                .split('/')
+                .nth(1)
+                .and_then(|rest| rest.split_whitespace().next())
+                .and_then(|count| count.parse().ok())
+                .unwrap();
             let mut app = make();
             app.apply(Action::HelpPageNext);
             let next = title(app);
-            let expected = format!("{}-{}/", height + 1, height * 2);
+            // The last page ends at the last row.
+            let start = height.min(total - height);
+            let expected = format!("{}-{}/", start + 1, (start + height).min(total));
             assert!(next.contains(&expected), "{next}");
 
             if connected {
@@ -4034,7 +4073,8 @@ L="none"
                     app
                 };
                 for (page, title, cue) in [
-                    (Page::Help, "[HELP]", "P5/P6 page"),
+                    (Page::Tasks, "[THIS SCREEN]", "P5/P6 page"),
+                    (Page::Help, "[KEYS]", "P5/P6 page"),
                     (Page::Messages, "[MESSAGES]", "P5/P6/PgUp/PgDn page"),
                     (Page::Controller, "[CONTROLLER]", "P5/P6 select"),
                 ] {
@@ -4061,7 +4101,7 @@ L="none"
             app.toggle_help();
             let shown = text(render_app(case, &keymap, app, now).1);
             assert!(shown.contains("Reset 2 pads to clean?") && shown.contains("Esc: keep"));
-            assert!(shown.contains("[HELP]") && !shown.contains("PANEL │ HELP"));
+            assert!(shown.contains("[THIS SCREEN]") && !shown.contains("PANEL │ HELP"));
         }
     }
 
@@ -4097,10 +4137,7 @@ L="none"
         );
         assert!(!shown.contains("BANKS · pads"), "{shown}");
         assert_eq!(open[(79, 3)].symbol(), "┐", "{shown}");
-        assert!(
-            shown.contains("clear") && shown.contains("tempo"),
-            "{shown}"
-        );
+        assert!(shown.contains("clear") && shown.contains("tap"), "{shown}");
 
         let mut picker = make();
         picker.project_picker = Some(ProjectPicker {
@@ -4122,7 +4159,7 @@ L="none"
         let mut help = make();
         help.help_open = true;
         let shown = text(&render_app(case, &keymap, help, now).1);
-        assert!(shown.contains("[HELP]"), "{shown}");
+        assert!(shown.contains("[THIS SCREEN]"), "{shown}");
         assert!(!shown.contains("PANEL │ HELP"), "{shown}");
 
         let mut question = make();
@@ -4158,7 +4195,7 @@ L="none"
             ),
             (
                 Mode::PatternStepStraight,
-                ["STEP EDIT", "leave", "pads", "add/remove"],
+                ["STEP EDIT", "leave", "Tab", "pads = "],
             ),
         ] {
             let case = Case {
@@ -4802,6 +4839,38 @@ L="none"
 
     /// Scenario "Catalogue covers panel pages and safety" (screen-layout).
     /// Scenario "Exit recovery shows the reason and controls".
+    /// Scenario "Catalogue covers help tasks and keys".
+    #[test]
+    fn catalogue_covers_help_tasks_and_keys() {
+        let cases = matrix();
+        validate(&cases).unwrap();
+        let names: BTreeSet<_> = cases.iter().map(|case| case.name()).collect();
+        for mode in ["help", "help-keys", "pattern-help", "pattern-help-keys"] {
+            for (width, height) in SIZES {
+                let name = format!("pads-{mode}-{width}x{height}.ansi");
+                assert!(names.contains(&name), "{name}");
+            }
+        }
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for (mode, text) in [
+            (Mode::Help, "[THIS SCREEN]"),
+            (Mode::HelpKeys, "[KEYS]"),
+            (Mode::PatternHelp, "Record a beat"),
+            (Mode::PatternHelpKeys, "PATTERN · "),
+        ] {
+            for size in SIZES {
+                let case = Case {
+                    screen: Screen::Pads,
+                    mode,
+                    size,
+                };
+                let (_, buffer) = render(case, &keymap);
+                let shown: String = buffer.content().iter().map(|cell| cell.symbol()).collect();
+                assert!(shown.contains(text), "{}", case.name());
+            }
+        }
+    }
+
     #[test]
     fn catalogue_covers_screens_and_existing_modes() {
         let cases = matrix();

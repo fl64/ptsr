@@ -15,6 +15,8 @@ pub(super) enum Act {
     TrimSilence,
     /// An Assign method change that drops placed slices.
     AssignOrder,
+    /// All hits of one pad row of A1 (176).
+    ClearPatternRow(usize),
     Forget,
 }
 
@@ -119,6 +121,7 @@ impl App {
                     ),
                 );
             }
+            Act::ClearPatternRow(abs) => self.erase_pad_hits(abs, undo),
             Act::Forget => {
                 let control = self.forgettable().unwrap_or_default();
                 self.forget_midi_row();

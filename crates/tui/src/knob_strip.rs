@@ -129,7 +129,7 @@ fn draw_strip(frame: &mut Frame, area: Rect, strip: &KnobStrip, rows: Vec<Line<'
         } else {
             TEXT
         };
-        let span = Span::raw(format!("{knob} {:<6} ", clip_label(label, 6))).fg(color);
+        let span = Span::raw(format!("{knob} {:<6} ", clip_label(label, 8))).fg(color);
         if mark(bank) && strip.last_knob == Some(knob - 1) {
             span.fg(BG).bg(CYAN)
         } else {

@@ -89,7 +89,7 @@ impl Shown {
 type KnobRole = (&'static str, Option<Param>);
 
 /// Pad edit values follow the screen column from the top knob down.
-pub(super) const PAD_EDIT_KNOBS: [u8; 4] = [7, 5, 3, 1];
+pub(super) const PAD_EDIT_KNOBS: [u8; 4] = [7, 5, 3, 6];
 /// SMC-PAD knobs 2–4 turn the three rows of the selected FX slot.
 /// The parameters of the FX pages in the order of `Param::PadEffect` (56).
 pub(super) const EFFECT_PARAMS: [pads::Param; 12] = [
@@ -644,16 +644,14 @@ impl App {
     }
 
     pub(super) fn smc_page_role(&self, knob: u8) -> Option<KnobRole> {
-        if self.screen != Screen::Pads
-            || !self.edit
-            || self.pattern_view.overview
-            || self.pattern_panel.is_some()
+        // The pad page knobs act with the pad edit closed too, as J and L do (179).
+        if self.screen != Screen::Pads || self.pattern_view.overview || self.pattern_panel.is_some()
         {
             return None;
         }
         let index = PAD_EDIT_KNOBS.iter().position(|&k| k == knob)?;
         let value = *self.pads.page().1.get(index)?;
-        Some((pad_knob_label(value), self.slot_param(index as u8)))
+        Some((pad_knob_label(value), self.pad_page_param(index)))
     }
 
     pub(super) fn smc_page_value(&self, knob: u8) -> Option<Param> {
@@ -673,7 +671,16 @@ impl App {
         }
         let k = k as usize;
         match self.screen {
-            Screen::Pads => Some(match self.pads.page().1.get(k)? {
+            Screen::Pads => self.pad_page_param(k),
+            Screen::Chop => [Param::SliceStart, Param::SliceEnd].get(k).copied(),
+            _ => None,
+        }
+    }
+
+    /// The parameter of row `k` of the current pad page.
+    fn pad_page_param(&self, k: usize) -> Option<Param> {
+        {
+            Some(match self.pads.page().1.get(k)? {
                 pads::Param::Volume => Param::PadVolume,
                 pads::Param::Pitch => Param::PadPitch,
                 pads::Param::Attack => Param::PadAttack,
@@ -689,9 +696,7 @@ impl App {
                     Param::PadShape(pads::SHAPE_PARAMS.iter().position(|e| e == p)? as u8)
                 }
                 p => Param::PadEffect(EFFECT_PARAMS.iter().position(|e| e == p)? as u8),
-            }),
-            Screen::Chop => [Param::SliceStart, Param::SliceEnd].get(k).copied(),
-            _ => None,
+            })
         }
     }
 }
@@ -701,6 +706,7 @@ mod tests {
     use super::*;
 
     /// Scenario "Layout rejects a split or reversed knob pair" (controller-reach).
+    /// Scenario "Pattern knob pairs share one row" (controller-reach).
     #[test]
     fn layout_rejects_a_split_or_reversed_knob_pair() {
         use input::Group;
@@ -732,22 +738,34 @@ mod tests {
         let config: toml::Value = toml::from_str(source).unwrap();
         let roles = profile.roles();
         let pairs = config["layout"]["knob_pairs"].as_array().unwrap();
-        for (pair, (expected_group, expected_left, expected_right)) in pairs.iter().zip([
-            (Group::Chop, "slice.start", "slice.end"),
-            (Group::Chop, "chop.region_start_pos", "chop.region_end_pos"),
-            (Group::Fx, "edit.param_2", "edit.param_3"),
+        let pattern = input::midi::Scope::Pattern;
+        for (pair, (expected_scope, expected_left, expected_right)) in pairs.iter().zip([
+            (Group::Chop.scope(), "slice.start", "slice.end"),
+            (
+                Group::Chop.scope(),
+                "chop.region_start_pos",
+                "chop.region_end_pos",
+            ),
+            (Group::Fx.scope(), "edit.param_2", "edit.param_3"),
+            (pattern, "smc.position", "pattern.row"),
+            (pattern, "pattern.bars", "transport.tempo"),
+            (pattern, "pattern.view", "pattern.quantize"),
         ]) {
-            let group = Group::from_key(pair["scope"].as_str().unwrap()).unwrap();
+            let name = pair["scope"].as_str().unwrap();
+            let scope = match name {
+                "pattern" => pattern,
+                name => Group::from_key(name).unwrap().scope(),
+            };
             let left = pair["left"].as_str().unwrap();
             let right = pair["right"].as_str().unwrap();
             assert_eq!(
-                (group, left, right),
-                (expected_group, expected_left, expected_right)
+                (scope, left, right),
+                (expected_scope, expected_left, expected_right)
             );
             let control = |role| {
                 let (_, key, _) = roles
                     .iter()
-                    .find(|(scope, _, action)| *scope == group.scope() && action == role)
+                    .find(|(found, _, action)| *found == scope && action == role)
                     .unwrap();
                 profile.name_of(*key).unwrap()
             };
@@ -757,7 +775,14 @@ mod tests {
                 "{left}/{right} use {first}/{second}"
             );
         }
-        assert_eq!(pairs.len(), 3);
+        assert_eq!(pairs.len(), 6);
+        // Knob 7 strength sits beside the master knob 8 on the top row.
+        let strength = roles
+            .iter()
+            .find(|(found, _, action)| *found == pattern && action == "pattern.strength")
+            .map(|(_, key, _)| profile.name_of(*key).unwrap())
+            .unwrap();
+        assert!(adjacent(strength, "e8"), "strength uses {strength}");
     }
 
     #[test]

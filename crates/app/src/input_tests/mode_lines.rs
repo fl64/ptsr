@@ -246,10 +246,7 @@ fn tap_tempo_confirms_the_first_tap() {
     let mut drive = a1_drive();
     let bpm = drive.app.transport.bpm;
     hold(&mut drive, true);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "tap tempo")),
-    );
+    cell(&mut drive, panel_note(slot_of(panel::View::Pattern, "tap")));
     hold(&mut drive, false);
     assert_eq!(line(&drive), "TAP · 1 hit · tap again");
     assert_eq!(bpm, drive.app.transport.bpm, "one tap keeps the tempo");
@@ -305,7 +302,7 @@ fn a1_shows_the_count_in_and_the_recording() {
     hold(&mut drive, true);
     cell(
         &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "record A1")),
+        panel_note(slot_of(panel::View::Pattern, "record")),
     );
     hold(&mut drive, false);
     let mut seen = Vec::new();
@@ -375,7 +372,7 @@ fn back_cancels_count_in_on_a1() {
                 frame
             }
         };
-        drive.tap(KeyCode::Char('o'), M::NONE);
+        drive.tap(KeyCode::PageDown, M::NONE);
         assert_eq!(drive.app.pads.bank, 1);
         let sound = tone();
         drive.load_pad(16, sound.clone(), "warm-up");
@@ -466,7 +463,7 @@ fn step_edit_names_its_next_step_and_close_control() {
     hold(&mut drive, true);
     cell(
         &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "edit steps")),
+        panel_note(slot_of(panel::View::Pattern, "step")),
     );
     hold(&mut drive, false);
     assert!(drive.app.pattern_view.edit);
@@ -494,17 +491,18 @@ fn the_panel_selects_and_removes_the_second_hit() {
     });
     settle(&mut drive);
     drive.tap(KeyCode::F(5), M::NONE);
+    // One `next hit` cell on P16 goes round the hits of the cell (177).
     let note = |label| panel_note(slot_of(panel::View::Pattern, label));
-    assert_eq!(note("prev hit"), 65);
-    assert_eq!(note("next hit"), 66);
+    let next = note("next hit");
+    let index = usize::from(slot_of(panel::View::Pattern, "next hit") - 1);
     hold(&mut drive, true);
-    assert!(drive.app.panel_snapshot().unwrap().dim[2]);
-    cell(&mut drive, 66);
+    assert!(drive.app.panel_snapshot().unwrap().dim[index]);
+    cell(&mut drive, next);
     assert_eq!(drive.last_notice().text, "Open Step Edit to select a hit.");
-    cell(&mut drive, note("edit steps"));
+    cell(&mut drive, note("step"));
     hold(&mut drive, false);
     assert!(drive.app.pattern_view.edit);
-    assert!(line(&drive).contains("P14/P15 pick"));
+    assert!(line(&drive).contains("P16 next hit"), "{}", line(&drive));
     assert!(line(&drive).chars().count() <= 80);
     let playing_pad = 48;
     assert!(cell(&mut drive, playing_pad).commands().is_empty());
@@ -514,21 +512,25 @@ fn the_panel_selects_and_removes_the_second_hit() {
     );
 
     hold(&mut drive, true);
-    assert!(!drive.app.panel_snapshot().unwrap().dim[2]);
-    cell(&mut drive, 66);
+    assert!(!drive.app.panel_snapshot().unwrap().dim[index]);
+    cell(&mut drive, next);
     let chosen = drive.app.pattern_overview(&drive.keymap);
     assert_eq!(chosen.event_choice, Some((2, 2)));
+    cell(&mut drive, next);
+    let round = drive.app.pattern_overview(&drive.keymap);
+    assert_eq!(round.event_choice, Some((1, 2)), "the next hit goes round");
+    cell(&mut drive, next);
     assert_eq!(chosen.event_velocity, Some(70));
     assert_eq!(chosen.state_label.as_deref(), Some("event 2/2 · vel 70"));
     let wide = drive.app.pattern_overview_at(&drive.keymap, 120);
     assert_eq!(wide.event_choice, Some((2, 2)));
     assert_eq!(wide.event_velocity, Some(70));
-    cell(&mut drive, 65);
+    cell(&mut drive, next);
     assert_eq!(
         drive.app.pattern_overview(&drive.keymap).event_velocity,
         Some(100)
     );
-    cell(&mut drive, 66);
+    cell(&mut drive, next);
     hold(&mut drive, false);
     assert!(
         !cell(&mut drive, playing_pad)
@@ -545,17 +547,15 @@ fn the_panel_selects_and_removes_the_second_hit() {
 /// Scenario "A1 setup names its knobs" (screen-layout).
 #[test]
 fn a1_setup_names_its_knobs() {
+    // No cell opens the setup focus; the mode line names the knobs 3, 4, 6 and 7 (177).
     let mut drive = a1_drive();
-    hold(&mut drive, true);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "A1 setup")),
-    );
-    hold(&mut drive, false);
+    drive.tap(KeyCode::Char('n'), M::NONE);
     assert!(drive.app.pattern_panel.is_some());
+    // A knob 1 turn makes the SMC-PAD the last input; it moves the setup row.
+    turn(&mut drive, 30, 65);
     assert_eq!(
         line(&drive),
-        "A1 SETUP · E1 row · E3 quantize · E4 strength · E5 bars · PAD BANK + 1 close"
+        "A1 SETUP · K3 bars · K4 tempo · K6 quantize · K7 strength · PAD BANK + 1 close"
     );
 }
 
@@ -627,13 +627,6 @@ fn step_edit_and_setup_stay_in_order() {
     drive.tap(KeyCode::Char('n'), M::ALT);
     assert_eq!(drive.last_notice().text, "Close Step Edit first.");
     assert!(drive.app.pattern_panel.is_none());
-    hold(&mut drive, true);
-    assert!(
-        drive.app.panel_snapshot().unwrap().dim
-            [usize::from(slot_of(panel::View::Pattern, "A1 setup") - 1)]
-    );
-    cell(&mut drive, note("A1 setup"));
-    assert_eq!(drive.last_notice().text, "Close Step Edit first.");
     assert!(line(&drive).starts_with("STEP "));
 
     drive.tap(KeyCode::F(1), M::NONE);
@@ -643,7 +636,7 @@ fn step_edit_and_setup_stay_in_order() {
     cell(&mut drive, back);
     assert!(!drive.app.help_open);
     assert!(drive.app.pattern_view.edit);
-    cell(&mut drive, note("clear A1"));
+    cell(&mut drive, note("clear"));
     assert!(matches!(drive.app.ask, Some(Ask::ClearPattern { .. })));
     cell(&mut drive, back);
     assert!(drive.app.ask.is_none());
@@ -664,21 +657,21 @@ fn step_edit_and_setup_stay_in_order() {
     assert!(!drive.app.pattern_view.edit);
     assert!(drive.app.pattern_view.overview);
 
+    drive.tap(KeyCode::Char('n'), M::NONE);
     hold(&mut drive, true);
-    cell(&mut drive, note("A1 setup"));
     assert_eq!(drive.app.pattern_panel, Some(0));
     drive.tap(KeyCode::F(7), M::NONE);
     assert_eq!(drive.last_notice().text, "Close A1 Setup first.");
     assert!(!drive.app.pattern_view.edit);
     assert!(
         drive.app.panel_snapshot().unwrap().dim
-            [usize::from(slot_of(panel::View::Pattern, "edit steps") - 1)]
+            [usize::from(slot_of(panel::View::Pattern, "step") - 1)]
     );
-    cell(&mut drive, note("edit steps"));
+    cell(&mut drive, note("step"));
     assert_eq!(drive.last_notice().text, "Close A1 Setup first.");
     assert!(line(&drive).starts_with("A1 SETUP"));
 
-    cell(&mut drive, note("clear A1"));
+    cell(&mut drive, note("clear"));
     assert!(drive.app.ask.is_some());
     drive.tap(KeyCode::Esc, M::NONE);
     assert!(drive.app.ask.is_none());
@@ -736,7 +729,7 @@ fn p1_stops_the_a1_erase_and_stays_on_a1() {
     hold(&mut drive, true);
     cell(
         &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "erase hits")),
+        panel_note(slot_of(panel::View::Pattern, "erase")),
     );
     hold(&mut drive, false);
     assert!(drive.app.erase_pads);
@@ -782,7 +775,7 @@ fn erasure_in_a_pass_shows_its_state() {
     hold(&mut drive, true);
     cell(
         &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "record A1")),
+        panel_note(slot_of(panel::View::Pattern, "record")),
     );
     hold(&mut drive, false);
     for _ in 0..4096 {
@@ -797,7 +790,7 @@ fn erasure_in_a_pass_shows_its_state() {
             break;
         }
     }
-    let erase = panel_note(slot_of(panel::View::Pattern, "erase hits"));
+    let erase = panel_note(slot_of(panel::View::Pattern, "erase"));
     hold(&mut drive, true);
     cell(&mut drive, erase);
     hold(&mut drive, false);

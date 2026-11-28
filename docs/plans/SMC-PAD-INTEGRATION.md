@@ -143,15 +143,15 @@ Knob 1 moves position. Knobs 2–7 change up to six values on the current page.
 Knob 8 always controls master volume. Change 126 removes acceleration: each detent
 is one step. Check that a slow zoom turn gives a small change.
 
-Change 126: on Pads, knobs 1–7 have no role outside pad edit. In pad edit, LEFT and
-RIGHT select the page. Knobs 7, 5, 3 and 1 change up to four page values in screen order, from top
+Change 179: on Pads and in pad edit, knob 1 selects a pad without sound, and the
+page knobs act with the edit closed too. In pad edit, LEFT and RIGHT select the page. Knobs 7, 5, 3 and 6 change up to four page values in screen order, from top
 to bottom. Give Pattern, FX and Chop their own value pages.
 Remove the global roles for project scroll, tempo and bank selection from knobs 1,
 7 and 8. Use knob 1 for project scroll only in the picker.
 
 Put tempo on the Pattern transport page with swing, quantize and length.
 The A1 actions use P6 `tap` for Tap Tempo. The keyboard uses Alt+B.
-The pattern track moves tap tempo to `B` on the pattern screen (§2.5).
+Tap tempo stays on Alt+B: `B` is a pad key of the left half (176).
 Files, Chop and Settings have no tempo knob.
 While ptsr Note Repeat is on, bank 1 knobs 1–4 use RATE, SWING, TEMPO and LATCH.
 These roles follow the printed labels. Keep this override tied to change 100.
@@ -169,10 +169,10 @@ Also test the allowed cell labels and six-cell width.
 | Page | Knobs 1–2 | Knobs 3–4 | Knobs 5–6 | Knobs 7–8 |
 |---|---|---|---|---|
 | Chop | Cursor · zoom | Slice start · slice end | Region start · region end | Threshold · master |
-| Pad edit TONE | Value 4 · — | Mute group · — | Pitch · — | Volume · master |
-| Pad edit ENV | Value 4 · — | Release · — | Decay · — | Attack · master |
-| Pad edit FILTER | Value 4 · — | Resonance · — | Cutoff · — | Filter · master |
-| Pad edit SOURCE | Value 4 · — | End · — | Start · — | Source · master |
+| Pad edit TONE | Pad · — | Mute group · — | Pitch · — | Volume · master |
+| Pad edit ENV | Pad · — | Release · — | Decay · Hold | Attack · master |
+| Pad edit FILTER | Pad · — | Resonance · — | Cutoff · — | Filter · master |
+| Pad edit SOURCE | Pad · — | End · — | Start · — | Source · master |
 
 Change 126 replaced the pad page pairs. A page lists its values in one column, so
 the left knob column follows that column from top to bottom.
@@ -254,7 +254,8 @@ It uses the same model as the keyboard.
 - **Pads:** the pads play sounds. In step edit, the pads are steps or sounds, as on the keyboard.
   Step edit is a latched mode with its badge. P1 Back ends it.
 - **Actions view:** `step`, `steps / sounds`, `grid -` and `grid +` (one row), `record`,
-  `erase`, `clear`, `tap`, `metro` and `rows`. Setup has no cell, because the knobs change it.
+  `erase`, `clear`, `tap`, `metro`, `rows`, `next hit` and `count-in`. Setup has no cell, because the knobs change it.
+  `steps / sounds` is grey outside Step Edit. `next hit` selects the next hit of a cell in Step Edit.
 - **LEFT / RIGHT:** bar pages.
 - **Knobs, bank 1, in pairs on one row:**
 
@@ -265,11 +266,10 @@ It uses the same model as the keyboard.
 | Second | 3 Bars | 4 Tempo |
 | Bottom | 1 Step position | 2 Row |
 
-In pads = steps, knob 2 selects the row (owner default, 2026-11-27).
+In Step Edit, knob 2 selects the row (owner default, 2026-11-27). Outside Step Edit,
+knobs 1 and 2 both select the row.
 
-Count-in has a keyboard path on the setup line, but no knob and no cell in the list above.
-The reach test fails without a controller path. The `pattern-smc` design adds a `count-in`
-cell in a free place of the actions view, or gives another path.
+Count-in stays at one bar (owner decision, 2026-11-28). The `count-in` cell only shows «1 bar».
 
 Write six full routes in `docs/CONTROLLER-PATHS.md` for the keyboard and the SMC-PAD.
 The routes are: record a beat, write four kicks, add a ghost snare, delete a hit,

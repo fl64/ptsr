@@ -148,8 +148,8 @@ fn erase_hits_during_the_count_in_is_grey() {
     drive.app.pattern_view.overview = true;
     drive.frame();
     hold(&mut drive, true);
-    assert!(!looks(&drive).dim[at(Pattern, "erase hits")], "A1 has hits");
-    cell(&mut drive, panel_note(slot_of(Pattern, "record A1")));
+    assert!(!looks(&drive).dim[at(Pattern, "erase")], "A1 has hits");
+    cell(&mut drive, panel_note(slot_of(Pattern, "record")));
     let mut count_in = false;
     for _ in 0..64 {
         drive.app.flush_audio();
@@ -167,12 +167,12 @@ fn erase_hits_during_the_count_in_is_grey() {
     assert!(count_in, "the count-in runs");
     hold(&mut drive, true);
     let panel = looks(&drive);
-    assert!(panel.dim[at(Pattern, "erase hits")]);
-    assert!(panel.dim[at(Pattern, "edit steps")]);
-    cell(&mut drive, panel_note(slot_of(Pattern, "erase hits")));
+    assert!(panel.dim[at(Pattern, "erase")]);
+    assert!(panel.dim[at(Pattern, "step")]);
+    cell(&mut drive, panel_note(slot_of(Pattern, "erase")));
     assert_eq!(drive.last_notice().text, "wait for the count-in");
     assert!(!drive.app.erase_pads);
-    cell(&mut drive, panel_note(slot_of(Pattern, "edit steps")));
+    cell(&mut drive, panel_note(slot_of(Pattern, "step")));
     assert_eq!(drive.last_notice().text, "wait for the count-in");
     assert!(!drive.app.pattern_view.edit);
 }
@@ -188,7 +188,7 @@ fn p6_and_f7_can_add_the_first_a1_step() {
             if keyboard {
                 drive.tap(KeyCode::F(7), M::NONE);
             } else {
-                labelled_cell(drive, Pattern, "edit steps");
+                labelled_cell(drive, Pattern, "step");
             }
         };
         assert!(drive.app.pads.pattern.is_none());
@@ -200,10 +200,13 @@ fn p6_and_f7_can_add_the_first_a1_step() {
         drive.tap(KeyCode::Char('n'), M::ALT);
         assert!(drive.app.pads.pattern.as_ref().unwrap().hits.is_empty());
         hold(&mut drive, true);
-        assert!(!looks(&drive).dim[at(Pattern, "edit steps")]);
+        assert!(!looks(&drive).dim[at(Pattern, "step")]);
         hold(&mut drive, false);
         toggle(&mut drive);
         assert!(drive.app.pattern_view.edit);
+        // pads = sounds adds a step without a pad sound; pads = steps sounds the row
+        drive.tap(KeyCode::Tab, M::NONE);
+        assert!(!drive.app.pattern_view.pads_steps);
 
         let frame = if keyboard {
             drive.tap(KeyCode::Char('1'), M::NONE)
@@ -229,6 +232,7 @@ fn p6_and_f7_can_add_the_first_a1_step() {
 }
 
 /// Scenario "A1 keeps the chosen step through edit and Undo".
+/// Scenario "Editor entry keys keep the overview route".
 #[test]
 fn a1_keeps_the_chosen_step_through_edit_and_undo() {
     use panel::View::Pattern;
@@ -243,22 +247,21 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
             hits: Vec::new(),
         });
         drive.tap(KeyCode::F(5), M::NONE);
-        let step = |drive: &mut Drive| {
-            if keyboard {
-                drive.tap(KeyCode::Right, M::NONE);
-            } else {
-                turn(drive, 30, 65);
+        if keyboard {
+            let step = |drive: &mut Drive| drive.tap(KeyCode::Right, M::NONE);
+            for _ in 0..15 {
+                step(&mut drive);
             }
-        };
-        for _ in 0..15 {
+            assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(15));
+            drive.tap(KeyCode::F(1), M::NONE);
             step(&mut drive);
+            assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(15));
+            drive.tap(KeyCode::F(1), M::NONE);
+            step(&mut drive);
+        } else {
+            // Outside Step Edit knob 1 selects rows (175); RIGHT chooses the next bar.
+            list_button(&mut drive, true);
         }
-        assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(15));
-        drive.tap(KeyCode::F(1), M::NONE);
-        step(&mut drive);
-        assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(15));
-        drive.tap(KeyCode::F(1), M::NONE);
-        step(&mut drive);
         for width in [80, 120] {
             let view = drive.app.pattern_overview_at(&drive.keymap, width);
             assert_eq!(view.cursor, Some(16));
@@ -270,19 +273,30 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
         }
 
         let hit = if keyboard {
-            drive.tap(KeyCode::F(7), M::NONE);
+            drive.tap(KeyCode::Enter, M::NONE);
             drive.tap(KeyCode::Char('1'), M::NONE)
         } else {
-            labelled_cell(&mut drive, Pattern, "edit steps");
+            labelled_cell(&mut drive, Pattern, "step");
             cell(&mut drive, 48)
         };
         assert!(drive.app.pattern_view.edit);
         assert_eq!(drive.app.pattern_view.cursor_cell, 16);
-        assert!(
-            !hit.commands()
-                .iter()
-                .any(|command| matches!(command, Command::PadPress { .. }))
-        );
+        // pads = steps: pad 1 is the first step of the page, and the new step sounds the
+        // row once with the velocity of the hit
+        let presses: Vec<_> = hit
+            .commands()
+            .iter()
+            .filter_map(|command| match command {
+                Command::PadPress { pad, velocity } => Some((*pad, *velocity)),
+                _ => None,
+            })
+            .collect();
+        let velocity = if keyboard {
+            80.0 / 127.0
+        } else {
+            100.0 / 127.0
+        };
+        assert_eq!(presses, [(0, velocity)], "keyboard {keyboard}");
         let notice = drive.last_notice();
         assert!(notice.text.contains("step 17: added one hit"), "{notice:?}");
         assert!(notice.text.contains("Kick"), "{notice:?}");
@@ -418,10 +432,10 @@ fn loop_play_shows_its_state_at_80x26() {
     }
     let mut drive = reach_drive_from(hold_drive(), Pattern, tone());
     hold(&mut drive, true);
-    let empty = at(Pattern, "hide empty");
-    assert_eq!(looks(&drive).states[empty], Some("hidden"));
-    cell(&mut drive, panel_note(slot_of(Pattern, "hide empty")));
-    assert_eq!(looks(&drive).states[empty], Some("shown"));
+    let empty = at(Pattern, "rows");
+    assert_eq!(looks(&drive).states[empty], Some("used"));
+    cell(&mut drive, panel_note(slot_of(Pattern, "rows")));
+    assert_eq!(looks(&drive).states[empty], Some("all"));
     let mut drive = reach_drive_from(hold_drive(), Files, tone());
     hold(&mut drive, true);
     let listen = at(Files, "listen file");
@@ -436,7 +450,7 @@ fn loop_play_shows_its_state_at_80x26() {
 #[test]
 fn every_state_cell_shows_one_of_its_states() {
     use panel::View::{Chop, ChopEdit, Files, PadEdit, Pads, Pattern};
-    let table: [(panel::View, &str, &[&str]); 14] = [
+    let table: [(panel::View, &str, &[&str]); 15] = [
         (Chop, "play range", &["to end", "to cut", "slice"]),
         (Chop, "loop play", &["on", "off"]),
         (Chop, "cursor step", &["even", "hits", "cuts"]),
@@ -448,7 +462,8 @@ fn every_state_cell_shows_one_of_its_states() {
         (PadEdit, "play mode", &["1 shot", "gate"]),
         (PadEdit, "pitch gate", &["on", "off"]),
         (PadEdit, "pin sample", &["on", "off"]),
-        (Pattern, "hide empty", &["shown", "hidden"]),
+        (Pattern, "rows", &["all", "used"]),
+        (Pattern, "count-in", &["1 bar"]),
         (Files, "listen file", &["on", "off"]),
         (Files, "star folder", &["on", "off"]),
     ];

@@ -9,6 +9,25 @@ struct F1Paint {
     lines: Vec<ratatui::text::Line<'static>>,
     start: usize,
     caption: bool,
+    columns: usize,
+}
+
+/// F1 opens on THIS SCREEN; KEYS is the next tab (178).
+fn f1_keys(drive: &mut Drive) {
+    drive.tap(KeyCode::Tab, M::NONE);
+    assert_eq!(drive.app.help_overlay.page, crate::help::Page::Help);
+}
+
+/// From KEYS back over THIS SCREEN to MESSAGES.
+fn f1_keys_to_messages(drive: &mut Drive) {
+    drive.tap(KeyCode::BackTab, M::SHIFT);
+    drive.tap(KeyCode::BackTab, M::SHIFT);
+}
+
+/// From MESSAGES over THIS SCREEN to KEYS.
+fn f1_messages_to_keys(drive: &mut Drive) {
+    drive.tap(KeyCode::Tab, M::NONE);
+    drive.tap(KeyCode::Tab, M::NONE);
 }
 
 fn f1_pages_key(
@@ -38,11 +57,13 @@ fn f1_pages_frame(
     use ratatui::{Terminal, backend::TestBackend};
     let app = &mut drive.app;
     app.resize_help(size.0, size.1);
-    let rows = app.full_help_recording_keys(&drive.keymap, kitty, state);
+    let rows = app.help_page_rows(&drive.keymap, kitty, state);
     app.prepare_key_help(&drive.keymap, &rows, state);
-    let start = app.help_overlay.keys_scroll;
+    let start = app.help_overlay.page_scroll();
     let caption = app.help_overlay.caption.is_some();
-    let lines = tui::help_key_lines(&rows, size.0 - 2);
+    let tasks = app.help_overlay.page == crate::help::Page::Tasks;
+    let columns = tui::help_key_layout(&rows, size.0 - 2, tasks).1;
+    let lines = tui::help_key_lines(&rows, column_width(size.0 - 2, columns));
     // F1 covers the body. Input still uses the actual App screen and ownership.
     let pads = pads_view(&mut app.pads, None, None, vec![], None, app.rate);
     let screen = tui::Screen::Pads(app.mark_pads_recording(pads, state));
@@ -80,7 +101,12 @@ fn f1_pages_frame(
         lines,
         start,
         caption,
+        columns,
     }
+}
+
+fn column_width(width: u16, columns: usize) -> u16 {
+    if columns == 2 { (width - 1) / 2 } else { width }
 }
 
 fn f1_pages_live(drive: &mut Drive, size: (u16, u16), kitty: bool) -> F1Paint {
@@ -106,18 +132,20 @@ fn f1_pages_visit(drive: &mut Drive, size: (u16, u16), kitty: bool, next: (KeyCo
     let mut frame = first;
     for _ in 0..100 {
         let height = tui::help_page_height(size.1, frame.caption);
-        for row in 0..height {
+        let width = column_width(size.0 - 2, frame.columns);
+        for row in 0..height * frame.columns {
             let index = frame.start + row;
             if index >= frame.lines.len() {
                 break;
             }
-            let area = Rect::new(0, 0, size.0 - 2, 1);
+            let area = Rect::new(0, 0, width, 1);
             let mut expected = Buffer::empty(area);
             Paragraph::new(frame.lines[index].clone()).render(area, &mut expected);
-            let y = 2 + u16::from(frame.caption) + row as u16;
-            for x in 0..size.0 - 2 {
+            let y = 2 + u16::from(frame.caption) + (row % height) as u16;
+            let left = 1 + (row / height) as u16 * (width + 1);
+            for x in 0..width {
                 assert_eq!(
-                    frame.buffer[(x + 1, y)].symbol(),
+                    frame.buffer[(x + left, y)].symbol(),
                     expected[(x, 0)].symbol(),
                     "{:?} {size:?} line {index}, cell {x}",
                     drive.app.screen
@@ -146,7 +174,7 @@ fn f1_pages_visit(drive: &mut Drive, size: (u16, u16), kitty: bool, next: (KeyCo
         frame
             .lines
             .len()
-            .saturating_sub(tui::help_page_height(size.1, frame.caption))
+            .saturating_sub(tui::help_page_height(size.1, frame.caption) * frame.columns)
     );
 }
 
@@ -239,6 +267,7 @@ fn f1_pages_all_key_table_rows_are_visible_with_owner_keys_and_fallbacks() {
                         KeyEventKind::Release,
                         kitty,
                     );
+                    f1_keys(&mut drive);
                     let before = drive.seen();
                     f1_pages_visit(&mut drive, size, kitty, next);
                     assert_eq!(drive.seen(), before);
@@ -263,10 +292,9 @@ fn f1_pages_all_key_table_rows_are_visible_with_owner_keys_and_fallbacks() {
                     assert!(changed.start < frame.start);
                     assert_eq!(
                         changed.start,
-                        changed
-                            .lines
-                            .len()
-                            .saturating_sub(tui::help_page_height(size.1, changed.caption))
+                        changed.lines.len().saturating_sub(
+                            tui::help_page_height(size.1, changed.caption) * changed.columns
+                        )
                     );
                 }
             }
@@ -321,6 +349,7 @@ fn f1_pages_keyboard_repeats_removals_and_edit_keys_keep_banks_and_pad_releases(
                     kitty,
                 );
                 drive.tap(KeyCode::F(1), M::NONE);
+                f1_keys(&mut drive);
                 let frame = f1_pages_live(&mut drive, (80, 26), kitty);
                 assert_eq!(frame.start, 0);
                 let maximum = frame.lines.len().saturating_sub(18);
@@ -425,7 +454,7 @@ fn f1_pages_keyboard_repeats_removals_and_edit_keys_keep_banks_and_pad_releases(
                     assert_eq!(drive.app.pads.bank, 1);
                 }
                 let position = drive.app.help_overlay.keys_scroll;
-                drive.tap(KeyCode::Tab, M::NONE);
+                f1_keys_to_messages(&mut drive);
                 assert!(drive.app.help_overlay.messages());
                 f1_pages_key(
                     &mut drive,
@@ -452,6 +481,7 @@ fn f1_pages_first_frame_keeps_order_tabs_and_close_without_stale_requests() {
             drive.app.goto(screen);
             let before = drive.seen();
             drive.registry_command(source, KeyCode::F(1), M::NONE, 92);
+            f1_keys(&mut drive);
             for (code, number) in [
                 (KeyCode::PageDown, 91),
                 (KeyCode::PageDown, 91),
@@ -472,12 +502,13 @@ fn f1_pages_first_frame_keeps_order_tabs_and_close_without_stale_requests() {
             assert_eq!(drive.seen(), before);
             drive.registry_command(source, KeyCode::F(1), M::NONE, 92);
             drive.registry_command(source, KeyCode::F(1), M::NONE, 92);
+            f1_keys(&mut drive);
             drive.registry_command(source, KeyCode::PageDown, M::ALT, 91);
-            drive.tap(KeyCode::Tab, M::NONE);
             let frame = f1_pages_live(&mut drive, (80, 26), true);
+            f1_keys_to_messages(&mut drive);
             assert!(drive.app.help_overlay.messages());
             assert_eq!(frame.start, 19.min(frame.lines.len().saturating_sub(19)));
-            drive.tap(KeyCode::Tab, M::NONE);
+            f1_messages_to_keys(&mut drive);
             assert_eq!(drive.app.help_overlay.keys_scroll, frame.start);
             drive.registry_command(source, KeyCode::F(1), M::NONE, 92);
             drive.registry_command(source, KeyCode::F(1), M::NONE, 92);
@@ -536,6 +567,7 @@ fn f1_pages_learned_notes_and_cc_keep_blockers_and_original_releases() {
             assert_eq!(drive.seen(), before);
             drive.registry_command(source, KeyCode::Null, M::NONE, 92);
             assert!(drive.app.help_open);
+            f1_keys(&mut drive);
             let frame = f1_pages_live(&mut drive, (80, 26), true);
             let maximum = frame.lines.len().saturating_sub(19);
             let previous = 38.min(maximum).saturating_sub(19);
@@ -553,7 +585,7 @@ fn f1_pages_learned_notes_and_cc_keep_blockers_and_original_releases() {
                 );
             }
             assert_eq!(drive.seen(), before);
-            drive.tap(KeyCode::Tab, M::NONE);
+            f1_keys_to_messages(&mut drive);
             drive.registry_command(source, KeyCode::Null, M::NONE, 91);
             assert!(drive.app.help_overlay.messages());
             assert_eq!(drive.app.help_overlay.keys_scroll, previous);
@@ -581,6 +613,7 @@ fn f1_pages_learned_notes_and_cc_keep_blockers_and_original_releases() {
             );
             drive.pad_press(source, 0);
             drive.tap(KeyCode::F(1), M::NONE);
+            f1_keys(&mut drive);
             f1_pages_live(&mut drive, (80, 26), true);
             drive.registry_command(source, KeyCode::Null, M::NONE, 91);
             assert_eq!(drive.app.help_overlay.keys_scroll, 19);
@@ -762,6 +795,7 @@ fn f1_pages_captions_follow_one_accepted_snapshot_on_both_tabs() {
 fn f1_pages_resize_content_and_tabs_clamp_without_editing_work() {
     let mut drive = app_capture_drive(vec![]);
     drive.tap(KeyCode::F(1), M::NONE);
+    f1_keys(&mut drive);
     for index in 0..50 {
         drive.app.post_system_notice(
             Level::Info,
@@ -776,17 +810,17 @@ fn f1_pages_resize_content_and_tabs_clamp_without_editing_work() {
     let narrow = drive.app.help_overlay.keys_scroll;
     let frame = f1_pages_live(&mut drive, (120, 40), true);
     assert!(frame.start < narrow);
-    assert_eq!(frame.start, frame.lines.len() - 33);
+    assert_eq!(frame.start, frame.lines.len() - 33 * frame.columns);
     let wide = frame.start;
-    drive.tap(KeyCode::Tab, M::NONE);
+    f1_keys_to_messages(&mut drive);
     let frame = f1_pages_live(&mut drive, (80, 26), true);
     assert!(f1_pages_row(&frame, 1).contains("[MESSAGES]"));
     drive.tap(KeyCode::PageDown, M::NONE);
     let messages = drive.app.help_overlay.scroll;
     assert_eq!(messages, 19);
     assert_eq!(drive.app.help_overlay.keys_scroll, wide);
-    // back to Help: Tab goes on to Controller now
-    drive.tap(KeyCode::BackTab, M::SHIFT);
+    // back to KEYS over THIS SCREEN
+    f1_messages_to_keys(&mut drive);
     assert_eq!(drive.app.help_overlay.page, crate::help::Page::Help);
     assert_eq!(drive.app.help_overlay.keys_scroll, wide);
     assert_eq!(drive.app.help_overlay.scroll, messages);
@@ -875,7 +909,6 @@ fn pattern_panel_keyboard_edits_only_the_shown_setting_on_every_screen() {
             drive.app.pads.selected = 3;
             let before = drive.app.before();
             let chop = drive.app.chop.as_ref().unwrap().saved();
-            let page = drive.app.pads.page().0;
             let settings = (drive.app.settings_row, drive.app.settings_tab);
             drive.tap(KeyCode::Char('n'), M::ALT);
             assert_eq!(drive.app.pattern_panel, Some(0));
@@ -909,10 +942,10 @@ fn pattern_panel_keyboard_edits_only_the_shown_setting_on_every_screen() {
             assert!(drive.app.current_value_at(Instant::now()).is_none());
             drive.tap(close.0, close.1);
             assert!(drive.app.pattern_panel.is_none());
-            assert_eq!(drive.app.screen, screen);
+            // Setup lives on the Pattern screen; closing it keeps that screen (175).
+            assert_eq!(drive.app.screen, Screen::Pads, "{screen:?}");
+            assert!(drive.app.pattern_view.overview, "{screen:?}");
             assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (7, 3));
-            assert!(drive.app.edit);
-            assert_eq!(drive.app.pads.page().0, page);
             assert_eq!((drive.app.settings_row, drive.app.settings_tab), settings);
             assert_eq!(drive.app.chop.as_ref().unwrap().saved(), chop);
             assert_eq!(drive.app.pads.pattern.as_ref().unwrap().hits, raw);
@@ -955,7 +988,7 @@ fn pattern_panel_raw_buttons_require_controls_and_keep_releases_silent() {
             assert_eq!(drive.app.pads.pattern.as_ref().unwrap().bars, 2);
             drive.registry_command(source, KeyCode::Null, M::NONE, 90);
             assert!(drive.app.pattern_panel.is_none());
-            assert_eq!(drive.app.screen, screen);
+            assert!(drive.app.pattern_view.overview, "{screen:?}");
             assert!(drive.app.pads.pattern.as_ref().unwrap().hits.is_empty());
             assert!(drive.app.history.is_empty());
         }
@@ -1356,10 +1389,11 @@ fn pattern_panel_all_commands_confirm_clear_restart_and_execute_on_every_screen(
             assert_eq!((p.quantize.as_str(), p.strength), ("1/16", 100));
             assert!(p.hits.is_empty());
             assert!(drive.app.history.is_empty());
-            assert_eq!(drive.app.screen, screen);
+            assert!(drive.app.pattern_view.overview, "{screen:?}");
             assert!(drive.app.recording.is_none());
             assert_eq!(drive.app.learned, expected);
             drive.tap(KeyCode::F(1), M::NONE);
+            f1_keys(&mut drive);
             let frame = f1_pages_live(&mut drive, (80, 26), true);
             assert!(drive.app.help_open);
             drive.registry_command(source, KeyCode::Null, M::NONE, 99);
@@ -7606,7 +7640,7 @@ fn global_pattern_undo_refuses_a_newer_swap_until_normal_undo_restores_addresses
                 .front()
                 .unwrap()
                 .text
-                .contains("normal Undo first")
+                .contains("the newer swap comes first")
         );
         completed_pass_undo(&mut drive, source);
         assert_eq!(drive.app.history.len(), 1);
@@ -8363,7 +8397,8 @@ fn complete_recording_keys_use_real_layout_events_and_do_not_retoggle_on_repeat_
                     record_controls_idle(&mut drive);
                     assert!(drive.app.pads.pattern.as_ref().unwrap().hits.is_empty());
                     assert!(drive.app.history.is_empty());
-                    assert_eq!(drive.app.screen, screen);
+                    // Alt+N opens the Pattern screen from any screen (175).
+                    assert!(drive.app.screen == screen || drive.app.pattern_view.overview);
                     assert!(drive.app.recording.is_none());
                 }
             }
@@ -10562,10 +10597,15 @@ fn pitch_gate_feedback_preserves_parameter_pages() {
                                 .iter()
                                 .any(|(keys, text)| keys == "Alt+G" && text.contains("PG"))
                         );
+                        // KEYS points to the recipe details; the details are its `more` line (178).
                         assert!(
                             help.iter()
-                                .any(|(_, text)| text
-                                    .contains("linked slices with pitch above zero"))
+                                .any(|(keys, text)| keys == "details"
+                                    && text.contains("Set up a pad"))
+                        );
+                        assert!(
+                            pitch_gate_more(&mut drive)
+                                .contains("linked slices with pitch above zero")
                         );
                         assert!(help.iter().any(|(keys, text)| keys == "Recorded pads" && text.contains("100")));
                         assert_eq!(drive.app.pads.page().0, pads::page_names()[page]);
@@ -10856,13 +10896,14 @@ fn pitch_gate_help_explains_an_inaudible_manual_toggle() {
                         .iter()
                         .any(|(key, text)| key == "Alt+G" && text.contains("PG"))
                 );
+                let more = pitch_gate_more(&mut drive);
                 for text in [
-                    "Only A1 notes: linked slices with pitch above zero.",
+                    "pattern notes only: linked slices with pitch above zero.",
                     "Manual hits and previews stay unchanged.",
-                    "Cut at the next grid line, even an empty step.",
+                    "next grid line, even an empty step.",
                     "Quantize Off uses 1/16.",
                 ] {
-                    assert!(help.iter().any(|(_, row)| row.contains(text)), "{help:?}");
+                    assert!(more.contains(text), "{more}");
                 }
                 assert!(
                     help.iter()
@@ -12911,7 +12952,10 @@ fn pattern_keys_follow_the_effective_binding() {
             .find(|(_, text)| text == "pattern keys")
             .cloned()
     };
-    assert_eq!(shown(&drive), Some(("Alt N".into(), "pattern keys".into())));
+    assert_eq!(
+        shown(&drive),
+        Some(("Alt N/N".into(), "pattern keys".into()))
+    );
     assert!(
         drive
             .app
@@ -12923,10 +12967,14 @@ fn pattern_keys_follow_the_effective_binding() {
         .keymap
         .overlay("[global]\n'Alt+N' = 'none'\n'Alt+U' = 'pattern.controls'\n")
         .unwrap();
-    assert_eq!(shown(&drive), Some(("Alt U".into(), "pattern keys".into())));
+    // N stays bound on Pads (175), so help lists it next to the owner key.
+    assert_eq!(
+        shown(&drive),
+        Some(("Alt U/N".into(), "pattern keys".into()))
+    );
     drive
         .keymap
-        .overlay("[global]\n'Alt+U' = 'none'\n")
+        .overlay("[global]\n'Alt+U' = 'none'\n[screens.pads]\nN = 'none'\n")
         .unwrap();
     assert_eq!(shown(&drive), None);
     let info = action_info("screen.pattern");
@@ -12993,4 +13041,97 @@ fn the_pad_edit_help_comes_first() {
         true,
     );
     assert_eq!(groups[0].name, "PATTERN");
+}
+
+/// Opens F1 on Pads, selects "Set up a pad" and opens its `more` line, then closes F1.
+fn pitch_gate_more(drive: &mut Drive) -> String {
+    let was_open = drive.app.help_open;
+    if !was_open {
+        drive.tap(KeyCode::F(1), M::NONE);
+    }
+    let index = drive
+        .app
+        .recipes()
+        .iter()
+        .position(|recipe| recipe.title == "Set up a pad")
+        .unwrap();
+    for _ in 0..index {
+        drive.tap(KeyCode::Down, M::NONE);
+    }
+    drive.tap(KeyCode::Enter, M::NONE);
+    let rows = drive.app.task_rows(&drive.keymap);
+    drive.tap(KeyCode::Enter, M::NONE);
+    if !was_open {
+        drive.tap(KeyCode::Esc, M::NONE);
+    }
+    rows.iter()
+        .filter(|(key, _)| key == "more")
+        .map(|(_, text)| text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Scenario "One Undo history covers passes and steps".
+#[test]
+fn one_undo_history_covers_passes_and_steps() {
+    let mut drive = app_capture_drive(vec![]);
+    app_capture_sound(
+        &mut drive,
+        0,
+        Arc::new(Sample::mono(vec![0.02; 1024])),
+        false,
+    );
+    swap_routes(&mut drive, Source::Keyboard);
+    let empty = drive.app.pads.pattern.clone();
+    app_capture_start(&mut drive, 1);
+    drive.pad_press(Source::Keyboard, 0);
+    app_capture_frames(&mut drive, 128);
+    drive.pad_release(Source::Keyboard, 0);
+    app_capture_finish(&mut drive, 1);
+    let passed = drive.app.pads.pattern.clone();
+    assert_ne!(passed, empty, "the pass wrote a hit");
+    drive.app.goto(Screen::Pads);
+    drive.tap(KeyCode::F(5), M::NONE);
+    drive.tap(KeyCode::Enter, M::NONE);
+    // pads = steps: the second pad key writes step 2 of the selected row.
+    drive.tap(KeyCode::Char('2'), M::NONE);
+    let stepped = drive.app.pads.pattern.clone();
+    assert_ne!(stepped, passed, "the step wrote a hit");
+    drive.tap(KeyCode::Enter, M::NONE);
+    drive.tap(KeyCode::Backspace, M::CONTROL);
+    drive.tap(KeyCode::Enter, M::NONE);
+    let cleared = drive.app.pads.pattern.clone();
+    assert!(
+        cleared.as_ref().unwrap().hits.is_empty(),
+        "the row clear took both hits"
+    );
+    for expected in [&stepped, &passed, &empty] {
+        drive.tap(KeyCode::Char('z'), M::CONTROL);
+        app_capture_frames(&mut drive, 0);
+        assert_eq!(
+            &drive.app.pads.pattern, expected,
+            "Ctrl+Z goes back in time order"
+        );
+    }
+    drive.tap(KeyCode::Char('y'), M::CONTROL);
+    app_capture_frames(&mut drive, 0);
+    assert_eq!(
+        drive.app.pads.pattern, passed,
+        "Ctrl+Y brings the pass back"
+    );
+
+    // A newer pad swap blocks an older pass: the notice names the swap.
+    drive.tap(KeyCode::F(2), M::NONE);
+    drive.registry_command(Source::Keyboard, KeyCode::Char('x'), M::CONTROL, 110);
+    drive.pad_press(Source::Keyboard, 15);
+    drive.pad_release(Source::Keyboard, 15);
+    drive.tap(KeyCode::Char('z'), M::ALT);
+    assert!(
+        drive
+            .last_notice()
+            .text
+            .contains("the newer swap comes first"),
+        "{}",
+        drive.last_notice().text
+    );
 }

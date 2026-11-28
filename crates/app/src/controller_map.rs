@@ -124,7 +124,7 @@ impl App {
             let action = profile.control_action_context(
                 self.screen,
                 self.edit_keys(),
-                self.pattern_panel.is_some(),
+                self.pattern_knobs(),
                 &format!("c{}", index + 1),
             )?;
             (action != "panel.cell").then(|| input::short_label(action).to_string())
@@ -143,7 +143,7 @@ impl App {
         let action = device.profile.control_action_context(
             self.screen,
             self.edit_keys(),
-            self.pattern_panel.is_some(),
+            self.pattern_knobs(),
             &name,
         )?;
         if action != "panel.cell" {
@@ -397,10 +397,21 @@ impl App {
             ("Paths", "Folder", "folder")
         } else if self.pattern_panel.is_some() {
             ("Transport", "Page", "param")
+        } else if self.pattern_knobs() {
+            // Outside Step Edit, knob 1 selects the pad row (175); in Step Edit, the step.
+            (
+                "Pattern",
+                "Bar",
+                if self.pattern_view.edit {
+                    "step"
+                } else {
+                    "row"
+                },
+            )
         } else {
             match self.panel_view() {
-                View::Pads => (self.pads.page().0, "Bank", ""),
-                View::PadEdit => (self.pads.page().0, "Page", "param"),
+                View::Pads => (self.pads.page().0, "Bank", "pad"),
+                View::PadEdit => (self.pads.page().0, "Page", "pad"),
                 View::Pattern => ("Pattern", "Bar", "step"),
                 // before an assign LEFT and RIGHT turn the slice pages (F18)
                 View::Chop | View::ChopEdit if self.slice_keys_shown() => {
@@ -418,13 +429,16 @@ impl App {
         match action {
             Some("smc.position") => match self.smc_context().2 {
                 "" => ("-", false),
-                "param" if self.screen == input::Screen::Pads && self.edit => {
-                    let (label, param) = self.smc_page_role(1).unwrap_or(("-", None));
-                    (label, param.is_some())
-                }
                 position => (position, true),
             },
             Some("master.volume") => ("master", true),
+            // The Pattern screen names each knob with one plain word (177).
+            Some("pattern.row") => ("row", true),
+            Some("pattern.view") => ("grid", true),
+            Some("pattern.bars") if self.pattern_knobs() => ("bars", true),
+            Some("transport.tempo") if self.pattern_knobs() => ("tempo", true),
+            Some("pattern.quantize") if self.pattern_knobs() => ("quantize", true),
+            Some("pattern.strength") if self.pattern_knobs() => ("strength", true),
             Some("settings.row") if self.path_picker.is_some() => ("folder", name == "e1"),
             Some("settings.row") => (
                 "row",
@@ -444,7 +458,6 @@ impl App {
                     .unwrap_or_else(|| (input::short_label(action), false));
                 (label, !unavailable)
             }
-            None if name == "e6" && self.pattern_panel.is_some() => ("swing", false),
             None => ("-", false),
         }
     }
@@ -457,13 +470,16 @@ impl App {
         let purpose = match action {
             Some("smc.position") => match self.smc_context().2 {
                 "" => short,
-                "param" if self.screen == input::Screen::Pads && self.edit => short,
+                "pad" => "select a pad without sound",
                 "step" => "select a step in the row",
+                "row" if self.pattern_view.overview => "select a pad row",
                 "select" => "select a project",
                 "param" => "select a parameter",
                 position => position,
             },
             Some("settings.row") if short == "folder" => "select a folder",
+            Some("pattern.row") => "select a pad row",
+            Some("pattern.view") => "change the view grid",
             Some("chop.region_start_pos") => "trim start",
             Some("chop.region_end_pos") => "trim end",
             Some("chop.threshold") => "hit level",
@@ -522,9 +538,8 @@ impl App {
             .find(|profile| profile.name == "SMC-PAD")
             .filter(|_| connected)?;
         let edit = self.edit_keys();
-        let action = |name| {
-            profile.control_action_context(self.screen, edit, self.pattern_panel.is_some(), name)
-        };
+        let action =
+            |name| profile.control_action_context(self.screen, edit, self.pattern_knobs(), name);
         let (page, list, _) = self.smc_context();
         // A visible panel takes LEFT and RIGHT for its views (127); the hint says so (134).
         let (page, list) = if self.panel.visible()
@@ -664,7 +679,7 @@ impl App {
         let profile = &devices[index].profile;
         let edit = self.edit_keys();
         let action = |name: &str| {
-            profile.control_action_context(self.screen, edit, self.pattern_panel.is_some(), name)
+            profile.control_action_context(self.screen, edit, self.pattern_knobs(), name)
         };
         let panel_role = |name: &str| {
             let cell = name.strip_prefix('c')?.parse::<u8>().ok()?;

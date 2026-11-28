@@ -132,7 +132,14 @@ impl App {
         }
         if self.pattern_view.edit {
             let close = self.panel_close_words(smc, "Open panel, P1 close");
-            let choice = if smc { " · P14/P15 pick" } else { "" };
+            // One P16 cell goes round the hits of a cell (177).
+            let several =
+                self.pattern_view.selected_event.is_some() || self.pattern_view_cell_hits() > 1;
+            let choice = if smc && several {
+                " · P16 next hit"
+            } else {
+                ""
+            };
             return Some(format!(
                 "STEP {} · hit a pad to add or remove{choice} · {close}",
                 self.pattern_view.cursor_cell + 1
@@ -141,7 +148,7 @@ impl App {
         if self.pattern_panel.is_some() {
             let close = self.panel_close_words(smc, "Open panel, P1 close");
             let controls = if smc && self.smc_knobs_ready() {
-                "E1 row · E3 quantize · E4 strength · E5 bars"
+                "K3 bars · K4 tempo · K6 quantize · K7 strength"
             } else if smc {
                 "use the keys below"
             } else {
@@ -159,12 +166,8 @@ impl App {
         }
         if smc && self.pattern_view.overview && self.pads.pattern.is_none() && !self.panel.visible()
         {
-            let setup = if self.smc_panel_hold_available() {
-                "PAD BANK + P11 setup"
-            } else {
-                "Open panel, P11 setup"
-            };
-            return Some(format!("No A1 · {setup}"));
+            // RECORD makes the first pattern; no cell opens the setup (177).
+            return Some("No pattern · RECORD record".into());
         }
         (smc && self.panel.visible()).then(|| "STOP twice · stop all sound".into())
     }

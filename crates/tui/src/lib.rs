@@ -31,12 +31,12 @@ use fx::draw as fx;
 #[cfg(test)]
 use help::help_lines;
 use help::{
-    controller, full_help, full_help_paged, help_lines_at, message_history,
-    message_history_caption, question, question_area,
+    controller, full_help, help_lines_at, message_history, message_history_caption, question,
+    question_area,
 };
 pub use help::{
-    controller_fits, controller_list_rows, help_dropped, help_key_lines, help_page_height,
-    help_rows, message_lines, messages_page_height,
+    controller_fits, controller_list_rows, help_dropped, help_key_layout, help_key_lines,
+    help_page_height, help_rows, message_lines, messages_page_height,
 };
 pub use kitty::{Shown, WaveImage, is_graphics_ack};
 use pads::draw as pads;
@@ -596,6 +596,8 @@ pub struct Message<'a> {
 pub enum FullHelp<'a> {
     Keys(&'a [(String, String)]),
     KeyPage {
+        /// THIS SCREEN recipes; otherwise the KEYS tab (178).
+        tasks: bool,
         rows: &'a [(String, String)],
         scroll: usize,
         caption: Option<&'a str>,
@@ -1080,14 +1082,7 @@ fn draw_inner(
     knob_strip::draw_help(frame, help_area, help, feedback, help_rows, compact);
     match help.full {
         Some(FullHelp::Keys(rows)) => full_help(frame, body, rows),
-        Some(FullHelp::KeyPage {
-            rows,
-            scroll,
-            caption,
-            navigation,
-        }) => {
-            full_help_paged(frame, body, rows, scroll, caption, navigation);
-        }
+        Some(page @ FullHelp::KeyPage { .. }) => help::key_page(frame, body, page),
         Some(FullHelp::Messages { entries, scroll }) => {
             message_history(frame, body, entries, scroll);
         }
@@ -5907,7 +5902,7 @@ mod tests {
                         as u16
                 };
                 let positions = (
-                    at("HELP", 1),
+                    at("KEYS", 1),
                     at("MESSAGES", 1),
                     at("Tab/LEFT/RIGHT", h - 5),
                     at("F1/Esc", h - 5),

@@ -1,5 +1,6 @@
 //! Read-only pattern projection. Recorded timing and playback settings stay unchanged.
 
+use super::pattern_keys::StepHit;
 use engine::pattern::{Grid, Hit, MAX_HITS, PlaybackRow, RawPattern, RowId, TICKS_PER_BAR};
 
 pub(super) fn is_pad_edit_action(action: input::Action) -> bool {
@@ -104,12 +105,19 @@ pub(super) struct State {
     pub overview: bool,
     pub hide_empty_banks: bool,
     pub edit: bool,
+    /// The pads mode of Step Edit: `true` is pads = steps, `false` is pads = sounds.
+    /// It stays for the next Step Edit until the project changes.
+    pub pads_steps: bool,
     pub cursor_cell: usize,
     pub cursor_visited: bool,
     pub browse_cell: Option<usize>,
     pub selected_event: Option<SelectedEvent>,
     pub midi_presses: std::collections::HashSet<(usize, u64)>,
     pub step_generations: Vec<u64>,
+    /// The pad a new step sounds, and when its cell is over: then its release goes out.
+    pub audition: Option<(usize, std::time::Instant)>,
+    /// When Backspace went down and is still down: a pad hit then erases that pad.
+    pub backspace: Option<std::time::Instant>,
 }
 
 impl Default for State {
@@ -119,12 +127,15 @@ impl Default for State {
             overview: false,
             hide_empty_banks: true,
             edit: false,
+            pads_steps: true,
             cursor_cell: 0,
             cursor_visited: false,
             browse_cell: None,
             selected_event: None,
             midi_presses: std::collections::HashSet::new(),
             step_generations: vec![0; MAX_HITS],
+            audition: None,
+            backspace: None,
         }
     }
 }
@@ -221,7 +232,7 @@ impl Model {
         cells
     }
 
-    fn events_in_cell(&self, pad: usize, cell: usize) -> Vec<Event> {
+    pub(super) fn events_in_cell(&self, pad: usize, cell: usize) -> Vec<Event> {
         self.events
             .iter()
             .copied()
@@ -316,7 +327,7 @@ pub(super) fn position(
 }
 
 impl super::App {
-    fn step_model(&self) -> Result<Model, String> {
+    pub(super) fn step_model(&self) -> Result<Model, String> {
         let raw = self
             .pads
             .pattern
@@ -405,6 +416,57 @@ impl super::App {
         }
     }
 
+    /// How many hits share the Step Edit cell of the selected pad.
+    pub(super) fn pattern_view_cell_hits(&self) -> usize {
+        self.step_model().map_or(0, |model| {
+            model
+                .events_in_cell(self.pads.selected_abs(), self.pattern_view.cursor_cell)
+                .len()
+        })
+    }
+
+    /// Knob 1 outside Step Edit: select the next shown row without sound (175).
+    /// The rows are the pads with visible hits and the selected pad, in bank order. With
+    /// `sounds`, a pad that has a sound is a row too: it can get its first steps.
+    pub(super) fn move_pattern_row(&mut self, steps: i32, sounds: bool) {
+        if !self.pattern_view.overview || self.transport_input_blocked() || self.help_open {
+            return;
+        }
+        let selected = self.pads.selected_abs();
+        let active = self
+            .step_model()
+            .map(|model| model.overview_page_cells(0, 0).1)
+            .unwrap_or_default();
+        let rows = (0..super::PADS)
+            .filter(|&abs| {
+                active[abs / super::PADS_PER_BANK] & (1 << (abs % super::PADS_PER_BANK)) != 0
+                    || abs == selected
+                    || (sounds && self.pads.file[abs].is_some())
+            })
+            .collect::<Vec<_>>();
+        let at = rows.iter().position(|&abs| abs == selected).unwrap_or(0) as i64;
+        let to = rows[(at + i64::from(steps)).clamp(0, rows.len() as i64 - 1) as usize];
+        self.pads.bank = to / super::PADS_PER_BANK;
+        self.pads.selected = to % super::PADS_PER_BANK;
+    }
+
+    /// The time column the Pattern screen marks: the edit cursor, else the browsed cell,
+    /// else the playhead, else the first cell.
+    pub(super) fn pattern_cursor(&self, model: &Model) -> usize {
+        let total = usize::from(model.bars) * model.division.cells_per_bar() as usize;
+        let playhead = position(
+            self.pattern_snapshot(),
+            u32::from(model.bars) * TICKS_PER_BAR,
+        )
+        .map_or(0, |tick| (tick / model.division.spacing()) as usize);
+        (if self.pattern_view.edit {
+            self.pattern_view.cursor_cell
+        } else {
+            self.pattern_view.browse_cell.unwrap_or(playhead)
+        })
+        .min(total.saturating_sub(1))
+    }
+
     pub(super) fn move_pattern_position(&mut self, steps: i32, bars: bool) {
         if !self.pattern_view.overview || self.transport_input_blocked() || self.help_open {
             return;
@@ -414,18 +476,7 @@ impl super::App {
         };
         let per_bar = model.division.cells_per_bar() as usize;
         let count = usize::from(model.bars) * per_bar;
-        let cursor = if self.pattern_view.edit {
-            self.pattern_view.cursor_cell
-        } else if let Some(cell) = self.pattern_view.browse_cell {
-            cell
-        } else {
-            position(
-                self.pattern_snapshot(),
-                u32::from(model.bars) * TICKS_PER_BAR,
-            )
-            .map_or(0, |tick| (tick / model.division.spacing()) as usize)
-        }
-        .min(count.saturating_sub(1));
+        let cursor = self.pattern_cursor(&model).min(count.saturating_sub(1));
         let next = if bars {
             let bar = cursor / per_bar;
             let next_bar = bar
@@ -467,7 +518,8 @@ impl super::App {
             .as_ref()
             .and_then(|selected| events.iter().position(|event| *event == selected.event));
         let index = match index {
-            Some(index) if next => (index + 1).min(events.len() - 1),
+            // The next hit goes round, so one SMC-PAD cell reaches every hit (177).
+            Some(index) if next => (index + 1) % events.len(),
             Some(index) => index.saturating_sub(1),
             None if next => 0,
             None => events.len() - 1,
@@ -478,32 +530,27 @@ impl super::App {
         });
     }
 
-    pub(super) fn step_pad_hit(&mut self, abs: usize, velocity: f32) {
-        if self.edit
-            || self.pads.marking
-            || self.pad_in_hand.is_some()
-            || self.copy_in_hand.is_some()
-            || self.browser.in_hand.is_some()
-        {
-            self.post_notice(
-                super::Level::Warn,
-                (
-                    "Finish the current edit before step correction.".into(),
-                    std::time::Instant::now(),
-                ),
-            );
-            return;
-        }
+    pub(super) fn step_pad_hit(&mut self, abs: usize, velocity: f32, local: usize) {
         if !self.pattern_view.edit
-            || self.transport_input_blocked()
-            || self.help_open
-            || self.pattern_tidy_refusal().is_some()
             || self.pattern_panel.is_some()
             || self.erase_pads
             || self.recording.is_some()
         {
             return;
         }
+        if let Some(text) = self.step_edit_wait() {
+            self.say_step_edit_wait(text);
+            return;
+        }
+        if self.pattern_view.pads_steps {
+            self.pads_step_hit(local, velocity);
+        } else {
+            self.pads_sounds_hit(abs, velocity);
+        }
+    }
+
+    /// pads = sounds (98a): the pad is the row and the time cursor is the cell.
+    fn pads_sounds_hit(&mut self, abs: usize, velocity: f32) {
         self.pads.bank = abs / super::PADS_PER_BANK;
         self.pads.selected = abs % super::PADS_PER_BANK;
         let Ok(model) = self.step_model() else {
@@ -511,105 +558,12 @@ impl super::App {
         };
         let count = usize::from(model.bars) * model.division.cells_per_bar() as usize;
         self.pattern_view.cursor_cell = self.pattern_view.cursor_cell.min(count.saturating_sub(1));
-        let events = model.events_in_cell(abs, self.pattern_view.cursor_cell);
-        if self
-            .pattern_view
-            .selected_event
-            .as_ref()
-            .is_some_and(|choice| {
-                choice.event.played.pad() == abs
-                    && (self.pads.pattern.as_ref() != Some(&choice.pattern)
-                        || !events.contains(&choice.event))
-            })
-        {
-            self.pattern_view.selected_event = self.pads.pattern.clone().and_then(|pattern| {
-                events
-                    .first()
-                    .copied()
-                    .map(|event| SelectedEvent { event, pattern })
-            });
-            return;
-        }
-        let selected = self
-            .pattern_view
-            .selected_event
-            .as_ref()
-            .and_then(|choice| {
-                (choice.pattern == *self.pads.pattern.as_ref()?)
-                    .then(|| events.iter().find(|event| **event == choice.event).copied())
-                    .flatten()
-            });
-        let step = self.pattern_view.cursor_cell + 1;
-        let bank = self.pads.bank + 1;
-        let pad = super::pad_label(&self.pads, abs);
-        let target = match events.as_slice() {
-            [] => {
-                self.pattern_view.selected_event = None;
-                let expected = self.pads.pattern.clone().unwrap();
-                let tick =
-                    self.pattern_view.cursor_cell as u32 * self.pattern_view.division.spacing();
-                let velocity = (velocity * 127.0).round().clamp(1.0, 127.0) as u8;
-                let gate_ticks = if self.pads.gate[abs] {
-                    self.pattern_view.division.spacing()
-                } else {
-                    0
-                };
-                let result = self.add_step_event(abs, tick, velocity, gate_ticks, &expected);
-                match result {
-                    Ok(true) => self.post_notice(
-                        super::Level::Done,
-                        (
-                            format!(
-                                "A1 step {step}: added one hit · bank {bank} {pad}. Undo removes it."
-                            ),
-                            std::time::Instant::now(),
-                        ),
-                    ),
-                    Ok(false) => self.post_notice(
-                        super::Level::Info,
-                        (
-                            "A1 changed: select the cell again.".into(),
-                            std::time::Instant::now(),
-                        ),
-                    ),
-                    Err(error) => {
-                        self.post_notice(super::Level::Error, (error, std::time::Instant::now()))
-                    }
-                }
-                return;
-            }
-            [event] => Some(*event),
-            _ => selected,
-        };
-        let Some(target) = target else {
-            self.pattern_view.selected_event =
-                self.pads.pattern.clone().map(|pattern| SelectedEvent {
-                    event: events[0],
-                    pattern,
-                });
-            return;
-        };
-        let expected = self.pads.pattern.clone().unwrap();
-        let result = self.remove_step_event(target, &expected);
-        self.pattern_view.selected_event = None;
-        match result {
-            Ok(true) => self.post_notice(
-                super::Level::Done,
-                (
-                    format!(
-                        "A1 step {step}: removed one hit · bank {bank} {pad}. Undo restores it."
-                    ),
-                    std::time::Instant::now(),
-                ),
-            ),
-            Ok(false) => self.post_notice(
-                super::Level::Info,
-                (
-                    "A1 changed: select the hit again.".into(),
-                    std::time::Instant::now(),
-                ),
-            ),
-            Err(error) => self.post_notice(super::Level::Error, (error, std::time::Instant::now())),
+        let cell = self.pattern_view.cursor_cell;
+        let events = model.events_in_cell(abs, cell);
+        match self.step_hit_target(abs, &events) {
+            StepHit::Add => self.step_add(abs, cell, velocity, &model),
+            StepHit::Remove(event) => self.step_remove(abs, cell, event),
+            StepHit::Choose => {}
         }
     }
 
@@ -654,8 +608,12 @@ impl super::App {
             status: String::new(),
             length: String::new(),
             mode: self.pattern_mode_badge(recording),
+            mode_name: (self.pattern_view.edit && self.pattern_view.pads_steps)
+                .then(|| self.pattern_row_name(self.pads.selected_abs())),
+            pads_steps: self.pattern_view.edit && self.pattern_view.pads_steps,
             detail: None,
             setup: String::new(),
+            setup_focus: false,
             empty: None,
         };
         let key = |action: input::Action| {
@@ -670,16 +628,24 @@ impl super::App {
                 "no pattern yet · {} opens setup",
                 key(input::Action::PatternControls).unwrap_or_else(|| "Setup".into())
             );
-            view.empty = Some([
-                format!(
-                    "{} records what you play",
-                    key(input::Action::PatternRecord).unwrap_or_else(|| "Record".into())
-                ),
-                format!(
-                    "{} opens setup to start a pattern",
-                    key(input::Action::PatternControls).unwrap_or_else(|| "Setup".into())
-                ),
-            ]);
+            // After SMC-PAD input, RECORD names the way to the first pattern (177).
+            view.empty = Some(if self.input_sources.last_is_smc() {
+                [
+                    "RECORD makes the first pattern".into(),
+                    "knobs 3 to 7 change bars, tempo, grid, quantize and strength".into(),
+                ]
+            } else {
+                [
+                    format!(
+                        "{} records what you play",
+                        key(input::Action::PatternRecord).unwrap_or_else(|| "Record".into())
+                    ),
+                    format!(
+                        "{} opens setup to start a pattern",
+                        key(input::Action::PatternControls).unwrap_or_else(|| "Setup".into())
+                    ),
+                ]
+            });
             view.next = self.overview_next_step(keymap, false, recording, None);
             return view;
         };
@@ -721,15 +687,45 @@ impl super::App {
             "{bars} {}  {bpm} BPM",
             if bars == 1 { "bar" } else { "bars" }
         );
-        view.setup = format!(
-            "bars {bars} · tempo {bpm} · grid {} · record quantize {quantize} · metronome {} · count-in 1 bar",
-            model.division.grid(),
-            if self.transport.metronome {
-                "on"
+        let record = if raw.quantize == "off" {
+            "Off".to_string()
+        } else {
+            raw.quantize.clone()
+        };
+        let metronome = if self.transport.metronome {
+            "on"
+        } else {
+            "off"
+        };
+        // Focus rows follow the setup rows: bars, quantize, strength, clear (175).
+        let focus = self.pattern_panel;
+        let field = |row: usize, text: String| {
+            if focus == Some(row) {
+                format!("[{text}]")
             } else {
-                "off"
+                text
             }
-        );
+        };
+        let mut fields = vec![
+            field(0, format!("bars {bars}")),
+            format!("tempo {bpm}"),
+            format!("grid {}", model.division.grid()),
+            field(1, format!("record quantize {record}")),
+            field(2, format!("strength {} %", raw.strength)),
+            format!("metronome {metronome}"),
+            "count-in 1 bar".into(),
+        ];
+        if focus.is_some() {
+            // With the focus, only the fields that the focus edits fit at 80 columns.
+            fields = vec![
+                fields[0].clone(),
+                fields[3].clone(),
+                fields[4].clone(),
+                field(super::pattern_record::CLEAR_ROW, "clear".into()),
+            ];
+        }
+        view.setup = fields.join(" · ");
+        view.setup_focus = focus.is_some();
         view.status = match clock {
             Some(state) if state.playing => {
                 let (bar, beat) = state.bar_beat();
@@ -747,17 +743,12 @@ impl super::App {
         view.total_cells = usize::from(model.bars) * per_bar;
         let page =
             tui::pattern_overview_page_cells(width as usize, view.beat_cells, view.total_cells);
-        let cursor = if self.pattern_view.edit {
-            self.pattern_view.cursor_cell
-        } else {
-            self.pattern_view.browse_cell.or(view.playhead).unwrap_or(0)
-        }
-        .min(view.total_cells.saturating_sub(1));
+        let cursor = self.pattern_cursor(&model);
         view.cursor = Some(cursor);
         view.first_cell = cursor / page * page;
         if !view.editing && self.pattern_panel.is_none() && !self.key_notice_blocked() {
             if self.input_sources.last_is_smc() {
-                view.cursor_hint = Some("E1 step · ◀ ▶ bar".into());
+                view.cursor_hint = Some("E1 row · ◀ ▶ bar".into());
             } else {
                 use input::Action;
                 let cue = |actions: [Action; 2], label: &str| {
@@ -776,7 +767,7 @@ impl super::App {
                     [false, true].map(|up| Action::EditValue { up, fine: false }),
                     "step",
                 );
-                let bar = cue([Action::ParamPrev, Action::ParamNext], "bar");
+                let bar = cue([Action::BankPrev, Action::BankNext], "bar");
                 let hints = step.into_iter().chain(bar).collect::<Vec<_>>().join(" · ");
                 view.cursor_hint = (!hints.is_empty()).then_some(hints);
             }
@@ -785,7 +776,8 @@ impl super::App {
         (view.rows, view.active_pads) = model.overview_page_cells(view.first_cell, end);
         let has_hits = view.active_pads.iter().any(|&mask| mask != 0);
         view.next = self.overview_next_step(keymap, has_hits, recording, clock);
-        if !has_hits && !self.pattern_view.edit {
+        let idle = recording.is_none_or(|state| state.phase == Phase::Idle);
+        if !has_hits && !self.pattern_view.edit && idle {
             view.empty = Some([
                 format!(
                     "{} records what you play",
@@ -793,7 +785,9 @@ impl super::App {
                 ),
                 format!(
                     "{} writes steps",
-                    key(input::Action::PatternStepEdit).unwrap_or_else(|| "Step edit".into())
+                    key(input::Action::PadEdit)
+                        .or_else(|| key(input::Action::PatternStepEdit))
+                        .unwrap_or_else(|| "Step edit".into())
                 ),
             ]);
         }
@@ -813,11 +807,33 @@ impl super::App {
             }
             many => format!("{} hits", many.len()),
         };
-        let name = view
-            .names
-            .get(selected)
-            .filter(|name| name.as_str() != "empty")
-            .map_or_else(|| format!("pad {}", selected + 1), Clone::clone);
+        let name = self.pattern_row_name(selected);
+        if let Some(row) = self.pattern_panel {
+            let (limit, refused) = self.pattern_controls_restriction(row);
+            let keys = [
+                (input::Action::PatternControls, "leave"),
+                (input::Action::ParamPrev, "field"),
+                (
+                    input::Action::EditValue {
+                        up: true,
+                        fine: false,
+                    },
+                    "change",
+                ),
+            ]
+            .into_iter()
+            .filter_map(|(action, label)| key(action).map(|key| format!("{key} {label}")))
+            .collect::<Vec<_>>()
+            .join(" · ");
+            view.detail = Some(if refused {
+                format!("setup: {limit}")
+            } else if limit.is_empty() {
+                format!("setup · {keys}")
+            } else {
+                format!("setup · {limit} · {keys}")
+            });
+            return view;
+        }
         view.detail = Some(format!(
             "step {}.{} · {name} · {content}",
             cursor / per_bar + 1,
@@ -853,11 +869,24 @@ impl super::App {
         view
     }
 
+    /// The name of the row of pad `abs`: the pad name, or its number on an empty pad.
+    fn pattern_row_name(&self, abs: usize) -> String {
+        if self.pads.file[abs].is_some() {
+            super::pad_name(&self.pads, abs)
+        } else {
+            format!("pad {}", abs + 1)
+        }
+    }
+
     /// The mode badge of the Pattern screen header.
     fn pattern_mode_badge(&self, recording: Option<engine::capture::Snapshot>) -> Option<String> {
         use engine::capture::Phase;
         if self.pattern_view.edit {
-            return Some("STEP EDIT".into());
+            return Some(if self.pattern_view.pads_steps {
+                "STEP · pads = steps of".into()
+            } else {
+                "STEP · pads = sounds".into()
+            });
         }
         if self.pattern_panel.is_some() {
             return Some("SETUP".into());
