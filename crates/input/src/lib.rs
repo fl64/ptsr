@@ -168,6 +168,8 @@ pub struct Mode {
     pub step_edit: bool,
     /// A1 controls select their MIDI encoder roles over the current screen.
     pub pattern_controls: bool,
+    pub smc_recovery_entry: bool,
+    pub smc_recovery_question: bool,
 }
 
 impl Mode {
@@ -187,6 +189,8 @@ impl Mode {
             self.erase_pads,
             self.step_edit,
             self.pattern_controls,
+            self.smc_recovery_entry,
+            self.smc_recovery_question,
         ]
         .into_iter()
         .enumerate()
@@ -209,6 +213,8 @@ impl Mode {
             erase_pads: bits & (1 << 11) != 0,
             step_edit: bits & (1 << 12) != 0,
             pattern_controls: bits & (1 << 13) != 0,
+            smc_recovery_entry: bits & (1 << 14) != 0,
+            smc_recovery_question: bits & (1 << 15) != 0,
         }
     }
 }
@@ -243,7 +249,7 @@ impl Focus {
 
     /// Unpacks a snapshot, rejecting unknown screens, banks and reserved bits.
     pub fn unpack(bits: u32) -> Option<Self> {
-        if bits >> 21 != 0 {
+        if bits >> 23 != 0 {
             return None;
         }
         let screen = Screen::from_code(bits & 7)?;
@@ -512,7 +518,7 @@ mod focus_tests {
             .pack(),
             None
         );
-        for bit in 21..32 {
+        for bit in 23..32 {
             assert_eq!(Focus::unpack(1 << bit), None);
         }
         assert_eq!(Focus::unpack(u32::MAX), None);

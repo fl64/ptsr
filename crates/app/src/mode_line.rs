@@ -16,6 +16,13 @@ impl App {
                 "ASK · Enter retry save · Esc back".into()
             });
         }
+        if matches!(self.ask, Some(super::Ask::SmcRecovery(..))) {
+            return Some(if smc {
+                "MIDI recovery · P4 reset · P1 keep".into()
+            } else {
+                "MIDI recovery · Enter reset · Esc keep".into()
+            });
+        }
         if let Some(ask) = &self.ask {
             return Some(if smc && ask.changes_midi_binding() {
                 "ASK · Enter yes · pad 1 no".into()

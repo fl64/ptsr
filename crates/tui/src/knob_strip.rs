@@ -14,6 +14,8 @@ pub struct KnobStrip {
     pub value: Option<String>,
     /// The active mode, its next step and its cancel control (134).
     pub mode: Option<String>,
+    /// The fixed SMC-PAD recovery entry is available on this screen.
+    pub midi_recovery: bool,
     /// The dim line without a mode: how PAD BANK shows the commands (138).
     pub idle: &'static str,
     /// Rhythm needs the extra row when the pad grid is visible at minimum height.
@@ -82,7 +84,7 @@ pub(super) fn draw_help(
                     .fg(MAGENTA)
                     .bold()
             } else {
-                let mut prefix = format!("◀ ▶ {} · {}  ", strip.list, strip.page);
+                let mut prefix = format!("{}  ", strip_caption(strip, usize::from(area.width)));
                 let (role, ready) = strip.roles[0][0];
                 if strip.page == "Pattern" && strip.list == "Bar" && ready {
                     prefix.push_str(&format!("E1 {role}  "));
@@ -161,7 +163,7 @@ fn draw_strip(frame: &mut Frame, area: Rect, strip: &KnobStrip, rows: Vec<Line<'
         knobs.push(Line::from(line));
     }
     frame.render_widget(Paragraph::new(knobs).style(Style::new().bg(PANEL)), left);
-    let mut help = vec![Line::from(format!("◀ ▶ {} · {}", strip.list, strip.page)).fg(CYAN)];
+    let mut help = vec![Line::from(strip_caption(strip, usize::from(right.width))).fg(CYAN)];
     if let Some(value) = &strip.value {
         help.push(
             Line::from(clip_label(value, usize::from(right.width)))
@@ -183,6 +185,19 @@ fn draw_strip(frame: &mut Frame, area: Rect, strip: &KnobStrip, rows: Vec<Line<'
     let remaining = usize::from(right.height).saturating_sub(help.len());
     help.extend(rows.into_iter().take(remaining));
     frame.render_widget(Paragraph::new(help), right);
+}
+
+fn strip_caption(strip: &KnobStrip, width: usize) -> String {
+    let title = format!("◀ ▶ {} · {}", strip.list, strip.page);
+    if !strip.midi_recovery {
+        return title;
+    }
+    let long = format!("{title}  PAD BANK+P4 recovery");
+    if Span::raw(long.as_str()).width() <= width {
+        long
+    } else {
+        format!("{title}  B2 P4 recovery")
+    }
 }
 
 /// The mode line in `width` cells (135, 138): the middle steps give way first. The last part
@@ -276,6 +291,7 @@ mod tests {
             last_knob: Some(6),
             value: Some("B1 7 volume · pad 1 · +1 dB".into()),
             mode: None,
+            midi_recovery: false,
             idle: "PAD BANK hold · PLAY play · STOP stop",
             compact_rhythm: false,
         };

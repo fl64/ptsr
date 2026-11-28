@@ -2,6 +2,166 @@
 
 use super::*;
 
+/// Scenario "A saved map cannot remove the recovery entry" (controller-reach).
+#[test]
+fn a_saved_map_cannot_remove_the_recovery_entry() {
+    use input::{Group, midi::Key};
+    for (hold_enabled, ready) in [(false, true), (true, true), (true, false)] {
+        let mut drive = Drive::with_saved_bindings_and_smc(false, None, true);
+        drive.app.midi_gestures.smc_pad_bank_opens_panel = hold_enabled;
+        drive.midi().set_pad_bank_shortcut(hold_enabled);
+        if ready {
+            drive.midi().recorded_smc_setup();
+        } else {
+            drive.midi().recorded_smc_failure();
+        }
+        drive.frame();
+        for (key, action) in [
+            (Key::Cc(25), "none"),
+            (Key::Cc(26), "none"),
+            (Key::Cc(30), "none"),
+            (Key::Note(55), "bank.next"),
+        ] {
+            learn::assign(
+                &mut drive.app.learned,
+                "SMC-PAD",
+                Group::Global,
+                key,
+                action,
+            );
+        }
+        drive.app.sync_learned("SMC-PAD", Group::Global);
+        // The bottom-right physical P4 maps to the program's last pad.
+        drive.load_pad(15, Arc::new(Sample::mono(vec![0.2; 256])), "P4");
+        assert!(
+            drive
+                .app
+                .smc_knob_strip(Instant::now())
+                .unwrap()
+                .midi_recovery
+        );
+        let map = drive.app.learned.clone();
+        let played = cell(&mut drive, 39);
+        assert!(
+            played
+                .commands()
+                .iter()
+                .any(|cmd| matches!(cmd, Command::PadPress { pad: 15, .. }))
+        );
+        drive.bytes(SMC, &[0x99, 55, 100]);
+        let frame = drive.frame();
+        assert!(matches!(drive.app.ask, Some(Ask::SmcRecovery(..))));
+        assert_eq!(drive.app.pads.bank, 0);
+        assert_eq!(drive.app.learned, map);
+        assert!(
+            frame
+                .commands()
+                .iter()
+                .all(|cmd| !matches!(cmd, Command::PadPress { .. }))
+        );
+        for (w, h) in [(80, 26), (120, 40)] {
+            let text = feedback::shared_feedback_rows(&mut drive, w, h, Instant::now()).join("\n");
+            assert!(text.contains("MIDI recovery"), "{text}");
+            assert!(
+                text.contains("P1: keep") && text.contains("P4: reset"),
+                "{text}"
+            );
+        }
+    }
+}
+
+/// Scenario "Recovery keeps the map until a new press" (controller-reach).
+#[test]
+fn recovery_keeps_the_map_until_a_new_press() {
+    const OTHER: &str = "SINCO SMC-PAD-Master 29:1";
+    let files = TransitionFiles::new();
+    let mut drive = smc_drive();
+    drive.midi().recorded_connect(OTHER);
+    drive.frame();
+    learn::assign(
+        &mut drive.app.learned,
+        "SMC-PAD",
+        input::Group::Global,
+        input::midi::Key::Cc(88),
+        "bank.next",
+    );
+    drive.app.sync_learned("SMC-PAD", input::Group::Global);
+    let (path, blocked, before) = blocked_save(&mut drive, &files);
+    let map = drive.app.learned.clone();
+    let press = |drive: &mut Drive, port, note| {
+        drive.bytes(port, &[0x99, note, 100]);
+        drive.frame();
+    };
+    press(&mut drive, SMC, 55);
+    for (port, note) in [(SMC, 55), (SMC, 39), (OTHER, 52), (OTHER, 55)] {
+        press(&mut drive, port, note);
+        assert!(matches!(drive.app.ask, Some(Ask::SmcRecovery(..))));
+        assert_eq!(drive.app.learned, map);
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+    drive.bytes(SMC, &[0x89, 55, 0]);
+    drive.frame();
+    cell(&mut drive, 39);
+    assert_eq!(drive.last_notice().level, Level::Error);
+    assert!(matches!(drive.app.ask, Some(Ask::SmcRecovery(..))));
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    cell(&mut drive, 36);
+    assert!(drive.app.ask.is_none());
+    assert_eq!(drive.app.screen, Screen::Pads);
+    assert_eq!(drive.app.learned, map);
+    cell(&mut drive, 55);
+    drive.midi().recorded_disconnect(SMC);
+    drive.frame();
+    assert!(drive.app.ask.is_none());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    drive.midi().recorded_connect(SMC);
+    drive.frame();
+    cell(&mut drive, 55);
+    std::fs::remove_dir(blocked).unwrap();
+    cell(&mut drive, 55);
+    assert!(drive.app.ask.is_none());
+    assert_eq!(config::load_from(&path).config.midi, drive.app.learned);
+    assert_ne!(drive.app.learned["SMC-PAD"], map["SMC-PAD"]);
+    assert_eq!(drive.app.learned["X-Session Pro"], map["X-Session Pro"]);
+}
+
+/// Scenario "Other modes keep the meaning of P4" (controller-reach).
+#[test]
+fn other_modes_keep_the_meaning_of_p4() {
+    let mut drive = smc_drive();
+    drive.app.ask = Some(Ask::ResetPads {
+        pads: vec![0],
+        lines: vec!["Reset?".into()],
+    });
+    drive.frame();
+    cell(&mut drive, 55);
+    assert!(drive.app.ask.is_none());
+    cell(&mut drive, 55);
+    assert!(matches!(drive.app.ask, Some(Ask::SmcRecovery(..))));
+    drive.tap(KeyCode::Esc, M::NONE);
+    assert!(drive.app.ask.is_none());
+
+    let files = TransitionFiles::new();
+    let mut drive = project_drive(&files);
+    drive.tap(KeyCode::Char('p'), M::CONTROL);
+    turn(&mut drive, 30, 65);
+    cell(&mut drive, 55);
+    assert!(drive.app.ask.is_none());
+    assert!(drive.app.project_picker.is_none());
+    assert_eq!(drive.app.project.as_ref().unwrap().name, "B");
+
+    let source = Arc::new(Sample::mono(vec![0.2; 4_800]));
+    let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, source);
+    labelled_cell(&mut drive, panel::View::Chop, "put on pads");
+    cell(&mut drive, 49);
+    assert!(drive.app.plan.is_some());
+    hold(&mut drive, true);
+    cell(&mut drive, 55);
+    assert!(drive.app.ask.is_none());
+    assert!(drive.app.plan.is_none());
+    assert!(drive.app.pads.link[1].is_some());
+}
+
 fn blocked_save(drive: &mut Drive, files: &TransitionFiles) -> (PathBuf, PathBuf, Vec<u8>) {
     let path = files.0.join("config.toml");
     drive.app.user_path = Some(path.clone());

@@ -146,6 +146,21 @@ impl App {
             self.audio_record_action(action);
             return false;
         }
+        if matches!(self.ask, Some(Ask::SmcRecovery(..)))
+            && !matches!(
+                action,
+                Action::PlayContext | Action::StopContext | Action::PadRelease { .. }
+            )
+        {
+            if !matches!(self.notice_origin, Origin::Device(_)) {
+                match action {
+                    Action::Confirm | Action::SettingsLearn => self.answer_smc_recovery(true),
+                    Action::Back => self.answer_smc_recovery(false),
+                    _ => {}
+                }
+            }
+            return false;
+        }
         // the folder picker is open: the keys go to it before the screen (11)
         if self.ask.is_none() && self.path_picker.is_some() {
             let action = match action {
@@ -234,7 +249,10 @@ impl App {
                         }
                         Some(Ask::Plan { .. }) => self.apply_plan(),
                         Some(
-                            Ask::ResetProfile { .. } | Ask::SmcLayout(_) | Ask::ExitRecovery { .. },
+                            Ask::ResetProfile { .. }
+                            | Ask::SmcLayout(_)
+                            | Ask::SmcRecovery(..)
+                            | Ask::ExitRecovery { .. },
                         ) => {}
                         Some(Ask::ResetPads { pads, .. }) => {
                             let pads = pads.clone();
@@ -1431,6 +1449,8 @@ impl App {
                 erase_pads: self.erase_pads,
                 step_edit: self.pattern_view.edit,
                 pattern_controls: self.pattern_knobs(),
+                smc_recovery_entry: self.smc_recovery_available(),
+                smc_recovery_question: matches!(self.ask, Some(Ask::SmcRecovery(..))),
             },
         }
     }
@@ -1850,7 +1870,11 @@ impl App {
                 self.midi_devices.push((port, profile));
                 self.sync_device_numbers();
             }
+            midi::Event::SmcRecovery { port, press } => self.smc_recovery_press(port, press),
             midi::Event::Disconnected { port } => {
+                if matches!(&self.ask, Some(Ask::SmcRecovery(owner, _)) if owner == &port) {
+                    self.ask = None;
+                }
                 self.panel.disconnect(&port);
                 self.help_overlay.controller.smc_shift_warned.remove(&port);
                 if port.contains("SMC-PAD-Master") {
@@ -1876,7 +1900,8 @@ impl App {
                 meaning,
             } => {
                 let mut answered_learning = false;
-                if port.contains("SMC-PAD-Master")
+                if !matches!(self.ask, Some(Ask::SmcRecovery(..)))
+                    && port.contains("SMC-PAD-Master")
                     && let input::midi::Msg::NoteOn { note, ch, .. } = msg
                     && (matches!(note, 52 | 55) || (ch == 10 && matches!(note, 36 | 39)))
                 {

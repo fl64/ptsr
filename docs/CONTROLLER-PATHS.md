@@ -34,6 +34,16 @@ Count KNOB BANK separately if a turn needs the other knob bank. Count target pad
 hits separately. A visible modal question takes P1 (No) or P4 (Yes) without a
 hold, from either device layer. No reveal hit is necessary.
 
+### Restore SMC-PAD control
+
+| Action | Keyboard | SMC-PAD |
+| --- | --- | --- |
+| Open recovery | F12, MIDI, `reset to profile` | On an idle work screen, PAD BANK and P4 (2) |
+| Keep the current map | Esc (1) | P1 on either layer (1) |
+| Restore the default map | Enter (1) | Release the entry pad, then press P4 on either layer (1) |
+
+Recovery does not need Hold panel or working encoders. The question names the controller. The reset applies to the shared SMC-PAD map, not to other controller models. It does not change a device preset. With a failed save, the old map and the question stay. When another mode uses P4, finish that mode first.
+
 After an SMC-PAD input, hints and questions name SMC-PAD controls. After a key, they
 name keys. The line under the LEFT and RIGHT hint shows the active mode, its next
 step and its cancel control. It stays after the PAD BANK release.

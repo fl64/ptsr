@@ -37,7 +37,18 @@ pub enum PadSound {
     DirectRejected,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum RecoveryPress {
+    Open,
+    Back,
+    Reset,
+}
+
 pub enum Event {
+    SmcRecovery {
+        port: String,
+        press: RecoveryPress,
+    },
     SetupStatus {
         ready: bool,
         message: String,
@@ -541,6 +552,7 @@ impl UiSender {
         let sequence = matches!(
             &event,
             Event::Action(_)
+                | Event::SmcRecovery { .. }
                 | Event::PanelCell { .. }
                 | Event::Step {
                     target: StepTarget::List(ListTarget::Page | ListTarget::Bank)
@@ -1013,6 +1025,7 @@ fn dispatch(
     let mut positions: HashMap<(String, u8, Key), u8> = HashMap::new();
     let mut fine: HashMap<String, (u8, Key)> = HashMap::new();
     let mut held_controls: HashSet<(String, u8, Key)> = HashSet::new();
+    let mut recovery_pads = HashSet::<(String, bool)>::new();
     let mut gestures = Gestures::new(DEFAULT_HOLD);
     let mut defaults: HashMap<String, Profile> = HashMap::new();
     let mut pressed = DirectHolds::new();
@@ -1177,6 +1190,7 @@ fn dispatch(
                 positions.retain(|(device, _, _), _| *device != port);
                 fine.remove(&port);
                 held_controls.retain(|(device, _, _)| *device != port);
+                recovery_pads.retain(|(device, _)| *device != port);
                 // a held gate pad would hang without its note off
                 pressed.retain(|(p, _, _), held| {
                     if *p == port {
@@ -1255,8 +1269,14 @@ fn dispatch(
             Raw::Msg(port, msg, stamp) => (port, msg, stamp),
         };
         let hold_routes = smc_ready && shared.pad_bank_shortcut().is_some();
-        let question = shared.focus().is_ok_and(|focus| focus.mode.question);
-        let msg = hold.route(&port, msg, hold_routes, question);
+        if port.contains("SMC-PAD-Master")
+            && let Msg::NoteOff {
+                ch: 10,
+                note: note @ (36 | 39 | 52 | 55),
+            } = msg
+        {
+            recovery_pads.remove(&(port.clone(), matches!(note, 39 | 55)));
+        }
         let (acknowledged, snapshot) = shared.input();
         let focus = match snapshot {
             Ok(focus) => {
@@ -1269,6 +1289,7 @@ fn dispatch(
                     invalid_reported = true;
                 }
                 gestures.reject_pending();
+                let msg = hold.route(&port, msg, hold_routes, false);
                 let channel = match msg {
                     Msg::NoteOn { ch, .. } | Msg::NoteOff { ch, .. } | Msg::Cc { ch, .. } => ch,
                 };
@@ -1290,6 +1311,37 @@ fn dispatch(
                 continue;
             }
         };
+        if port.contains("SMC-PAD-Master")
+            && let Msg::NoteOn {
+                ch: 10,
+                note: note @ (36 | 39 | 52 | 55),
+                ..
+            } = msg
+        {
+            let yes = matches!(note, 39 | 55);
+            let fresh = recovery_pads.insert((port.clone(), yes));
+            let press = if focus.mode.smc_recovery_question {
+                Some(if yes {
+                    RecoveryPress::Reset
+                } else {
+                    RecoveryPress::Back
+                })
+            } else if focus.mode.smc_recovery_entry && note == 55 {
+                Some(RecoveryPress::Open)
+            } else {
+                None
+            };
+            if let Some(press) = press {
+                if fresh {
+                    if let Some(origin) = &mut ui.origin {
+                        origin.activity = Activity::Press;
+                    }
+                    ui.send_input(Event::SmcRecovery { port, press }, Some(stamp), true, None);
+                }
+                continue;
+            }
+        }
+        let msg = hold.route(&port, msg, hold_routes, focus.mode.question);
         let profile = match profiles.iter().find(|p| p.matches(&port)) {
             Some(p) => p,
             None => defaults.entry(port.clone()).or_insert_with(|| {
@@ -1990,6 +2042,8 @@ mod tests {
                 erase_pads: false,
                 step_edit: false,
                 pattern_controls: false,
+                smc_recovery_entry: false,
+                smc_recovery_question: true,
             },
         };
         let shared = Arc::new(Shared::default());

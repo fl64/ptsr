@@ -606,6 +606,7 @@ impl App {
                 && !self.help_open
                 && self.project_picker.is_none(),
             mode: self.mode_line(now),
+            midi_recovery: self.smc_recovery_available(),
             page,
             list,
             operation,

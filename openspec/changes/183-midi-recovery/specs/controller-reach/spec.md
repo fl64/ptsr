@@ -1,5 +1,14 @@
 ## MODIFIED Requirements
 
+### Requirement: Input exceptions stay explicit
+
+The controller-only steps SHALL be PAD BANK selection, its status mark, panel page navigation and the fixed SMC-PAD recovery entry. The keyboard-only operations SHALL be `pad.rename`, `browser.filter`, a typed new-project name, keymap edits and normal binding changes. A date-named project SHALL have a controller route. MIDI learn SHALL NOT offer `app.quit`. No other exception SHALL enter the inventory without an owner decision.
+
+#### Scenario: Text entry keeps its exceptions
+- **WHEN** the reach inventory examines pad naming, file filtering, a typed new-project name, keymap edits and quit
+- **THEN** it marks only the four text operations as keyboard-only
+- **AND** MIDI learn does not offer `app.quit`
+
 ### Requirement: Binding changes are keyboard-only exceptions
 
 F10 Learn and normal binding changes in F12 MIDI SHALL start and save from the keyboard. The controller SHALL select the control to bind or cancel with P1. The fixed recovery route MAY restore the SMC-PAD profile from the device.

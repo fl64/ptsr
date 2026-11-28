@@ -112,7 +112,6 @@ const CHOP: usize = PADS + 1;
 const NUDGE_MS: i32 = 20;
 const NUDGE_FINE_MS: i32 = 4;
 const SESSION_SAVE: Duration = Duration::from_secs(1);
-
 enum Ask {
     Exit {
         lines: Vec<String>,
@@ -130,6 +129,7 @@ enum Ask {
         lines: Vec<String>,
     },
     SmcLayout(learn::smc_layout::Review),
+    SmcRecovery(String, Vec<String>),
     ResetProfile {
         name: String,
         port: String,

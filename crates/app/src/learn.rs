@@ -1206,6 +1206,73 @@ impl App {
         log::info!("MIDI: {name} bindings from its profile");
     }
 
+    pub(super) fn smc_recovery_available(&self) -> bool {
+        self.midi_devices
+            .iter()
+            .any(|(port, name)| name == "SMC-PAD" && port.contains("SMC-PAD-Master"))
+            && self.screen != Screen::Settings
+            && !self.edit
+            && !self.help_open
+            && self.ask.is_none()
+            && self.pad_naming.is_none()
+            && !(self.screen == Screen::Files && self.browser.editing)
+            && self.project_picker.is_none()
+            && self.path_picker.is_none()
+            && self.screen_learn.is_none()
+            && self.learning.is_none()
+            && self.midi_run.is_none()
+            && self.plan.is_none()
+            && self.browser.in_hand.is_none()
+            && self.pad_in_hand.is_none()
+            && self.copy_in_hand.is_none()
+            && !self.pads.marking
+            && !self.erase_pads
+            && !self.pattern_view.edit
+            && self.pattern_panel.is_none()
+            && !self.pattern_owns_pads()
+            && self.recording.is_none()
+            && !self.restoring_project
+            && !self.quit_requested
+    }
+
+    pub(super) fn smc_recovery_press(&mut self, port: String, press: midi::RecoveryPress) {
+        match press {
+            midi::RecoveryPress::Open if self.smc_recovery_available() => {
+                if self
+                    .midi_devices
+                    .iter()
+                    .any(|(p, name)| p == &port && name == "SMC-PAD")
+                {
+                    let lines = vec![
+                        "MIDI recovery: restore the SMC-PAD map?".into(),
+                        port.clone(),
+                        "This cannot be undone.".into(),
+                        "P4 reset · P1 keep".into(),
+                    ];
+                    self.ask = Some(super::Ask::SmcRecovery(port, lines));
+                }
+            }
+            midi::RecoveryPress::Back | midi::RecoveryPress::Reset if matches!(&self.ask, Some(super::Ask::SmcRecovery(owner, _)) if *owner == port) =>
+            {
+                self.answer_smc_recovery(matches!(press, midi::RecoveryPress::Reset));
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn answer_smc_recovery(&mut self, reset: bool) {
+        if !matches!(self.ask, Some(super::Ask::SmcRecovery(..))) {
+            return;
+        }
+        if let Some(question @ super::Ask::SmcRecovery(..)) = self.ask.take()
+            && let super::Ask::SmcRecovery(port, _) = &question
+            && reset
+            && !self.reset_midi_profile(port, "SMC-PAD")
+        {
+            self.ask = Some(question);
+        }
+    }
+
     pub(super) fn reset_midi_profile(&mut self, port: &str, name: &str) -> bool {
         let profile = self
             .profiles
