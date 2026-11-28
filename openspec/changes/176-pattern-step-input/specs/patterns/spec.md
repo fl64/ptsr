@@ -65,7 +65,7 @@ When a newer structural edit blocks a pattern step, the notice SHALL name that e
 
 #### Scenario: One Undo history covers passes and steps
 - **WHEN** the owner records a pass, adds a step and clears a row, then presses Ctrl+Z three times and Ctrl+Y once
-- **THEN** the row, the step and the pass return in reverse order, and Ctrl+Y clears the row again
+- **THEN** the row, the step and the pass go back in reverse order, and Ctrl+Y brings the pass back
 - **AND** a newer pad swap blocks an older pass and the notice names the swap
 
 ### Requirement: Steps written with pads play on their steps
