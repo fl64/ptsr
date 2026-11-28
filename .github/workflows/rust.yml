@@ -57,6 +57,9 @@ jobs:
       - name: Install Rust system libraries
         run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: rust
+          save-if: false
       - name: Test check scripts
         run: python3 -B -m unittest discover -s scripts -p 'test_*.py'
       - name: Check scenario coverage
@@ -76,6 +79,8 @@ jobs:
       - name: Install Rust system libraries
         run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: rust
       - name: Install nextest
         run: curl --fail --location --silent --show-error --retry 3 "$NEXTEST_URL" | sudo tar -xz -C /usr/local/bin cargo-nextest
       - name: Build the test archive
@@ -130,7 +135,7 @@ jobs:
         with:
           name: nextest
       - name: Check screen catalogue
-        run: cargo nextest run --archive-file nextest.tar.zst --workspace-remap . -E 'test(screens::tests::)' --no-capture
+        run: cargo nextest run --archive-file nextest.tar.zst --workspace-remap . -E 'test(screens::tests::)'
 
   lint:
     name: Format, warnings and licenses
@@ -146,6 +151,8 @@ jobs:
       - name: Install Rust system libraries
         run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: lint
       - name: Install cargo-deny
         run: cargo install cargo-deny --version 0.20.2 --locked
       - name: Check Rust format
@@ -172,6 +179,8 @@ jobs:
       - name: Install Rust system libraries
         run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: bench
       - name: Compare callback benchmark
         env:
           BASE_SHA: ${{github.event.pull_request.base.sha}}
