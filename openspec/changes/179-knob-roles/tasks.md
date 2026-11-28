@@ -17,5 +17,5 @@
 
 ## 3. Documents
 
-- [ ] 3.1 Update the Pads and pad edit knob routes in `docs/CONTROLLER-PATHS.md`.
-- [ ] 3.2 Update the pad edit pair table in `docs/plans/SMC-PAD-INTEGRATION.md`.
+- [x] 3.1 Update the Pads and pad edit knob routes in `docs/CONTROLLER-PATHS.md`.
+- [x] 3.2 Update the pad edit pair table in `docs/plans/SMC-PAD-INTEGRATION.md`.
