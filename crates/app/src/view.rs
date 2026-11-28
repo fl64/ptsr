@@ -769,6 +769,20 @@ impl App {
         self.full_help_recording_keys(keymap, kitty, self.pattern_record_state())
     }
 
+    /// The rows of the open F1 tab: recipes on THIS SCREEN, keys on KEYS (178).
+    pub(super) fn help_page_rows(
+        &self,
+        keymap: &input::Keymap,
+        kitty: bool,
+        recording: Option<engine::capture::Snapshot>,
+    ) -> Vec<(String, String)> {
+        if self.help_overlay.page == super::help::Page::Tasks && self.pattern_panel.is_none() {
+            self.task_rows(keymap)
+        } else {
+            self.full_help_recording_keys(keymap, kitty, recording)
+        }
+    }
+
     pub(super) fn full_help_recording_keys(
         &self,
         keymap: &input::Keymap,
@@ -780,7 +794,8 @@ impl App {
         if self.pattern_panel.is_some() {
             return self.setup_key_help(keymap, kitty);
         }
-        let mut rows = super::full_help(keymap, self.screen, kitty);
+        let mut rows =
+            super::help::keys_tab(keymap, self.screen, self.pattern_view.overview, kitty);
         if self.pattern_view.overview {
             let pad_keys: std::collections::HashSet<_> = keymap
                 .bindings(self.screen)
@@ -1000,7 +1015,7 @@ impl App {
             "A1 rows".into(),
             "all: any pad of this bank. Underlined bank number: that bank has A1 hits.".into(),
         ));
-        let other_rows = std::mem::take(&mut rows);
+        // Pitch Gate follows the screen keys; the details are a recipe `more` line (178).
         rows.push((String::new(), "PITCH GATE".into()));
         let pad = self.pads.selected_abs();
         rows.push((
@@ -1012,22 +1027,7 @@ impl App {
                 pitch_gate(&self.pads, pad).description()
             ),
         ));
-        rows.push((
-            String::new(),
-            "Only A1 notes: linked slices with pitch above zero.".into(),
-        ));
-        rows.push((
-            String::new(),
-            "Manual hits and previews stay unchanged.".into(),
-        ));
-        rows.push((
-            String::new(),
-            "Cut at the next grid line, even an empty step.".into(),
-        ));
-        rows.push((
-            String::new(),
-            "Quantize Off uses 1/16. Pitch Gate does not extend short slices.".into(),
-        ));
+        rows.push(("details".into(), "THIS SCREEN · Set up a pad · more".into()));
         for profile in self.live_profiles() {
             let mut controls = std::collections::BTreeSet::new();
             for ch in 1..=16 {
@@ -1063,7 +1063,6 @@ impl App {
                 ));
             }
         }
-        rows.extend(other_rows);
         rows
     }
 
@@ -1104,8 +1103,9 @@ impl App {
             }
         } else {
             tui::FullHelp::KeyPage {
+                tasks: self.help_overlay.page == super::help::Page::Tasks,
                 rows: keys,
-                scroll: self.help_overlay.keys_scroll,
+                scroll: self.help_overlay.page_scroll(),
                 caption: self.help_overlay.caption.as_deref(),
                 navigation: &self.help_overlay.navigation,
             }

@@ -2885,6 +2885,11 @@ impl App {
     }
 
     fn smc_move_position(&mut self, steps: i32) {
+        // Knob 1 selects a recipe on THIS SCREEN (178).
+        if self.help_open && self.help_overlay.page == super::help::Page::Tasks {
+            self.select_recipe(steps.signum());
+            return;
+        }
         if self.transport_input_blocked() || self.help_open {
             return;
         }

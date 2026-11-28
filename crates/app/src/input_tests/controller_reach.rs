@@ -1509,7 +1509,8 @@ fn help_cells_navigate_without_acting_behind_help() {
         keyboard.app.help_overlay.page
     );
 
-    for _ in 0..3 {
+    // A full round of the four tabs returns to Controller (178).
+    for _ in 0..4 {
         list_button(&mut controller, true);
         keyboard.tap(KeyCode::Tab, M::NONE);
         assert_eq!(
@@ -1517,6 +1518,10 @@ fn help_cells_navigate_without_acting_behind_help() {
             keyboard.app.help_overlay.page
         );
     }
+    assert_eq!(
+        keyboard.app.help_overlay.page,
+        crate::help::Page::Controller
+    );
 
     let before = controller.app.controller_view(&controller.keymap).detail;
     cell(&mut controller, 57);

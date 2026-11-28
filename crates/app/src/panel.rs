@@ -324,6 +324,16 @@ impl State {
             .flatten()
     }
 
+    /// The action cell of `view` that runs `action`, with its label (178).
+    pub(super) fn cell_for(&self, view: View, action: Action) -> Option<(u8, &str)> {
+        (1..=12).find_map(|cell| {
+            self.config
+                .cell(view, cell)
+                .filter(|item| item.action == action)
+                .map(|item| (cell, item.label.as_str()))
+        })
+    }
+
     pub(super) fn label(&self, view: View, cell: u8) -> Option<&str> {
         match (self.page, cell) {
             (_, 13) => Some("back"),

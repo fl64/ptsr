@@ -356,8 +356,8 @@ fn help_page_keys_change_the_device() {
     assert!(row.contains("[X-Session Pro]"), "{row}");
     drive.tap(KeyCode::PageUp, M::ALT);
     assert_eq!(current(&mut drive), "Recorded pads");
-    // on Help the same keys page the key table
-    drive.tap(KeyCode::Tab, M::NONE);
+    // on KEYS the same keys page the key table; KEYS is before Controller (178)
+    drive.tap(KeyCode::BackTab, M::SHIFT);
     assert_eq!(drive.app.help_overlay.page, Page::Help);
     let rows = full_help(&drive.keymap, drive.app.screen, true);
     drive.app.prepare_key_help(&drive.keymap, &rows, None);
@@ -500,15 +500,17 @@ fn controller_page_keeps_the_f1_frame() {
         touch(&mut drive, XS_PORT);
         drive.tap(KeyCode::F(1), M::NONE);
         let mut frames = Vec::new();
-        for _ in 0..3 {
+        // THIS SCREEN, KEYS, CONTROLLER, MESSAGES (178)
+        for _ in 0..4 {
             let rows = screen(&mut drive, size);
-            let title = rows.iter().position(|r| r.contains("HELP")).unwrap();
+            let title = rows.iter().position(|r| r.contains("KEYS")).unwrap();
             let footer = rows.iter().rposition(|r| r.contains("F1/Esc")).unwrap();
             let x = |text: &str| rows[title].find(text).unwrap();
             frames.push([
                 title,
                 footer,
-                x("HELP"),
+                x("THIS SCREEN"),
+                x("KEYS"),
                 x("MESSAGES"),
                 x("CONTROLLER"),
                 rows[footer].find("Tab/LEFT/RIGHT").unwrap(),
@@ -516,11 +518,11 @@ fn controller_page_keeps_the_f1_frame() {
             ]);
             drive.tap(KeyCode::Tab, M::NONE);
         }
-        assert_eq!(drive.app.help_overlay.page, Page::Help);
-        // Controller has the page keys of Help; Messages keeps its own close hint
-        assert_eq!(frames[2], frames[0]);
+        assert_eq!(drive.app.help_overlay.page, Page::Tasks);
+        // Controller has the page keys of KEYS; Messages keeps its own close hint
+        assert_eq!(frames[2], frames[1]);
         assert!(
-            frames.iter().all(|f| f[..6] == frames[0][..6]),
+            frames.iter().all(|f| f[..7] == frames[0][..7]),
             "{frames:?}"
         );
     }

@@ -7,6 +7,7 @@ mod controller_reach;
 mod copy;
 mod feedback;
 mod gestures;
+mod help_tasks;
 mod midi_state;
 mod notices_help;
 mod pattern_step;

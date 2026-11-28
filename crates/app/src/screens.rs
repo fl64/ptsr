@@ -45,6 +45,9 @@ enum Mode {
     Warn,
     Error,
     Help,
+    HelpKeys,
+    PatternHelp,
+    PatternHelpKeys,
     Messages,
     Unsaved,
     SaveFailed,
@@ -153,6 +156,9 @@ impl Mode {
         Self::Warn,
         Self::Error,
         Self::Help,
+        Self::HelpKeys,
+        Self::PatternHelp,
+        Self::PatternHelpKeys,
         Self::Messages,
         Self::Unsaved,
         Self::SaveFailed,
@@ -261,6 +267,9 @@ impl Mode {
             Self::Warn => "warn",
             Self::Error => "error",
             Self::Help => "help",
+            Self::HelpKeys => "help-keys",
+            Self::PatternHelp => "pattern-help",
+            Self::PatternHelpKeys => "pattern-help-keys",
             Self::Messages => "messages",
             Self::Unsaved => "unsaved",
             Self::SaveFailed => "save-failed",
@@ -335,6 +344,8 @@ impl Mode {
 
     fn applies(self, screen: Screen) -> bool {
         match self {
+            // F1 tabs by task: Pads and the Pattern screen (178).
+            Self::HelpKeys | Self::PatternHelp | Self::PatternHelpKeys => screen == Screen::Pads,
             Self::SourceLive
             | Self::SourceOverflow
             | Self::SourceSilent
@@ -515,6 +526,9 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pattern-view-multiple",
                         "pattern-view-hidden",
                         "pattern-view-safety",
+                        "help-keys",
+                        "pattern-help",
+                        "pattern-help-keys",
                         "pattern-overview-absent",
                         "pattern-overview-empty",
                         "pattern-overview-straight",
@@ -856,12 +870,19 @@ fn fixture(case: Case, now: Instant) -> App {
             app.notices
                 .push(Notice::new(level, Origin::Keyboard, text), now);
         }
-        Mode::Help | Mode::Messages => {
+        Mode::Help
+        | Mode::HelpKeys
+        | Mode::PatternHelp
+        | Mode::PatternHelpKeys
+        | Mode::Messages => {
+            if matches!(case.mode, Mode::PatternHelp | Mode::PatternHelpKeys) {
+                add_pattern_overview(&mut app, Mode::PatternOverviewStraight);
+            }
             app.help_open = true;
-            app.help_overlay.page = if case.mode == Mode::Messages {
-                crate::help::Page::Messages
-            } else {
-                crate::help::Page::Help
+            app.help_overlay.page = match case.mode {
+                Mode::Messages => crate::help::Page::Messages,
+                Mode::HelpKeys | Mode::PatternHelpKeys => crate::help::Page::Help,
+                _ => crate::help::Page::Tasks,
             };
             for (level, origin, text) in [
                 (
@@ -1326,7 +1347,7 @@ fn render_app_layers(
             | Mode::PatternStepSafety
             | Mode::PanelImageOff
     );
-    let help_keys = app.full_help_recording_keys(keymap, kitty, pattern_recording);
+    let help_keys = app.help_page_rows(keymap, kitty, pattern_recording);
     if app.help_open {
         app.prepare_key_help(keymap, &help_keys, pattern_recording);
     }
@@ -1603,13 +1624,30 @@ fn check_frame(case: Case, buffer: &Buffer) {
         | Mode::PatternStepTarget
         | Mode::PatternStepAdd
         | Mode::PatternStepSafety => require("[STEP EDIT]"),
-        Mode::Help | Mode::Messages => {
-            require("HELP");
+        Mode::Help
+        | Mode::HelpKeys
+        | Mode::PatternHelp
+        | Mode::PatternHelpKeys
+        | Mode::Messages => {
+            require("THIS SCREEN");
+            require("KEYS");
             require("MESSAGES");
-            if case.mode == Mode::Help && case.screen == Screen::Pads {
-                require("PITCH GATE");
-                require("PG n/a (PG on: needs linked slice)");
-                require("linked slices with pitch above zero");
+            match case.mode {
+                Mode::Help if case.screen == Screen::Pads => {
+                    require("[THIS SCREEN]");
+                    require("Play pads");
+                    require("Set up a pad");
+                }
+                Mode::HelpKeys => {
+                    require("[KEYS]");
+                    require("PADS · PLAY");
+                }
+                Mode::PatternHelp => {
+                    require("Record a beat");
+                    require("Length, tempo and grid");
+                }
+                Mode::PatternHelpKeys => require("PATTERN · "),
+                _ => {}
             }
         }
         _ => assert!(
@@ -2719,7 +2757,13 @@ L="none"
             check_frame(case, &buffer);
             if !matches!(
                 case.mode,
-                Mode::Help | Mode::Messages | Mode::Picker | Mode::PickerName
+                Mode::Help
+                    | Mode::HelpKeys
+                    | Mode::PatternHelp
+                    | Mode::PatternHelpKeys
+                    | Mode::Messages
+                    | Mode::Picker
+                    | Mode::PickerName
             ) {
                 let title = buffer.content()[case.size.0 as usize..2 * case.size.0 as usize]
                     .iter()
@@ -3784,7 +3828,7 @@ L="none"
         ] {
             let case = Case {
                 screen: Screen::Pads,
-                mode: Mode::Help,
+                mode: Mode::HelpKeys,
                 size,
             };
             let make = || {
@@ -3805,13 +3849,23 @@ L="none"
                     .map(|cell| cell.symbol())
                     .collect::<String>()
             };
+            // KEYS shows two columns at 120 columns, so a page holds twice the rows (178).
+            let height = height * if size.0 >= 120 { 2 } else { 1 };
             let first = title(make());
             assert!(first.contains(&format!("1-{height}/")), "{first}");
 
+            let total: usize = first
+                .split('/')
+                .nth(1)
+                .and_then(|rest| rest.split_whitespace().next())
+                .and_then(|count| count.parse().ok())
+                .unwrap();
             let mut app = make();
             app.apply(Action::HelpPageNext);
             let next = title(app);
-            let expected = format!("{}-{}/", height + 1, height * 2);
+            // The last page ends at the last row.
+            let start = height.min(total - height);
+            let expected = format!("{}-{}/", start + 1, (start + height).min(total));
             assert!(next.contains(&expected), "{next}");
 
             if connected {
@@ -3863,7 +3917,8 @@ L="none"
                     app
                 };
                 for (page, title, cue) in [
-                    (Page::Help, "[HELP]", "P5/P6 page"),
+                    (Page::Tasks, "[THIS SCREEN]", "P5/P6 page"),
+                    (Page::Help, "[KEYS]", "P5/P6 page"),
                     (Page::Messages, "[MESSAGES]", "P5/P6/PgUp/PgDn page"),
                     (Page::Controller, "[CONTROLLER]", "P5/P6 select"),
                 ] {
@@ -3890,7 +3945,7 @@ L="none"
             app.toggle_help();
             let shown = text(render_app(case, &keymap, app, now).1);
             assert!(shown.contains("Reset 2 pads to clean?") && shown.contains("Esc: keep"));
-            assert!(shown.contains("[HELP]") && !shown.contains("PANEL │ HELP"));
+            assert!(shown.contains("[THIS SCREEN]") && !shown.contains("PANEL │ HELP"));
         }
     }
 
@@ -3951,7 +4006,7 @@ L="none"
         let mut help = make();
         help.help_open = true;
         let shown = text(&render_app(case, &keymap, help, now).1);
-        assert!(shown.contains("[HELP]"), "{shown}");
+        assert!(shown.contains("[THIS SCREEN]"), "{shown}");
         assert!(!shown.contains("PANEL │ HELP"), "{shown}");
 
         let mut question = make();
@@ -4631,6 +4686,38 @@ L="none"
 
     /// Scenario "Catalogue covers panel pages and safety" (screen-layout).
     /// Scenario "Exit recovery shows the reason and controls".
+    /// Scenario "Catalogue covers help tasks and keys".
+    #[test]
+    fn catalogue_covers_help_tasks_and_keys() {
+        let cases = matrix();
+        validate(&cases).unwrap();
+        let names: BTreeSet<_> = cases.iter().map(|case| case.name()).collect();
+        for mode in ["help", "help-keys", "pattern-help", "pattern-help-keys"] {
+            for (width, height) in SIZES {
+                let name = format!("pads-{mode}-{width}x{height}.ansi");
+                assert!(names.contains(&name), "{name}");
+            }
+        }
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for (mode, text) in [
+            (Mode::Help, "[THIS SCREEN]"),
+            (Mode::HelpKeys, "[KEYS]"),
+            (Mode::PatternHelp, "Record a beat"),
+            (Mode::PatternHelpKeys, "PATTERN · "),
+        ] {
+            for size in SIZES {
+                let case = Case {
+                    screen: Screen::Pads,
+                    mode,
+                    size,
+                };
+                let (_, buffer) = render(case, &keymap);
+                let shown: String = buffer.content().iter().map(|cell| cell.symbol()).collect();
+                assert!(shown.contains(text), "{}", case.name());
+            }
+        }
+    }
+
     #[test]
     fn catalogue_covers_screens_and_existing_modes() {
         let cases = matrix();
