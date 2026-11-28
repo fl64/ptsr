@@ -91,7 +91,8 @@ jobs:
           path: nextest.tar.zst
           retention-days: 1
 
-  # The same tests as `task test:full`, in three parts from one build.
+  # The same tests as `task test:full` from one build: the slow group in its own job,
+  # the other tests in three parts.
   test:
     name: Tests ${{matrix.part}}/3
     needs: build
@@ -114,7 +115,27 @@ jobs:
         with:
           name: nextest
       - name: Run tests, part ${{matrix.part}}
-        run: cargo nextest run --archive-file nextest.tar.zst --workspace-remap . --partition count:${{matrix.part}}/3
+        run: cargo nextest run --archive-file nextest.tar.zst --workspace-remap . -E 'not group(slow)' --partition count:${{matrix.part}}/3
+
+  slow:
+    name: Slow tests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{env.HEAD_REF}}
+          persist-credentials: false
+      - name: Install Rust system libraries
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev libjack-jackd2-dev
+      - name: Install nextest
+        run: curl --fail --location --silent --show-error --retry 3 "$NEXTEST_URL" | sudo tar -xz -C /usr/local/bin cargo-nextest
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nextest
+      - name: Run the slow test group
+        run: cargo nextest run --archive-file nextest.tar.zst --workspace-remap . -E 'group(slow)'
 
   # The catalogue tests also run in the parts above; this job keeps the named check.
   screens:
@@ -191,7 +212,7 @@ jobs:
   # The one required check. It fails unless each job that the scope needs passed.
   rust:
     name: Rust
-    needs: [scope, spec, build, test, screens, lint, bench]
+    needs: [scope, spec, build, test, slow, screens, lint, bench]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -208,7 +229,7 @@ jobs:
           results = {name: job["result"] for name, job in json.loads(os.environ["RESULTS"]).items()}
           print(f"scope = {scope!r}; results = {results}")
           required = {"skip": ["scope"], "spec": ["scope", "spec"],
-                      "full": ["scope", "build", "test", "screens", "lint"]}.get(scope)
+                      "full": ["scope", "build", "test", "slow", "screens", "lint"]}.get(scope)
           if required is None:
               sys.exit("The scope job gave no known scope.")
           if scope == "full" and os.environ["EVENT"] == "pull_request":
