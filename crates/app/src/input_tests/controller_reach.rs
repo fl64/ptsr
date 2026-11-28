@@ -41,6 +41,9 @@ mod trim_routes;
 #[path = "binding_changes.rs"]
 mod binding_changes;
 
+#[path = "smc_project_cycle.rs"]
+mod smc_project_cycle;
+
 #[path = "redo.rs"]
 mod redo;
 
