@@ -105,6 +105,9 @@ enum Mode {
     PatternStepAdd,
     PatternStepSafety,
     PatternStepSteps,
+    PatternActions,
+    PatternActionsStep,
+    PatternKnobs,
     PatternStepSounds,
     PatternStepFinePage,
     PatternErasePads,
@@ -219,6 +222,9 @@ impl Mode {
         Self::PatternStepAdd,
         Self::PatternStepSafety,
         Self::PatternStepSteps,
+        Self::PatternActions,
+        Self::PatternActionsStep,
+        Self::PatternKnobs,
         Self::PatternStepSounds,
         Self::PatternStepFinePage,
         Self::PatternErasePads,
@@ -333,6 +339,9 @@ impl Mode {
             Self::PatternStepAdd => "pattern-step-add",
             Self::PatternStepSafety => "pattern-step-safety",
             Self::PatternStepSteps => "pattern-step-steps",
+            Self::PatternActions => "pattern-actions",
+            Self::PatternActionsStep => "pattern-actions-step",
+            Self::PatternKnobs => "pattern-knobs",
             Self::PatternStepSounds => "pattern-step-sounds",
             Self::PatternStepFinePage => "pattern-step-fine-page",
             Self::PatternErasePads => "pattern-erase-pads",
@@ -387,6 +396,9 @@ impl Mode {
             | Self::PatternStepSteps
             | Self::PatternStepSounds
             | Self::PatternStepFinePage
+            | Self::PatternActions
+            | Self::PatternActionsStep
+            | Self::PatternKnobs
             | Self::PatternErasePads
             | Self::PatternControls
             | Self::Tone
@@ -562,6 +574,9 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pattern-step-steps",
                         "pattern-step-sounds",
                         "pattern-step-fine-page",
+                        "pattern-actions",
+                        "pattern-actions-step",
+                        "pattern-knobs",
                         "pattern-erase-pads",
                         "pitch-gate-off",
                         "pitch-gate-a1",
@@ -728,6 +743,9 @@ fn fixture(case: Case, now: Instant) -> App {
             | Mode::PanelUnavailable
             | Mode::PanelImageOn
             | Mode::PanelImageOff
+            | Mode::PatternActions
+            | Mode::PatternActionsStep
+            | Mode::PatternKnobs
     ) {
         fixture_smc_knob_strip(&mut app, now);
     }
@@ -1100,6 +1118,16 @@ fn fixture(case: Case, now: Instant) -> App {
         | Mode::PatternStepSteps
         | Mode::PatternStepSounds
         | Mode::PatternStepFinePage => add_pattern_step(&mut app, case.mode),
+        Mode::PatternKnobs => add_pattern_overview(&mut app, Mode::PatternOverviewStraight),
+        // The Pattern actions view of change 177 opens over the Pattern screen.
+        Mode::PatternActions | Mode::PatternActionsStep => {
+            if case.mode == Mode::PatternActions {
+                add_pattern_overview(&mut app, Mode::PatternOverviewStraight);
+            } else {
+                add_pattern_step(&mut app, Mode::PatternStepStraight);
+            }
+            app.panel.press("SMC-PAD-Master offline", 1);
+        }
         Mode::PatternErasePads => {
             add_pattern_view(&mut app, Mode::PatternViewMultiple);
             app.apply(Action::PatternErase);
@@ -1698,6 +1726,20 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("‹ screens");
             require("back");
             require("redo");
+        }
+        Mode::PatternActions => {
+            require("PATTERN");
+            require("/ sounds");
+            require("count-in");
+        }
+        Mode::PatternActionsStep => {
+            require("[STEP");
+            require("/ sounds");
+        }
+        Mode::PatternKnobs => {
+            require("F5 PATTERN");
+            require("quantize");
+            require("strength");
         }
         Mode::PanelContext => {
             require("SCREENS");

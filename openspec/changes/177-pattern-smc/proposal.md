@@ -34,7 +34,7 @@ None.
 
 Compare these entries with the base at 120x40 and 80x26 (`renders/screens/<name>-<size>.ansi`):
 `pads-pattern-controls-*`, `pads-pattern-overview-*`, `pads-pattern-step-*`, `pads-pattern-erase*` and `pads-panel-*`.
-The tasks name the new entries for the Pattern actions and the knob strip.
+New entries: `pads-pattern-actions`, `pads-pattern-actions-step` and `pads-pattern-knobs`.
 
 ## How to check
 
