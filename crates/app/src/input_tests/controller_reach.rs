@@ -2323,6 +2323,7 @@ fn every_reachable_mode_shows_its_badge() {
 #[test]
 fn learning_answer_keeps_its_chosen_control() {
     let mut drive = smc_drive();
+    let _config = drive.app.use_test_user_config();
     drive.load_pad(0, Arc::new(Sample::mono(vec![0.2; 256])), "source");
     cell(&mut drive, 64);
     // Copy is the action to learn.

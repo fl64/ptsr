@@ -1,6 +1,6 @@
 //! Review saved SMC-PAD roles before copying the new layout to them.
 
-use super::{App, Ask, Group, Key, Learned, Level, MidiBinding, config, midi};
+use super::{App, Ask, Group, Key, Learned, Level, MidiBinding};
 use std::time::Instant;
 
 const DEVICE: &str = "SMC-PAD";
@@ -239,10 +239,6 @@ impl App {
         if slots.iter().any(|slot| !current.contains(slot)) {
             return Err("Open the review again.".into());
         }
-        let path = self
-            .user_path
-            .as_ref()
-            .ok_or("The config file is unavailable.")?;
         let mut updated = self.learned.clone();
         let groups = updated
             .get_mut(DEVICE)
@@ -257,26 +253,6 @@ impl App {
                 controls.remove(&slot.key());
             }
         }
-        config::save_section(path, "midi", &updated)?;
-        self.learned = updated;
-        let maps = Group::ALL
-            .into_iter()
-            .filter(|group| slots.iter().any(|slot| slot.group == *group))
-            .map(|group| {
-                let bindings = super::group_bindings(&self.learned, DEVICE, group);
-                ((DEVICE.into(), group.scope()), bindings)
-            })
-            .collect();
-        for profile in self
-            .profiles
-            .iter_mut()
-            .filter(|profile| profile.name == DEVICE)
-        {
-            midi::apply_learned(profile, &maps);
-        }
-        if let Some(midi) = &self.midi {
-            midi.set_learned_groups(maps);
-        }
-        Ok(())
+        self.store_midi_edit(updated, None)
     }
 }

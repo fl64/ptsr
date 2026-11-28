@@ -37,7 +37,7 @@ fn hit(app: &mut App, note: u8) {
 
 #[test]
 fn f12_learns_tap_and_hold_on_one_button() {
-    let mut app = midi_app();
+    let (mut app, _config) = midi_app().with_test_config();
     pick(&mut app, "transport.toggle", false);
     hit(&mut app, 60);
     assert!(app.learning_line().unwrap().contains("(tap)"));

@@ -699,6 +699,7 @@ fn raw_midi_tempo_buttons_match_keyboard_steps() {
 #[test]
 fn transport_learn_selects_without_playing() {
     let mut drive = Drive::offline();
+    let _config = drive.app.use_test_user_config();
     drive.tap(KeyCode::F(10), M::NONE);
     drive.tap(KeyCode::Char(' '), M::NONE);
     assert_eq!(drive.app.learn_picked().unwrap().0, "transport.toggle");

@@ -124,7 +124,10 @@ impl App {
             Act::ClearPatternRow(abs) => self.erase_pad_hits(abs, undo),
             Act::Forget => {
                 let control = self.forgettable().unwrap_or_default();
-                self.forget_midi_row();
+                let result = self.forget_midi_row();
+                if !self.midi_edit_saved(result) {
+                    return;
+                }
                 self.post_notice(
                     Level::Done,
                     (format!("{control} forgotten · no undo"), Instant::now()),
@@ -153,54 +156,30 @@ impl App {
         }
     }
 
-    /// Settings MIDI: the learned control of the selected row goes, as `unbind` did.
-    pub(super) fn forget_midi_row(&mut self) {
+    /// Settings MIDI: remove the learned controls of the selected row in one save.
+    fn forget_midi_row(&mut self) -> Result<(), String> {
+        let mut map = self.learned.clone();
         match self.midi_list().get(self.midi_row) {
-            // the run rows clear all together (28)
-            Some(MidiListRow::Set { infos: run, .. }) => {
-                let infos: &'static [input::ActionInfo] = run;
-                let mut profiles: Vec<String> = Vec::new();
-                for info in infos {
-                    for p in learn::clear(&mut self.learned, info.group, info.name) {
-                        if !profiles.contains(&p) {
-                            profiles.push(p);
-                        }
-                    }
+            Some(MidiListRow::Set { infos, .. }) => {
+                for info in *infos {
+                    learn::clear(&mut map, info.group, info.name);
                 }
-                for p in profiles {
-                    self.sync_learned(&p, infos[0].group);
-                }
-                self.save_midi();
             }
             Some(MidiListRow::Action { info }) => {
-                for profile in learn::clear(&mut self.learned, info.group, info.name) {
-                    self.sync_learned(&profile, info.group);
-                }
-                self.save_midi();
+                learn::clear(&mut map, info.group, info.name);
             }
             Some(MidiListRow::Disabled {
                 profile,
                 group,
                 key,
             }) => {
-                let (profile, group, key) = (profile.clone(), group.clone(), key.clone());
-                if let Some(bindings) = self
-                    .learned
-                    .get_mut(&profile)
-                    .and_then(|m| m.get_mut(&group))
-                {
-                    bindings.remove(&key);
+                if let Some(bindings) = map.get_mut(profile).and_then(|m| m.get_mut(group)) {
+                    bindings.remove(key);
                 }
-                if let Some(group) = input::Group::ALL
-                    .into_iter()
-                    .find(|candidate| candidate.key() == group)
-                {
-                    self.sync_learned(&profile, group);
-                }
-                self.save_midi();
             }
-            _ => {}
+            _ => return Err("Select the binding again.".into()),
         }
+        self.store_midi_edit(map, None)
     }
 }
 

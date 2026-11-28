@@ -1,6 +1,178 @@
-//! Change 138: control bindings change from the keyboard only.
+//! MIDI binding controls and saves through the production input routes.
 
 use super::*;
+
+fn blocked_save(drive: &mut Drive, files: &TransitionFiles) -> (PathBuf, PathBuf, Vec<u8>) {
+    let path = files.0.join("config.toml");
+    drive.app.user_path = Some(path.clone());
+    drive.app.save_midi();
+    let before = std::fs::read(&path).unwrap();
+    let blocked = path.with_extension("toml.tmp");
+    std::fs::create_dir(&blocked).unwrap();
+    (path, blocked, before)
+}
+
+/// Scenario "Failed binding save keeps the active map" (midi-learn).
+#[test]
+fn failed_binding_save_keeps_the_active_map() {
+    let select =
+        |row: &MidiListRow| matches!(row, MidiListRow::Action { info } if info.name == "bank.next");
+    let files = TransitionFiles::new();
+    let mut drive = midi_tab_drive(select);
+    learn::assign(
+        &mut drive.app.learned,
+        "SMC-PAD",
+        input::Group::Global,
+        input::midi::Key::Cc(88),
+        "bank.prev",
+    );
+    drive.app.sync_learned("SMC-PAD", input::Group::Global);
+    let (path, blocked, before) = blocked_save(&mut drive, &files);
+    let map = drive.app.learned.clone();
+    let enter = |drive: &mut Drive| drive.tap(KeyCode::Enter, M::NONE);
+    let control = |drive: &mut Drive| {
+        drive.bytes(SMC, &[0xb0, 88, 127]);
+        drive.bytes(SMC, &[0xb0, 88, 0]);
+        drive.frame();
+    };
+    for cancel in [true, false] {
+        enter(&mut drive);
+        assert!(drive.app.learning.is_some(), "the binding row opens");
+        control(&mut drive);
+        assert!(drive.app.midi_binding_pending());
+        enter(&mut drive);
+        assert_eq!(drive.app.learned, map);
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert_eq!(drive.last_notice().level, Level::Error);
+        assert!(drive.app.midi_binding_pending());
+        if cancel {
+            drive.tap(KeyCode::Esc, M::NONE);
+            assert!(drive.app.learning.is_none());
+            drive.tap(KeyCode::F(12), M::NONE);
+            list_button(&mut drive, true);
+            assert_eq!(drive.app.pads.bank, 1);
+            control(&mut drive);
+            assert_eq!(drive.app.pads.bank, 0, "the old binding still acts");
+            drive.tap(KeyCode::F(12), M::NONE);
+            let group = drive
+                .app
+                .midi_list()
+                .iter()
+                .position(|row| {
+                    matches!(
+                        row,
+                        MidiListRow::Group {
+                            group: input::Group::Global
+                        }
+                    )
+                })
+                .unwrap();
+            let move_to = |drive: &mut Drive, row| {
+                let from = drive.app.midi_row;
+                let key = if from < row {
+                    KeyCode::Down
+                } else {
+                    KeyCode::Up
+                };
+                for _ in 0..from.abs_diff(row) {
+                    drive.tap(key, M::NONE);
+                }
+                assert_eq!(drive.app.midi_row, row);
+            };
+            move_to(&mut drive, group);
+            enter(&mut drive);
+            let row = drive.app.midi_list().iter().position(select).unwrap();
+            move_to(&mut drive, row);
+        }
+    }
+    std::fs::remove_dir(blocked).unwrap();
+    enter(&mut drive);
+    assert!(drive.app.learning.is_none());
+    drive.tap(KeyCode::F(12), M::NONE);
+    control(&mut drive);
+    assert_eq!(drive.app.pads.bank, 1, "the new binding acts after retry");
+    assert_eq!(config::load_from(&path).config.midi, drive.app.learned);
+}
+
+/// Scenario "Failed reset keeps the map and device record" (midi-learn).
+#[test]
+fn failed_reset_keeps_the_map_and_device_record() {
+    let files = TransitionFiles::new();
+    let select =
+        |row: &MidiListRow| matches!(row, MidiListRow::Reset { name, .. } if name == "SMC-PAD");
+    let mut drive = midi_tab_drive(select);
+    learn::assign(
+        &mut drive.app.learned,
+        "SMC-PAD",
+        input::Group::Global,
+        input::midi::Key::Cc(88),
+        "bank.next",
+    );
+    drive.app.sync_learned("SMC-PAD", input::Group::Global);
+    let (path, blocked, before) = blocked_save(&mut drive, &files);
+    let map = drive.app.learned.clone();
+    let seeded = drive.app.seeded.clone();
+    let enter = |drive: &mut Drive| drive.tap(KeyCode::Enter, M::NONE);
+    enter(&mut drive);
+    enter(&mut drive);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert_eq!(drive.app.learned, map);
+    assert_eq!(drive.app.seeded, seeded);
+    assert_eq!(drive.last_notice().level, Level::Error);
+    assert!(drive.app.ask.is_some());
+    std::fs::remove_dir(blocked).unwrap();
+    enter(&mut drive);
+    assert!(drive.app.ask.is_none());
+    let saved = config::load_from(&path).config;
+    assert_eq!(saved.midi, drive.app.learned);
+    assert_eq!(saved.devices.seeded, seeded);
+    assert_ne!(saved.midi["SMC-PAD"], map["SMC-PAD"]);
+    assert_eq!(saved.midi["X-Session Pro"], map["X-Session Pro"]);
+}
+
+/// A failed step must not advance the run or lose a saved step.
+#[test]
+fn failed_binding_step_keeps_earlier_run_steps() {
+    let files = TransitionFiles::new();
+    let mut drive = midi_tab_drive(|row| {
+        matches!(
+            row,
+            MidiListRow::Set {
+                name: "pads 1–16",
+                ..
+            }
+        )
+    });
+    let path = files.0.join("config.toml");
+    drive.app.user_path = Some(path.clone());
+    let enter = |drive: &mut Drive| drive.tap(KeyCode::Enter, M::NONE);
+    enter(&mut drive);
+    let step = |drive: &mut Drive, cc| {
+        drive.bytes(SMC, &[0xb0, cc, 127]);
+        drive.bytes(SMC, &[0xb0, cc, 0]);
+        drive.frame();
+        assert!(drive.app.midi_binding_pending());
+        enter(drive);
+    };
+    step(&mut drive, 88);
+    let at = drive.app.midi_run.as_ref().unwrap().at;
+    let before = std::fs::read(&path).unwrap();
+    let blocked = path.with_extension("toml.tmp");
+    std::fs::create_dir(&blocked).unwrap();
+    step(&mut drive, 89);
+    let pending = drive.app.midi_run.as_ref().unwrap();
+    assert_eq!(pending.at, at);
+    assert!(pending.learner.pending.is_some());
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    std::fs::remove_dir(blocked).unwrap();
+    enter(&mut drive);
+    assert_eq!(drive.app.midi_run.as_ref().unwrap().at, at + 1);
+    let saved = config::load_from(&path).config;
+    assert_eq!(saved.midi, drive.app.learned);
+    for cc in [88, 89] {
+        assert!(saved.midi["SMC-PAD"]["global"].contains_key(&format!("cc {cc}")));
+    }
+}
 
 /// Scenario "Binding changes are keyboard only" (controller-reach).
 #[test]

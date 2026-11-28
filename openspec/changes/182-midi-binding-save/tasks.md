@@ -1,4 +1,4 @@
-- [ ] Save explicit binding edits before they take effect.
-- [ ] Save the profile map and device record together on reset.
-- [ ] Check failed writes, retry and cancel through the existing controls.
-- [ ] Compare the screen catalogue with the base.
+- [x] Save explicit binding edits before they take effect.
+- [x] Save the profile map and device record together on reset.
+- [x] Check failed writes, retry and cancel through the existing controls.
+- [x] Compare the screen catalogue with the base.

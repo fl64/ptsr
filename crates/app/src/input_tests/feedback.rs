@@ -481,6 +481,7 @@ fn assert_confirmed_question(drive: &Drive, kind: &str) {
 fn enter_confirms_every_current_question() {
     for kind in CONFIRM_QUESTION_KINDS {
         let mut drive = working_question_drive(kind);
+        let _config = (kind == "profile").then(|| drive.app.use_test_user_config());
         let screen = drive.app.screen;
         drive.tap(KeyCode::Enter, M::NONE);
         assert_confirmed_question(&drive, kind);
@@ -495,6 +496,7 @@ fn learned_confirm_answers_every_current_question() {
     for kind in CONFIRM_QUESTION_KINDS {
         for source in [Source::Notes, Source::Button] {
             let mut drive = working_question_drive(kind);
+            let _config = (kind == "profile").then(|| drive.app.use_test_user_config());
             match source {
                 Source::Notes => {
                     learn::assign(
@@ -576,6 +578,7 @@ fn question_confirmation_wins_over_a_screen_binding() {
 #[test]
 fn confirm_cannot_consume_an_earlier_pad_release() {
     let mut drive = Drive::new();
+    let _config = drive.app.use_test_user_config();
     drive.load_pad(4, Arc::new(Sample::mono(vec![0.25; 32_000])), "gate");
     assert_full_hit(&drive.pad_press(Source::Button, 4), 4);
     drive.tap(KeyCode::F(12), M::NONE);
@@ -604,6 +607,7 @@ fn questions_show_effective_working_answers() {
         for route in ["default", "override", "midi"] {
             for confirm in [false, true] {
                 let mut drive = working_question_drive(kind);
+                let _config = (kind == "profile").then(|| drive.app.use_test_user_config());
                 let action = match kind {
                     "profile" => "settings.learn",
                     "plan" => "chop.edit",

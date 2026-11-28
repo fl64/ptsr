@@ -3890,7 +3890,7 @@ mod tests {
     /// Scenario "Sixteen pads in a row": save each control with Enter.
     #[test]
     fn sixteen_pads_in_a_row() {
-        let mut app = test_app();
+        let (mut app, _config) = test_app().with_test_config();
         start_pad_run(&mut app);
         assert_eq!(
             app.learning_line().as_deref(),
@@ -3926,11 +3926,10 @@ mod tests {
     /// button twice does not take two pads.
     #[test]
     fn a_double_hit() {
-        let mut app = test_app();
+        let (mut app, _config) = test_app().with_test_config();
         start_pad_run(&mut app);
         feed_run_note(&mut app, 40, true);
         assert_eq!(learned_control(&app, "pad.1"), Some("note 40".into()));
-        // the same button again: the run keeps waiting for another control
         feed_run_note(&mut app, 40, true);
         assert_eq!(
             app.learning_line().as_deref(),
@@ -3948,7 +3947,7 @@ mod tests {
     /// Scenario "Stop in the middle": Esc keeps the first five bindings.
     #[test]
     fn stop_in_the_middle() {
-        let mut app = test_app();
+        let (mut app, _config) = test_app().with_test_config();
         start_pad_run(&mut app);
         for n in 0..5u8 {
             feed_run_note(&mut app, 40 + n, true);
@@ -8290,7 +8289,7 @@ Enter = "browser.hold"
     #[test]
     fn a_turn_waits_for_enter() {
         use ratatui::crossterm::event::KeyCode;
-        let mut app = learning_on(Screen::Pads, false);
+        let (mut app, _config) = learning_on(Screen::Pads, false).with_test_config();
         learn_press(&mut app, KeyCode::Char('q'));
         let hit = input::midi::Msg::NoteOn {
             ch: 1,
@@ -8426,7 +8425,7 @@ Enter = "browser.hold"
     #[test]
     fn a_taken_control() {
         use ratatui::crossterm::event::KeyCode;
-        let mut app = learning_on(Screen::Pads, false);
+        let (mut app, _config) = learning_on(Screen::Pads, false).with_test_config();
         let k5 = input::midi::Key::Cc(28);
         super::learn::assign(
             &mut app.learned,
@@ -8491,7 +8490,7 @@ Enter = "browser.hold"
     #[test]
     fn clear_asks_too() {
         use ratatui::crossterm::event::KeyCode;
-        let mut app = learning_on(Screen::Pads, false);
+        let (mut app, _config) = learning_on(Screen::Pads, false).with_test_config();
         let k5 = input::midi::Key::Cc(28);
         super::learn::assign(
             &mut app.learned,
@@ -8555,7 +8554,7 @@ Enter = "browser.hold"
     #[test]
     fn do_then_f10() {
         use ratatui::crossterm::event::KeyCode;
-        let mut app = test_app();
+        let (mut app, _config) = test_app().with_test_config();
         app.midi_devices.push(("X".into(), "default".into()));
         app.apply(Action::PadEdit);
         while app.pads.page().0 != "FILTER" {
@@ -8609,7 +8608,7 @@ Enter = "browser.hold"
     /// on the "pad cutoff" row of PADS · EDIT, and Backspace there clears it.
     #[test]
     fn the_cutoff_in_the_edit_on_f12() {
-        let mut app = test_app();
+        let (mut app, _config) = test_app().with_test_config();
         app.midi_devices.push(("X".into(), "default".into()));
         let k5 = input::midi::Key::Cc(28);
         super::learn::assign(
@@ -8715,7 +8714,7 @@ Enter = "browser.hold"
     #[test]
     fn taken_in_this_layer_and_bound_in_another() {
         use ratatui::crossterm::event::KeyCode;
-        let mut app = learning_on(Screen::Pads, true);
+        let (mut app, _config) = learning_on(Screen::Pads, true).with_test_config();
         let k5 = input::midi::Key::Cc(28);
         super::learn::assign(
             &mut app.learned,
@@ -8764,7 +8763,7 @@ Enter = "browser.hold"
     #[test]
     fn one_screen_at_a_time() {
         use ratatui::crossterm::event::KeyCode;
-        let mut app = learning_on(Screen::Pads, false);
+        let (mut app, _config) = learning_on(Screen::Pads, false).with_test_config();
         learn_press(&mut app, KeyCode::PageDown);
         assert_eq!(app.learn_picked().map(|p| p.0), Some("bank.next"));
         let b1 = input::midi::Msg::NoteOn {
@@ -11741,7 +11740,7 @@ Enter = "browser.hold"
     /// 59 midi-learn: "Reset to profile".
     #[test]
     fn reset_to_profile() {
-        let mut app = xsession_connected(&[]);
+        let (mut app, _config) = xsession_connected(&[]).with_test_config();
         super::learn::clear(&mut app.learned, input::Group::Pads, "pad.edit_only");
         super::learn::assign(
             &mut app.learned,
@@ -12787,7 +12786,7 @@ Enter = "browser.hold"
     #[test]
     fn global_learned_controls_change_and_clear_on_fx() {
         use input::midi::{Key, Param as P, Resolved};
-        let mut app = xsession_connected(&[]);
+        let (mut app, _config) = xsession_connected(&[]).with_test_config();
         let states = [
             (Screen::Pads, false),
             (Screen::Pads, true),
@@ -12961,7 +12960,7 @@ Enter = "browser.hold"
     fn fx_learned_page_controls_and_old_bindings_keep_their_meaning() {
         use input::midi::{Key, Param as P, Resolved};
         use ratatui::crossterm::event::KeyCode as K;
-        let mut app = learning_on(Screen::Fx, false);
+        let (mut app, _config) = learning_on(Screen::Fx, false).with_test_config();
         assert_eq!(app.learn_group(), input::Group::Fx);
         super::learn::assign(
             &mut app.learned,
@@ -16608,7 +16607,7 @@ Enter = "browser.hold"
     /// MIDI tab takes the next button; on the chop screen that button cuts.
     #[test]
     fn learn_the_cut() {
-        let mut app = xsession_connected(&[]);
+        let (mut app, _config) = xsession_connected(&[]).with_test_config();
         midi_tab(&mut app);
         jump_to_chop(&mut app);
         app.apply(Action::SettingsValue(1));
@@ -17001,7 +17000,7 @@ Enter = "browser.hold"
     /// pad volume with soft takeover.
     #[test]
     fn knob_for_pad_volume() {
-        let mut app = xsession_connected(&[]);
+        let (mut app, _config) = xsession_connected(&[]).with_test_config();
         learn_row(&mut app, input::Group::Pads, "pad.volume");
         xs_message(&mut app, knob(30, 70));
         for v in 60..70 {
@@ -17054,7 +17053,7 @@ Enter = "browser.hold"
     /// before Enter gives its place to the next one.
     #[test]
     fn button_for_the_next_bank() {
-        let mut app = xsession_connected(&[]);
+        let (mut app, _config) = xsession_connected(&[]).with_test_config();
         learn_button(&mut app, input::Group::Global, "bank.next", 90);
         learn_row(&mut app, input::Group::Global, "bank.next");
         xs_message(&mut app, press(92));
@@ -17140,7 +17139,8 @@ Enter = "browser.hold"
     /// switches the pad mode on Pads and turns the bank in Settings; Files keeps preview.
     #[test]
     fn reassign_a_button() {
-        let mut app = xsession_connected(&[(input::Group::Global, B9, "bank.next")]);
+        let (mut app, _config) =
+            xsession_connected(&[(input::Group::Global, B9, "bank.next")]).with_test_config();
         learn_row(&mut app, input::Group::Pads, "pad.mode_next");
         xs_message(&mut app, press(B9));
         let (_, _, stays) = midi_row_of(&app, "pad mode");
@@ -17164,7 +17164,7 @@ Enter = "browser.hold"
     /// Backspace on a row removes its control, a profile's one too.
     #[test]
     fn cancel_and_clear() {
-        let mut app = xsession_connected(&[]);
+        let (mut app, _config) = xsession_connected(&[]).with_test_config();
         let before = app.learned.clone();
         learn_row(&mut app, input::Group::Global, "bank.next");
         app.apply(Action::Back);
@@ -17183,7 +17183,7 @@ Enter = "browser.hold"
     /// the help on the pads screen and on the settings screen.
     #[test]
     fn global_action() {
-        let mut app = xsession_connected(&[]);
+        let (mut app, _config) = xsession_connected(&[]).with_test_config();
         learn_button(&mut app, input::Group::Global, "help.toggle", 90);
         for screen in [Screen::Pads, Screen::Settings] {
             let a = xs_on(&mut app, screen, 90);
@@ -17199,7 +17199,7 @@ Enter = "browser.hold"
     /// the help.
     #[test]
     fn screen_group_wins() {
-        let mut app = xsession_connected(&[]);
+        let (mut app, _config) = xsession_connected(&[]).with_test_config();
         learn_button(&mut app, input::Group::Global, "help.toggle", 90);
         learn_button(&mut app, input::Group::Pads, "pad.mode_next", 90);
         assert_eq!(xs_on(&mut app, Screen::Pads, 90), Some(Action::PadModeNext));

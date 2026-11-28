@@ -670,9 +670,12 @@ impl App {
         let Some((name, label)) = self.learn_picked() else {
             return;
         };
-        learn::assign(&mut self.learned, &profile, group, key, name);
-        self.sync_learned(&profile, group);
-        self.save_midi();
+        let mut map = self.learned.clone();
+        learn::assign(&mut map, &profile, group, key, name);
+        let result = self.store_midi_edit(map, None);
+        if !self.midi_edit_saved(result) {
+            return;
+        }
         log::info!("MIDI learn on screen: {profile} {key} -> {name}");
         self.post_notice(Level::Done, (format!("{key} → {label}"), Instant::now()));
         // "do, then F10" binds one element: nothing to walk on to (57)
@@ -773,22 +776,26 @@ impl App {
     /// asked clear is done; `false` when nothing waited.
     pub(super) fn learn_confirm(&mut self) -> bool {
         let group = self.learn_group();
-        let Some(l) = self.screen_learn.as_mut() else {
+        let Some(l) = self.screen_learn.as_ref() else {
             return false;
         };
         let Some((name, label)) = l.picked.clone() else {
             return false;
         };
-        if let Some((profile, key)) = l.pending.take() {
+        if let Some((profile, key)) = l.pending.clone() {
             self.learn_save(profile, key);
             return true;
         }
-        if std::mem::take(&mut l.clearing) {
-            for profile in learn::clear(&mut self.learned, group, name) {
-                self.sync_learned(&profile, group);
+        if l.clearing {
+            let mut map = self.learned.clone();
+            learn::clear(&mut map, group, name);
+            let result = self.store_midi_edit(map, None);
+            if self.midi_edit_saved(result) {
+                if let Some(learn) = self.screen_learn.as_mut() {
+                    learn.clearing = false;
+                }
+                self.post_notice(Level::Done, (format!("cleared: {label}"), Instant::now()));
             }
-            self.save_midi();
-            self.post_notice(Level::Done, (format!("cleared: {label}"), Instant::now()));
             return true;
         }
         false
@@ -1144,11 +1151,9 @@ impl App {
         profiles
     }
 
-    /// Copies the roles of a device's profile into its bindings once (59), or again with
-    /// `reset`, which drops the owner's bindings of that device first; from then on only
-    /// the bindings act for it.
-    pub(super) fn seed_device(&mut self, port: &str, name: &str, reset: bool) {
-        if !reset && self.seeded.iter().any(|s| s == name) {
+    /// Copies the roles of a device's profile into its bindings on first connection (59).
+    pub(super) fn seed_device(&mut self, port: &str, name: &str) {
+        if self.seeded.iter().any(|s| s == name) {
             if name == "SMC-PAD"
                 && !self
                     .learned
@@ -1176,9 +1181,6 @@ impl App {
             .find(|p| p.name == name)
             .cloned()
             .unwrap_or_else(|| Profile::default_for(port));
-        if reset {
-            self.learned.remove(name);
-        }
         learn::seed_bindings(&mut self.learned, name, &profile.binding_roles());
         if !self.seeded.iter().any(|s| s == name) {
             self.seeded.push(name.into());
@@ -1202,6 +1204,101 @@ impl App {
             log::error!("{e}");
         }
         log::info!("MIDI: {name} bindings from its profile");
+    }
+
+    pub(super) fn reset_midi_profile(&mut self, port: &str, name: &str) -> bool {
+        let profile = self
+            .profiles
+            .iter()
+            .find(|profile| profile.name == name)
+            .cloned()
+            .unwrap_or_else(|| Profile::default_for(port));
+        let mut map = self.learned.clone();
+        map.remove(name);
+        learn::seed_bindings(&mut map, name, &profile.binding_roles());
+        let mut devices = config::DevicesConfig {
+            seeded: self.seeded.clone(),
+        };
+        if !devices.seeded.iter().any(|profile| profile == name) {
+            devices.seeded.push(name.into());
+        }
+        let result = self.store_midi_edit(map, Some(devices));
+        if !self.midi_edit_saved(result) {
+            return false;
+        }
+        self.post_notice(
+            Level::Done,
+            (format!("{name}: bindings from its profile"), Instant::now()),
+        );
+        true
+    }
+
+    pub(super) fn store_midi_edit(
+        &mut self,
+        next: Learned,
+        devices: Option<config::DevicesConfig>,
+    ) -> Result<(), String> {
+        let path = self
+            .user_path
+            .as_ref()
+            .ok_or("The config file is unavailable.")?;
+        config::save_midi_edit(path, &next, devices.as_ref())?;
+        let profiles: std::collections::HashSet<_> =
+            self.learned.keys().chain(next.keys()).collect();
+        let mut maps = midi::LearnedMaps::new();
+        for name in profiles {
+            for group in Group::ALL {
+                let current = self
+                    .learned
+                    .get(name)
+                    .and_then(|profile| profile.get(group.key()));
+                let updated = next.get(name).and_then(|profile| profile.get(group.key()));
+                if current != updated {
+                    maps.insert(
+                        (name.clone(), group.scope()),
+                        learn::group_bindings(&next, name, group),
+                    );
+                }
+            }
+        }
+        self.learned = next;
+        for profile in &mut self.profiles {
+            midi::apply_learned(profile, &maps);
+        }
+        if let Some(midi) = &self.midi {
+            midi.set_learned_groups(maps);
+        }
+        if let Some(devices) = devices {
+            for name in devices
+                .seeded
+                .iter()
+                .filter(|name| !self.seeded.contains(name))
+            {
+                if let Some(midi) = &self.midi {
+                    midi.set_seeded(name);
+                }
+                for profile in self
+                    .profiles
+                    .iter_mut()
+                    .filter(|profile| &profile.name == name)
+                {
+                    profile.set_seeded(true);
+                }
+            }
+            self.seeded = devices.seeded;
+        }
+        Ok(())
+    }
+
+    pub(super) fn midi_edit_saved(&mut self, result: Result<(), String>) -> bool {
+        if let Err(error) = result {
+            self.post_notice(
+                Level::Error,
+                (format!("MIDI bindings kept. {error}"), Instant::now()),
+            );
+            return false;
+        }
+        true
     }
 
     /// Sends the learned controls of `profile` in `group` to the MIDI thread and the local copy.
@@ -1263,27 +1360,24 @@ impl App {
 
     /// Enter on the MIDI tab with a control waiting: it is assigned and saved (74).
     pub(super) fn learned_save(&mut self) {
-        let Some(l) = self.learning.take_if(|l| l.pending.is_some()) else {
+        let Some(l) = self.learning.as_ref() else {
             return;
         };
-        let Some((profile, key)) = l.pending else {
+        let Some((profile, key)) = l.pending.clone() else {
             return;
         };
-        if l.info.knob {
-            learn::assign(&mut self.learned, &profile, l.info.group, key, l.info.name);
+        let info = l.info;
+        let mut map = self.learned.clone();
+        if info.knob {
+            learn::assign(&mut map, &profile, info.group, key, info.name);
         } else {
-            learn::assign_slot(
-                &mut self.learned,
-                &profile,
-                l.info.group,
-                key,
-                l.slot,
-                l.info.name,
-            );
+            learn::assign_slot(&mut map, &profile, info.group, key, l.slot, info.name);
         }
-        self.sync_learned(&profile, l.info.group);
-        self.save_midi();
-        log::info!("MIDI learn: {profile} {key} -> {}", l.info.name);
+        let result = self.store_midi_edit(map, None);
+        if self.midi_edit_saved(result) {
+            self.learning = None;
+            log::info!("MIDI learn: {profile} {key} -> {}", info.name);
+        }
     }
 
     /// The rows of the MIDI learn list: a row per group and, under an open group, a row
@@ -1570,25 +1664,28 @@ impl App {
     }
 
     pub(super) fn midi_run_confirm(&mut self) {
-        let Some(r) = self.midi_run.as_mut() else {
+        let Some(r) = self.midi_run.as_ref() else {
             return;
         };
-        let Some((profile, key)) = r.learner.pending.take() else {
+        let Some((profile, key)) = r.learner.pending.clone() else {
             return;
         };
-        let infos = r.infos;
-        let info = &infos[r.at];
-        let last = r.at + 1 >= infos.len();
-        r.taken.insert(key);
-        if last {
-            self.midi_run = None;
-        } else {
-            r.at += 1;
-            r.learner = learn::Learning::new(&infos[r.at]);
+        let info = &r.infos[r.at];
+        let mut map = self.learned.clone();
+        learn::assign(&mut map, &profile, info.group, key, info.name);
+        let result = self.store_midi_edit(map, None);
+        if !self.midi_edit_saved(result) {
+            return;
         }
-        learn::assign(&mut self.learned, &profile, info.group, key, info.name);
-        self.sync_learned(&profile, info.group);
-        self.save_midi();
+        if let Some(r) = self.midi_run.as_mut() {
+            r.taken.insert(key);
+            r.at += 1;
+            if let Some(info) = r.infos.get(r.at) {
+                r.learner = learn::Learning::new(info);
+            } else {
+                self.midi_run = None;
+            }
+        }
         log::info!("MIDI learn: {profile} {key} -> {}", info.name);
     }
 
@@ -2293,7 +2390,7 @@ mod tests {
                 .insert("fx".into(), Default::default());
         }
         let saved = app.learned.clone();
-        app.seed_device("SMC-PAD-Master", "SMC-PAD", false);
+        app.seed_device("SMC-PAD-Master", "SMC-PAD");
         let mut expected = saved;
         expected.get_mut("SMC-PAD").unwrap().insert(
             input::Group::Pattern.key().into(),
@@ -2392,7 +2489,7 @@ mod tests {
             .unwrap()
             .insert(input::Group::Fx.key().into(), Default::default());
         let saved = app.learned.clone();
-        app.seed_device("SMC-PAD-Master", "SMC-PAD", false);
+        app.seed_device("SMC-PAD-Master", "SMC-PAD");
         assert_eq!(app.learned, saved);
         assert!(drop_dead(&mut app.learned).is_empty());
         assert_eq!(app.learned, saved);
@@ -2401,14 +2498,14 @@ mod tests {
             .unwrap()
             .insert(input::Group::Pattern.key().into(), Default::default());
         let empty = app.learned.clone();
-        app.seed_device("SMC-PAD-Master", "SMC-PAD", false);
+        app.seed_device("SMC-PAD-Master", "SMC-PAD");
         assert_eq!(app.learned, empty);
     }
 
     /// Scenario "Explicit none keeps one SMC-PAD cell inactive" (input-devices).
     #[test]
     fn explicit_none_keeps_one_smc_pad_cell_inactive() {
-        let mut app = crate::tests::test_app();
+        let (mut app, _config) = crate::tests::test_app().with_test_config();
         app.profiles.push(
             input::midi::Profile::from_toml(
                 "smc-pad.toml",

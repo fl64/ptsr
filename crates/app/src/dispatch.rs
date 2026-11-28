@@ -207,12 +207,11 @@ impl App {
                 Action::SettingsLearn | Action::Confirm
                     if matches!(&self.ask, Some(Ask::ResetProfile { .. })) =>
                 {
-                    if let Some(Ask::ResetProfile { name, port, .. }) = self.ask.take() {
-                        self.seed_device(&port, &name, true);
-                        self.post_notice(
-                            Level::Done,
-                            (format!("{name}: bindings from its profile"), Instant::now()),
-                        );
+                    if let Some(ask @ Ask::ResetProfile { .. }) = self.ask.take()
+                        && let Ask::ResetProfile { name, port, .. } = &ask
+                        && !self.reset_midi_profile(port, name)
+                    {
+                        self.ask = Some(ask);
                     }
                 }
                 Action::Confirm if matches!(&self.ask, Some(Ask::SmcLayout(_))) => {
@@ -1847,7 +1846,7 @@ impl App {
                     Level::Info,
                     (format!("MIDI connected: {port} ({profile} profile)"), now),
                 );
-                self.seed_device(&port, &profile, false);
+                self.seed_device(&port, &profile);
                 self.midi_devices.push((port, profile));
                 self.sync_device_numbers();
             }
