@@ -454,7 +454,7 @@ The keys in use are in `config/keymap.toml`. The table below is historical.
 - **Ctrl+K: command palette.** Fuzzy search in Russian and English. It shows the hotkey of each command.
 - You can remap all hotkeys in `keymap.toml`.
 
-**Controller first:** after the start, every action that does not need typed text is possible from the SMC-PAD alone. A frequent action takes one press. A command in the visible panel takes one cell hit. With the shortcut off, first panel entry takes PAD BANK and two layer 2 hits. On verified USB, PAD BANK opens the panel by default. A detected press skips the reveal hit. The route table counts both paths and the extra press to the screens view. The keyboard and controller do the same logical action. Typed text (names, the file filter) stays on the keyboard. Changes to control bindings stay on the keyboard (changes 138 and 155). On SMC-PAD, select a control or press P1 to cancel. This is the only exception for actions without text.
+**Controller first:** after the start, every action that does not need typed text is possible from the SMC-PAD alone. A frequent action takes one press. A command in the visible panel takes one cell hit. With the shortcut off, first panel entry takes PAD BANK and two layer 2 hits. On verified USB, PAD BANK opens the panel by default. A detected press skips the reveal hit. The route table counts both paths and the extra press to the screens view. The keyboard and controller do the same logical action. Typed text (names, the file filter) stays on the keyboard. Use the fixed MIDI editor to change SMC-PAD bindings without a keyboard (changes 183 to 185). F10 Learn and normal F12 MIDI still use keyboard confirmation.
 
 **Controller:** STOP during an output recording first stops what plays, then saves the recording (change 138). PLAY starts or continues the transport on Pads and Pattern. On Chop it starts the selection preview. On Files it starts the selected preview. PLAY hold toggles the metronome. The first STOP tap pauses the transport at its position or stops a preview. A second STOP tap while transport is paused returns to the start. Space keeps its existing stop-and-reset path. STOP controls playback. RECORD tap records the pattern where available. RECORD hold records the microphone. LEFT and RIGHT select the previous or next item and repeat while held.
 
@@ -605,7 +605,7 @@ The agent does not hear sound. Thus three checks apply to each feature: an autom
 
 Defaults that wait for the owner are marked "(default)". The full list of questions is in `docs/plans/README.md`.
 
-- **Controller first** (section 17): everything without typed text from the SMC-PAD; the keyboard stays the reference and loses nothing. Normal binding changes stay on the keyboard (change 138). SMC-PAD recovery can restore its map without a keyboard (change 183).
+- **Controller first** (section 17): the SMC-PAD gives access to every action that does not need text. All keyboard routes stay. SMC-PAD recovery can restore its map or open the fixed binding editor without a keyboard (changes 183 to 185). F10 Learn still uses keyboard confirmation.
 - **Keymap cleanup 83a** is implemented on `plan/controller-first-patterns`: J/L change
   values and U/O turn banks on Pads, H / Shift+H chop by hits, Ctrl+G normalizes, Alt+R
   records, Ctrl+C copies a pad, Tab switches the assign order. The owner checks are in

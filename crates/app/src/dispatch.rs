@@ -229,9 +229,15 @@ impl App {
                         self.ask = Some(ask);
                     }
                 }
+                Action::Confirm | Action::SettingsLearn
+                    if matches!(self.ask, Some(Ask::SmcEdit(..)))
+                        && !matches!(self.notice_origin, Origin::Device(_)) =>
+                {
+                    self.confirm_smc_edit();
+                }
                 Action::Confirm if matches!(&self.ask, Some(Ask::SmcLayout(_))) => {
                     if let Some(Ask::SmcLayout(review)) = self.ask.take() {
-                        self.apply_smc_layout(review);
+                        self.apply_smc_layout(&review);
                     }
                 }
                 Action::Confirm if matches!(self.ask, Some(Ask::ExitRecovery { .. })) => {
@@ -252,6 +258,7 @@ impl App {
                             Ask::ResetProfile { .. }
                             | Ask::SmcLayout(_)
                             | Ask::SmcRecovery(..)
+                            | Ask::SmcEdit(..)
                             | Ask::ExitRecovery { .. },
                         ) => {}
                         Some(Ask::ResetPads { pads, .. }) => {
@@ -1508,6 +1515,17 @@ impl App {
                 .is_some_and(|port| port.contains("SMC-PAD-Master"))
             && matches!(ev.control_key(), Some(input::midi::Key::Cc(31)))
             && matches!(ev.event, midi::Event::Action(Action::SettingsValue(_)));
+        let editor_suppressed = self.help_overlay.controller.editor.is_some()
+            && match ev.event {
+                midi::Event::Action(action) => {
+                    !matches!(action, Action::PadRelease { .. } | Action::RecordMic(false))
+                }
+                midi::Event::PanelCell { .. }
+                | midi::Event::PadHit { .. }
+                | midi::Event::Param { .. }
+                | midi::Event::Step { .. } => true,
+                _ => false,
+            };
         let suppressed = ev
             .origin()
             .zip(raw_key)
@@ -1520,6 +1538,7 @@ impl App {
             .current(self.audio.as_ref().map(|audio| audio.project.as_ref()))
             .filter(|_| {
                 !suppressed
+                    && !editor_suppressed
                     && !blocked_transport_answer
                     && !blocked_picker_value
                     && !blocked_exit_retry
@@ -1877,6 +1896,7 @@ impl App {
                 self.sync_device_numbers();
             }
             midi::Event::SmcRecovery { port, press } => self.smc_recovery_press(port, press),
+            midi::Event::SmcEditorInput { port, msg } => self.smc_editor_input(&port, msg),
             midi::Event::Disconnected { port } => {
                 if matches!(&self.ask, Some(Ask::SmcRecovery(owner, _)) if owner == &port) {
                     self.ask = None;
@@ -1914,8 +1934,9 @@ impl App {
                 msg,
                 meaning,
             } => {
-                let mut answered_learning = false;
-                if !matches!(self.ask, Some(Ask::SmcRecovery(..)))
+                let mut answered_learning = self.help_overlay.controller.editor.is_some();
+                if !answered_learning
+                    && !matches!(self.ask, Some(Ask::SmcRecovery(..)))
                     && port.contains("SMC-PAD-Master")
                     && let input::midi::Msg::NoteOn { note, ch, .. } = msg
                     && (matches!(note, 52 | 55) || (ch == 10 && matches!(note, 36 | 39)))

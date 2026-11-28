@@ -130,6 +130,7 @@ enum Ask {
     },
     SmcLayout(learn::smc_layout::Review),
     SmcRecovery(String, Vec<String>),
+    SmcEdit(learn::editor::Change, Vec<String>),
     ResetProfile {
         name: String,
         port: String,
@@ -160,7 +161,6 @@ enum Ask {
         lines: Vec<String>,
     },
 }
-
 /// The folder picker of the settings Paths tab (11): which row opened it, the folder it
 /// shows, the folders in it and where the cursor is.
 struct PathPicker {

@@ -45,6 +45,7 @@ impl super::Ask {
         match self {
             Ask::SmcLayout(review) => &review.lines,
             Ask::SmcRecovery(_, lines)
+            | Ask::SmcEdit(_, lines)
             | Ask::Exit { lines }
             | Ask::ExitRecovery { lines, .. }
             | Ask::Plan { lines }
@@ -66,7 +67,7 @@ pub(super) fn question_answer(ask: &super::Ask, action: input::Action) -> Option
         Action::Back => Some(false),
         Action::Confirm => Some(true),
         Action::SettingsLearn if matches!(ask, Ask::SmcRecovery(..)) => Some(true),
-        _ if matches!(ask, Ask::SmcRecovery(..)) => None,
+        _ if matches!(ask, Ask::SmcRecovery(..) | Ask::SmcEdit(..)) => None,
         _ if matches!(
             ask,
             Ask::Exit { .. } | Ask::ExitRecovery { .. } | Ask::SmcLayout(_)
@@ -409,6 +410,7 @@ impl App {
             Ask::SmcLayout(_) => "apply",
             Ask::Plan { .. } | Ask::PutFile { .. } | Ask::CopyPad { .. } => "replace",
             Ask::SmcRecovery(..) | Ask::ResetProfile { .. } | Ask::ResetPads { .. } => "reset",
+            Ask::SmcEdit(..) => "apply",
             Ask::ClearPads { .. } | Ask::ClearPattern { .. } => "clear",
             Ask::Destroy { act, .. } => match act {
                 crate::destroy::Act::Forget => "forget",

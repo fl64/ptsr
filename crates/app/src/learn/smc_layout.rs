@@ -192,6 +192,12 @@ impl App {
     }
 
     pub(crate) fn ask_smc_layout(&mut self, slot: Option<&Slot>) {
+        if let Some(review) = self.smc_layout_review(slot) {
+            self.ask = Some(Ask::SmcLayout(review));
+        }
+    }
+
+    pub(super) fn smc_layout_review(&self, slot: Option<&Slot>) -> Option<Review> {
         let mut slots = self.smc_layout_slots();
         if let Some(slot) = slot {
             // A new screen role can depend on the old global role for this knob.
@@ -204,7 +210,7 @@ impl App {
             });
         }
         if slots.is_empty() {
-            return;
+            return None;
         }
         let mut lines = vec!["Update SMC-PAD layout?".into()];
         if slot.is_some() {
@@ -221,17 +227,19 @@ impl App {
         }
         lines.push("This cannot be undone.".into());
         lines.push("Enter: apply    Esc: keep".into());
-        self.ask = Some(Ask::SmcLayout(Review { lines, slots }));
+        Some(Review { lines, slots })
     }
 
-    pub(crate) fn apply_smc_layout(&mut self, review: Review) {
+    pub(crate) fn apply_smc_layout(&mut self, review: &Review) -> bool {
         let result = self.save_smc_layout(&review.slots);
+        let saved = result.is_ok();
         let (level, message) = match result {
             Ok(()) => (Level::Done, "SMC-PAD layout updated.".into()),
             Err(error) => (Level::Error, format!("SMC-PAD layout kept. {error}")),
         };
         self.post_notice(level, (message, Instant::now()));
         self.midi_row = self.midi_row.min(self.midi_list().len().saturating_sub(1));
+        saved
     }
 
     fn save_smc_layout(&mut self, slots: &[Slot]) -> Result<(), String> {

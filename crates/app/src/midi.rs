@@ -43,24 +43,22 @@ pub(super) enum RecoveryPress {
     Back,
     Reset,
     Edit,
-    Choose,
-    Rows(i8),
 }
 
-fn recovery_key(msg: Msg) -> Option<Key> {
+pub(super) fn recovery_key(msg: Msg) -> Option<Key> {
     match msg {
         Msg::NoteOn {
             ch: 10,
-            note: n @ (36 | 39 | 40 | 52 | 55 | 56),
+            note: n @ 36..=67,
             ..
         }
         | Msg::NoteOff {
             ch: 10,
-            note: n @ (36 | 39 | 40 | 52 | 55 | 56),
+            note: n @ 36..=67,
         } => Some(Key::Note(36 + (n - 36) % 16)),
         Msg::Cc {
             ch: 1,
-            cc: cc @ (25 | 26),
+            cc: cc @ 25..=29,
             ..
         } => Some(Key::Cc(cc)),
         _ => None,
@@ -68,15 +66,7 @@ fn recovery_key(msg: Msg) -> Option<Key> {
 }
 
 fn recovery_action(mode: input::Mode, key: Key, msg: Msg) -> Option<RecoveryPress> {
-    if mode.smc_editor {
-        match key {
-            Key::Note(36) => Some(RecoveryPress::Back),
-            Key::Note(40) => Some(RecoveryPress::Choose),
-            Key::Cc(25) => Some(RecoveryPress::Rows(-1)),
-            Key::Cc(26) => Some(RecoveryPress::Rows(1)),
-            _ => None,
-        }
-    } else if mode.smc_recovery_question {
+    if mode.smc_recovery_question {
         match key {
             Key::Note(36) => Some(RecoveryPress::Back),
             Key::Note(39) => Some(RecoveryPress::Reset),
@@ -94,6 +84,10 @@ pub enum Event {
     SmcRecovery {
         port: String,
         press: RecoveryPress,
+    },
+    SmcEditorInput {
+        port: String,
+        msg: Msg,
     },
     SetupStatus {
         ready: bool,
@@ -599,6 +593,7 @@ impl UiSender {
             &event,
             Event::Action(_)
                 | Event::SmcRecovery { .. }
+                | Event::SmcEditorInput { .. }
                 | Event::PanelCell { .. }
                 | Event::Step {
                     target: StepTarget::List(ListTarget::Page | ListTarget::Bank)
@@ -1357,9 +1352,43 @@ fn dispatch(
                 continue;
             }
         };
-        if !release && let Some(key) = fixed {
-            let fresh = recovery_controls.insert((port.clone(), key));
-            if let Some(press) = recovery_action(focus.mode, key, msg) {
+        if focus.mode.smc_editor && port.contains("SMC-PAD-Master") && release && fixed.is_some() {
+            ui.send_input(
+                Event::SmcEditorInput {
+                    port: port.clone(),
+                    msg,
+                },
+                Some(stamp),
+                false,
+                None,
+            );
+        }
+        if !release {
+            let fresh = fixed.is_none_or(|key| recovery_controls.insert((port.clone(), key)));
+            if focus.mode.smc_editor && port.contains("SMC-PAD-Master") {
+                if fresh
+                    && (fixed.is_some()
+                        || matches!(
+                            msg,
+                            Msg::Cc {
+                                ch: 1,
+                                cc: 30..=45,
+                                value: 63 | 65
+                            }
+                        ))
+                {
+                    if let Some(origin) = &mut ui.origin {
+                        origin.activity = if fixed.is_some() {
+                            Activity::Press
+                        } else {
+                            Activity::Movement
+                        };
+                    }
+                    ui.send_input(Event::SmcEditorInput { port, msg }, Some(stamp), true, None);
+                }
+                continue;
+            }
+            if let Some(press) = fixed.and_then(|key| recovery_action(focus.mode, key, msg)) {
                 if fresh {
                     if let Some(origin) = &mut ui.origin {
                         origin.activity = Activity::Press;
@@ -1489,6 +1518,9 @@ fn dispatch(
                 &mut ui,
             )
         {
+            continue;
+        }
+        if focus.mode.smc_editor && release && port.contains("SMC-PAD-Master") {
             continue;
         }
         if let Some(Resolved::Fine(on)) = &resolved {

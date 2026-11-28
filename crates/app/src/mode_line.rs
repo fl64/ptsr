@@ -23,6 +23,9 @@ impl App {
                 "MIDI recovery · Enter reset · Esc keep".into()
             });
         }
+        if matches!(self.ask, Some(super::Ask::SmcEdit(..))) {
+            return Some("MIDI editor · P4 confirm · P1 keep".into());
+        }
         if let Some(ask) = &self.ask {
             return Some(if smc && ask.changes_midi_binding() {
                 "ASK · Enter yes · pad 1 no".into()
@@ -31,6 +34,9 @@ impl App {
             } else {
                 "ASK · Enter yes · Esc no".into()
             });
+        }
+        if self.help_overlay.controller.editor.is_some() {
+            return None;
         }
         if self.screen_learn.is_some() || self.learning.is_some() || self.midi_run.is_some() {
             let step = if self.midi_binding_pending() {

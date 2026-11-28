@@ -273,6 +273,236 @@ fn fixed_editor_controls_work_with_remapped_arrows_and_pads() {
     );
 }
 
+fn editor_row(drive: &mut Drive, select: impl Fn(&MidiListRow) -> bool) {
+    let row = drive.app.midi_list().iter().position(select).unwrap();
+    for _ in 0..row.abs_diff(drive.app.midi_row) {
+        let next = row > drive.app.midi_row;
+        list_button(drive, next);
+    }
+    assert_eq!(drive.app.midi_row, row);
+}
+
+fn open_binding_editor(drive: &mut Drive) {
+    cell(drive, 55);
+    cell(drive, 56);
+    assert!(drive.app.help_overlay.controller.editor.is_some());
+}
+
+/// Scenario "A captured answer pad needs a second press" (midi-learn).
+#[test]
+fn a_captured_answer_pad_needs_a_second_press() {
+    use input::{Group, midi::Key};
+    const OTHER: &str = "SINCO SMC-PAD-Master 29:1";
+    let mut drive = smc_drive();
+    drive.app.use_test_user_config();
+    drive.midi().recorded_connect(OTHER);
+    drive.frame();
+    open_binding_editor(&mut drive);
+    editor_row(
+        &mut drive,
+        |row| matches!(row, MidiListRow::Action { info } if info.name == "pad.mode_next"),
+    );
+    let before = drive.app.learned.clone();
+    for (key, confirm) in [(39, false), (55, true)] {
+        cell(&mut drive, 56);
+        drive.bytes(OTHER, &[0x99, 39, 100]);
+        drive.bytes(OTHER, &[0x89, 39, 0]);
+        drive.frame();
+        assert!(!drive.app.midi_binding_pending());
+        drive.bytes(SMC, &[0x99, key, 100]);
+        drive.bytes(SMC, &[0x99, key, 100]);
+        drive.frame();
+        assert!(drive.app.midi_binding_pending());
+        assert_eq!(drive.app.learned, before);
+        cell(&mut drive, 36);
+        assert!(
+            drive.app.midi_binding_pending(),
+            "the candidate must be released first"
+        );
+        drive.bytes(SMC, &[0x89, key, 0]);
+        drive.bytes(OTHER, &[0x99, 39, 100]);
+        drive.bytes(OTHER, &[0x89, 39, 0]);
+        drive.frame();
+        assert!(drive.app.midi_binding_pending());
+        for (w, h) in [(80, 26), (120, 40)] {
+            let text = settings_editor_screen(&drive, w, h);
+            for words in ["P4 save", "P1 cancel", "P5 retry", "P4"] {
+                assert!(text.contains(words), "{text}");
+            }
+        }
+        cell(&mut drive, if confirm { 39 } else { 36 });
+        assert!(!drive.app.midi_binding_pending());
+        if confirm {
+            assert_eq!(
+                learn::group_map(&drive.app.learned, "SMC-PAD", Group::Pads)[&Key::Note(key)],
+                "pad.mode_next"
+            );
+        } else {
+            assert_eq!(drive.app.learned, before);
+        }
+    }
+}
+
+#[test]
+fn fixed_editor_learns_a_knob_and_keeps_the_tap_when_adding_hold() {
+    use input::{Group, midi::Key};
+    let mut drive = smc_drive();
+    drive.app.use_test_user_config();
+    open_binding_editor(&mut drive);
+    editor_row(
+        &mut drive,
+        |row| matches!(row, MidiListRow::Action { info } if info.name == "pad.volume" && info.group == Group::Pads),
+    );
+    cell(&mut drive, 40);
+    cell(&mut drive, 38);
+    assert!(!drive.app.midi_binding_pending());
+    turn(&mut drive, 34, 65);
+    assert!(drive.app.midi_binding_pending());
+    cell(&mut drive, 39);
+    assert_eq!(
+        learn::group_map(&drive.app.learned, "SMC-PAD", Group::Pads)[&Key::Cc(34)],
+        "pad.volume"
+    );
+    editor_row(
+        &mut drive,
+        |row| matches!(row, MidiListRow::Action { info } if info.name == "pad.mode_next"),
+    );
+    let key = Key::Note(55);
+    let old = learn::group_bindings(&drive.app.learned, "SMC-PAD", Group::Pads).remove(&key);
+    cell(&mut drive, 42);
+    cell(&mut drive, 40);
+    cell(&mut drive, 55);
+    cell(&mut drive, 55);
+    assert_eq!(
+        drive.app.learned["SMC-PAD"][Group::Pads.key()][&key.to_string()],
+        config::MidiBinding::Gesture {
+            tap: old.map(|binding| binding.primary().into()),
+            hold: "pad.mode_next".into(),
+        }
+    );
+}
+
+/// Scenario "Failed controller save keeps the active binding" (midi-learn).
+#[test]
+fn failed_controller_save_keeps_the_active_binding() {
+    let files = TransitionFiles::new();
+    let mut drive = smc_drive();
+    let (path, blocked, before) = blocked_save(&mut drive, &files);
+    let map = drive.app.learned.clone();
+    open_binding_editor(&mut drive);
+    editor_row(&mut drive, |row| {
+        matches!(
+            row,
+            MidiListRow::Group {
+                group: input::Group::Global
+            }
+        )
+    });
+    cell(&mut drive, 56);
+    editor_row(
+        &mut drive,
+        |row| matches!(row, MidiListRow::Set { infos, .. } if infos[0].name == "pad.1"),
+    );
+    cell(&mut drive, 56);
+    let at = drive.app.midi_run.as_ref().unwrap().at;
+    cell(&mut drive, 37);
+    cell(&mut drive, 39);
+    assert_eq!(drive.app.learned, map);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert_eq!(drive.last_notice().level, Level::Error);
+    assert!(drive.app.midi_binding_pending());
+    assert_eq!(drive.app.midi_run.as_ref().unwrap().at, at);
+    std::fs::remove_dir(blocked).unwrap();
+    cell(&mut drive, 39);
+    assert_eq!(drive.app.midi_run.as_ref().unwrap().at, at + 1);
+    assert!(!drive.app.midi_binding_pending());
+    assert_ne!(drive.app.learned, map);
+    assert_eq!(config::load_from(&path).config.midi, drive.app.learned);
+    cell(&mut drive, 36);
+    assert!(
+        drive.app.midi_binding_pending(),
+        "P1 remains learnable on a run"
+    );
+    cell(&mut drive, 52);
+    assert!(drive.app.midi_run.is_none());
+    assert_eq!(config::load_from(&path).config.midi, drive.app.learned);
+}
+
+/// Scenario "Controller map maintenance keeps other profiles" (midi-learn).
+#[test]
+fn controller_map_maintenance_keeps_other_profiles() {
+    use input::{Group, midi::Key};
+    let mut drive = smc_drive();
+    drive.app.use_test_user_config();
+    learn::assign(
+        &mut drive.app.learned,
+        "Other",
+        Group::Pads,
+        Key::Note(39),
+        "pad.mode_next",
+    );
+    learn::assign(
+        &mut drive.app.learned,
+        "SMC-PAD",
+        Group::Pads,
+        Key::Note(55),
+        "pad.mode_next",
+    );
+    learn::assign(
+        &mut drive.app.learned,
+        "SMC-PAD",
+        Group::Pattern,
+        Key::Cc(31),
+        "transport.tempo",
+    );
+    drive.app.save_midi();
+    let map = drive.app.learned.clone();
+    open_binding_editor(&mut drive);
+    let choose = |drive: &mut Drive, pad| {
+        cell(drive, pad);
+        assert!(matches!(drive.app.ask, Some(Ask::SmcEdit(..))));
+        let before = std::fs::read(drive.app.user_path.as_ref().unwrap()).unwrap();
+        cell(drive, 36);
+        assert_eq!(
+            std::fs::read(drive.app.user_path.as_ref().unwrap()).unwrap(),
+            before
+        );
+        cell(drive, pad);
+        cell(drive, 55);
+        assert!(drive.app.ask.is_none());
+        assert_eq!(drive.app.learned.get("Other"), map.get("Other"));
+    };
+    editor_row(
+        &mut drive,
+        |row| matches!(row, MidiListRow::Action { info } if info.name == "pad.mode_next"),
+    );
+    choose(&mut drive, 41);
+    assert!(
+        !learn::group_map(&drive.app.learned, "SMC-PAD", Group::Pads).contains_key(&Key::Note(55))
+    );
+    editor_row(&mut drive, |row| {
+        matches!(row, MidiListRow::SmcLayoutList(_))
+    });
+    cell(&mut drive, 40);
+    editor_row(&mut drive, |row| matches!(row, MidiListRow::SmcLayoutApply));
+    choose(&mut drive, 40);
+    assert_ne!(
+        learn::group_map(&drive.app.learned, "SMC-PAD", Group::Pattern)[&Key::Cc(31)],
+        "transport.tempo"
+    );
+    editor_row(
+        &mut drive,
+        |row| matches!(row, MidiListRow::Reset { name, .. } if name == "SMC-PAD"),
+    );
+    choose(&mut drive, 40);
+    assert_eq!(
+        config::load_from(drive.app.user_path.as_ref().unwrap())
+            .config
+            .midi,
+        drive.app.learned
+    );
+}
+
 fn settings_editor_screen(drive: &Drive, width: u16, height: u16) -> String {
     use ratatui::{Terminal, backend::TestBackend};
     let app = &drive.app;

@@ -527,6 +527,9 @@ impl App {
     }
 
     pub(super) fn settings_hint(&self) -> &'static str {
+        if self.help_overlay.controller.editor.is_some() {
+            return "Follow the current MIDI editor step above. Esc goes back.";
+        }
         let smc = self.input_sources.last_is_smc();
         let knobs = smc && self.smc_knobs_ready();
         if self.path_picker.is_some() {

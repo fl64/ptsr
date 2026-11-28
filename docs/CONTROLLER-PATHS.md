@@ -41,6 +41,9 @@ hold, from either device layer. No reveal hit is necessary.
 | Open recovery | F12, MIDI, `reset to profile` | On an idle work screen, PAD BANK and P4 (2) |
 | Browse the map instead of a reset | F12, MIDI | From the recovery question, P5 on either layer (1) |
 | Move through the editor | Up or Down (1) | LEFT or RIGHT (1 per row). P5 on a group (1). |
+| Learn one control | Enter, touch a control, Enter | P5, hit a control, release it, P4 (3). A knob turn counts as zero. |
+| Forget a saved control | Backspace, Enter (2) | P6, P4 (2) |
+| Review a layout update | Enter, Enter (2) | P5 on an update row, P4 (2) |
 | Keep the map or go back | Esc (1) | P1 on either layer (1) |
 | Restore the default map | Enter (1) | Release the entry pad, then press P4 on either layer (1) |
 
@@ -87,7 +90,7 @@ step and its cancel control. It stays after the PAD BANK release.
 | Select file, copy and swap targets without a hit sound | Files Take or Pads Copy or Take (`1/3`). Release PAD BANK and hit any of the 16 pads. P1/P4 answer (`1/2`). | The target hit stays silent. |
 | Controller commands and the next pad hit | Use Take (`1/3`). With the panel hidden, use LEFT or RIGHT on Pads (`1/1`), then select a target pad. | Check input order and Gate release. |
 | MIDI knobs | Screens Setup (`2/4`). With the panel hidden, RIGHT selects the MIDI tab (`1/1` per tab). Knob 1 selects a row and knob 2 changes a setting (`0/0`). Setup `choose` on P5 acts as Enter (`1/3`). | Enter opens the layout review for saved maps with legacy roles. |
-| Bind the controller directly on the screen | From the keyboard: F10 Learn or Enter on an F12 MIDI row. Touch a control. Enter saves (1). Esc or P1 cancels (1). | Keyboard-only binding change (change 138). This is the only planned exception to the controller goal. On an F12 MIDI binding row, `choose` says «Bindings: keyboard only (F10, Enter)». In a pad or bank run, press Enter after each control (1 per row). |
+| Bind the controller directly on the screen | [MIDI editor](#restore-smc-pad-control): P5, control, release, P4 (`3/3`). P1 cancels. | Shared SMC-PAD map only. |
 | Record sound | Hold RECORD for microphone (`1/1`). Pads `record output` on P14 records the output (`1/3`). See [Stop an output recording](#stop-an-output-recording). | Place recorded sounds using the playing layer. |
 | Session | Screens Save (`2/4`). Screens Exit (`2/4`). P4 leaves or P1 stays (`1/2`). | Read the save state. |
 

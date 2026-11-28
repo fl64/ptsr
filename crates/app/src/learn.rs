@@ -1262,9 +1262,6 @@ impl App {
                     self.answer_smc_recovery(matches!(press, midi::RecoveryPress::Reset));
                 }
             }
-            _ if self.help_overlay.controller.editor.is_some() => {
-                self.smc_editor_press(&port, press);
-            }
             _ => {}
         }
     }
@@ -1781,6 +1778,9 @@ impl App {
 
     /// The line of the MIDI tab about waiting for a control: a single learn or a run (28).
     pub(super) fn learning_line(&self) -> Option<String> {
+        if let Some(line) = self.smc_editor_line() {
+            return Some(line);
+        }
         if let Some(r) = &self.midi_run {
             let infos = r.infos;
             let label = infos[r.at].label;
@@ -1796,9 +1796,6 @@ impl App {
         let Some(l) = self.learning.as_ref() else {
             if self.screen != Screen::Settings || self.settings_tab != 2 {
                 return None;
-            }
-            if self.help_overlay.controller.editor.is_some() {
-                return Some(" MIDI editor · LEFT/RIGHT rows · P5 groups · P1 back".into());
             }
             return match self.midi_list().get(self.midi_row) {
                 Some(MidiListRow::SmcLayoutList(_)) => Some(" Enter: show or hide changes".into()),
