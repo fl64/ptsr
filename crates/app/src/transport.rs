@@ -23,6 +23,7 @@ pub(super) struct State {
     pub(super) tap_input_at: Option<Instant>,
     accepted: Cell<(u64, Snapshot)>,
     output_stop: Option<OutputStop>,
+    preview_stop_pending: bool,
     pub(super) feedback: Option<(usize, u64)>,
     pub(super) pattern_hits: [u64; engine::PADS],
     pub(super) dropped_hits: u64,
@@ -37,6 +38,7 @@ impl Default for State {
             tap_input_at: None,
             accepted: Cell::new((0, Snapshot::default())),
             output_stop: None,
+            preview_stop_pending: false,
             feedback: None,
             pattern_hits: [0; engine::PADS],
             dropped_hits: 0,
@@ -45,6 +47,15 @@ impl Default for State {
 }
 
 impl App {
+    pub(super) fn observe_preview_command(&mut self, command: &Command) {
+        if let Command::Preview { sound, .. } = command {
+            self.transport.preview_stop_pending = sound.is_none();
+            if self.screen == Screen::Chop && sound.is_some() {
+                self.panel.cancel_panic();
+            }
+        }
+    }
+
     pub(super) fn stop_all_sound(&mut self) {
         if self.audio_alive().is_some() {
             self.pattern_stop_requested();
@@ -57,13 +68,27 @@ impl App {
         self.record_stop();
     }
 
-    pub(super) fn context_button(&mut self, action: Action) {
-        let stopping_output = action == Action::StopContext
-            && self
-                .recording
-                .is_some_and(|(source, _)| source == super::audio::SOURCE_OUTPUT);
+    pub(super) fn panel_stop(&mut self, port: &str, now: Instant) -> Option<bool> {
+        if self.panel.owner() == Some(port)
+            && !self.transport.preview_stop_pending
+            && self.playhead().is_some()
+            && self.context_button_available(self.output_recording_active())
+        {
+            self.panel.cancel_panic();
+            self.stop_preview();
+            return Some(false);
+        }
+        self.panel.panic_press(port, now)
+    }
+
+    fn output_recording_active(&self) -> bool {
+        self.recording
+            .is_some_and(|(source, _)| source == super::audio::SOURCE_OUTPUT)
+    }
+
+    fn context_button_available(&self, stopping_output: bool) -> bool {
         let focus = self.focus();
-        if focus.mode.text
+        !(focus.mode.text
             || focus.mode.picker
             || focus.mode.screen_learn
             || focus.mode.midi_learn
@@ -71,8 +96,12 @@ impl App {
             || (self.screen == Screen::Chop && self.plan.is_some() && !stopping_output)
             || self.audio.as_ref().is_some_and(|audio| {
                 audio.project.epoch.load(Acquire) != audio.project.ready.load(Acquire)
-            })
-        {
+            }))
+    }
+
+    pub(super) fn context_button(&mut self, action: Action) {
+        let stopping_output = action == Action::StopContext && self.output_recording_active();
+        if !self.context_button_available(stopping_output) {
             return;
         }
         if stopping_output {

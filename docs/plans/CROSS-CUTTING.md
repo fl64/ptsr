@@ -44,6 +44,7 @@ One action stops all sound at once: transport stop, all voices fade out over the
 - Keyboard: `Ctrl+.` (right half; check clashes).
 - SMC-PAD (141): open the command panel, then press STOP twice within 500 ms.
   The first press arms Panic and playback continues. Close the panel to cancel.
+  When a Chop preview plays, the first STOP ends the preview. Two new presses run Panic.
   With the panel closed, STOP uses the current playback or recording action.
 - Notice: `! all sound stopped` (Warn).
 

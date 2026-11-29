@@ -320,6 +320,10 @@ impl State {
             .is_some_and(|elapsed| elapsed <= std::time::Duration::from_millis(500))
     }
 
+    pub(super) fn cancel_panic(&mut self) {
+        self.panic_at = None;
+    }
+
     pub(super) fn panic_press(&mut self, port: &str, now: Instant) -> Option<bool> {
         if self.owner() != Some(port) {
             return None;
