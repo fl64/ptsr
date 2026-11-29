@@ -231,7 +231,8 @@ The last press saves the take. A press to save before A1 pauses takes effect aft
 | --- | --- | --- |
 | Stop all sound | Ctrl+Period (1) | With the panel open, STOP twice (2). From the playing layer with Hold panel, hold PAD BANK, then STOP twice (3). |
 
-Release PAD BANK to cancel the first press. With the panel closed, use STOP for normal playback.
+With a Chop preview playing, press STOP once to stop the preview. Use two new presses for Panic.
+Release PAD BANK to cancel the first Panic press. With the panel closed, use STOP for normal playback.
 
 ## Redo
 

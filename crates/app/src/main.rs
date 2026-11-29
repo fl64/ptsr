@@ -762,10 +762,9 @@ impl App {
                 }
             }
         }
+        self.observe_transport_command(&cmd);
         if let Command::PatternRecordEnd { pass } = &cmd {
             self.pattern_end_requested(*pass);
-        } else {
-            self.observe_transport_command(&cmd);
         }
         // the first sound ends the splash (73): a note that can sound, or a preview
         let sounds = match &cmd {
@@ -808,6 +807,7 @@ impl App {
                 }
                 _ => {}
             }
+            self.observe_preview_command(&cmd);
             let press = match &cmd {
                 Command::PadPress { pad, .. } | Command::PatternPadPress { pad, .. } => Some(*pad),
                 _ => None,

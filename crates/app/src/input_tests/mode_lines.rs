@@ -12,7 +12,7 @@ fn line(drive: &Drive) -> String {
     drive.app.mode_line(Instant::now()).unwrap_or_default()
 }
 
-fn button(drive: &mut Drive, cc: u8) -> Frame {
+pub(super) fn button(drive: &mut Drive, cc: u8) -> Frame {
     drive.bytes(SMC, &[0xB0, cc, 127]);
     drive.bytes(SMC, &[0xB0, cc, 0]);
     drive.frame()

@@ -1556,8 +1556,8 @@ impl App {
                 && let Origin::Device(port) = &self.notice_origin
                 && port.contains("SMC-PAD-Master")
             {
-                self.panel
-                    .panic_press(port, received_at.unwrap_or_else(Instant::now))
+                let port = port.clone();
+                self.panel_stop(&port, received_at.unwrap_or_else(Instant::now))
             } else {
                 None
             };

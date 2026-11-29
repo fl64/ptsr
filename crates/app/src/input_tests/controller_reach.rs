@@ -2106,6 +2106,186 @@ fn stop_at(drive: &mut Drive, port: &str, at: Instant, value: u8) -> Frame {
     drive.frame()
 }
 
+fn chop_stop_drive(hold_panel: Option<bool>) -> Drive {
+    let mut drive = match hold_panel {
+        Some(true) => hold_drive(),
+        Some(false) => smc_drive(),
+        None => Drive::offline(),
+    };
+    drive.app.apply_session(session::Session {
+        pattern: Some("A1".into()),
+        patterns: vec![session::PatternState {
+            slot: "A1".into(),
+            bars: 1,
+            quantize: "off".into(),
+            strength: 100,
+            hits: (0..16).map(|step| [step * 240, 0, 127, 0]).collect(),
+        }],
+        ..Default::default()
+    });
+    let pattern_sound = Arc::new(Sample::mono(
+        (0..3_000)
+            .map(|i| {
+                let decay = 1.0 - i as f32 / 3_000.0;
+                (std::f32::consts::TAU * 220.0 * i as f32 / RENDER_RATE as f32).sin() * 0.08 * decay
+            })
+            .collect(),
+    ));
+    drive.load_pad(0, pattern_sound.clone(), "beat");
+    drive.app.send(Command::SetPadSound {
+        pad: 0,
+        sound: Some(pattern_sound),
+    });
+    patterns::settle_pattern(&mut drive);
+    if hold_panel.is_some() {
+        mode_lines::button(&mut drive, 27);
+    } else {
+        drive.tap(KeyCode::Char(' '), M::NONE);
+    }
+    drive.render_blocks(1);
+    assert!(drive.app.transport_state().playing);
+    let slice = Arc::new(Sample::mono(
+        (0..RENDER_RATE)
+            .map(|i| (std::f32::consts::TAU * 440.0 * i as f32 / RENDER_RATE as f32).sin() * 0.25)
+            .collect(),
+    ));
+    drive.prepare_chop(slice, 2);
+    let chop = drive.app.chop.as_mut().unwrap();
+    chop.play = chop::PlayMode::Slice;
+    chop.looping = true;
+    match hold_panel {
+        Some(true) => {
+            hold(&mut drive, true);
+        }
+        Some(false) => {
+            cell(&mut drive, panel_note(1));
+        }
+        None => {}
+    }
+    assert_eq!(drive.app.panel.visible(), hold_panel.is_some());
+    drive
+}
+
+/// Scenario "One STOP leaves the pattern playing in Chop" (transport).
+#[test]
+fn one_stop_leaves_the_pattern_playing_in_chop() {
+    use engine::checks::{first_non_finite, max_step, peak};
+
+    for hold_panel in [None, Some(true), Some(false)] {
+        let mut drive = chop_stop_drive(hold_panel);
+        if hold_panel.is_some() {
+            mode_lines::button(&mut drive, 27);
+        } else {
+            drive.tap(KeyCode::Char(' '), M::NONE);
+        }
+        let mut wave = drive.render_blocks(160);
+        assert!(peak(&wave.0) > 0.2);
+        assert!(drive.app.playhead().is_some());
+        let cursor = drive.app.chop.as_ref().unwrap().cursor;
+        let frame = if hold_panel.is_some() {
+            mode_lines::button(&mut drive, 28)
+        } else {
+            drive.tap(KeyCode::Char('y'), M::ALT)
+        };
+        assert!(
+            frame
+                .commands()
+                .iter()
+                .any(|cmd| matches!(cmd, Command::Preview { sound: None, .. }))
+        );
+        assert!(!frame.commands().iter().any(|cmd| matches!(
+            cmd,
+            Command::Panic | Command::TransportStop | Command::TransportStopContext
+        )));
+        let pattern = drive.render_blocks(160);
+        assert!(drive.app.playhead().is_none());
+        assert!(drive.app.transport_state().playing);
+        assert_eq!(drive.app.screen, Screen::Chop);
+        assert_eq!(drive.app.chop.as_ref().unwrap().cursor, cursor);
+        assert_eq!(drive.app.panel.visible(), hold_panel.is_some());
+        for channel in [&pattern.0, &pattern.1] {
+            let level = peak(&channel[4 * RENDER_BLOCK..]);
+            assert!((0.04..0.12).contains(&level), "{hold_panel:?}: {level}");
+        }
+        append_stereo(&mut wave, pattern);
+        if hold_panel.is_some() {
+            mode_lines::button(&mut drive, 28);
+            assert!(drive.app.transport_state().playing);
+            mode_lines::button(&mut drive, 28);
+        } else {
+            drive.tap(KeyCode::Char('.'), M::CONTROL);
+        }
+        let silence = drive.render_blocks(160);
+        assert!(!drive.app.transport_state().playing);
+        assert_eq!(peak(&silence.0[4 * RENDER_BLOCK..]), 0.0);
+        assert_eq!(peak(&silence.1[4 * RENDER_BLOCK..]), 0.0);
+        append_stereo(&mut wave, silence);
+        for channel in [&wave.0, &wave.1] {
+            assert_eq!(first_non_finite(channel), None);
+            assert!(peak(channel) < 0.5);
+            assert!(max_step(channel) < 0.1);
+        }
+        if hold_panel == Some(true) {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../renders/205-chop-preview-stop.wav");
+            engine::offline::write_wav(&path, RENDER_RATE, &wave.0, &wave.1).unwrap();
+        }
+    }
+}
+
+/// Scenario "Chop preview stops before two fresh Panic presses" (controller-reach).
+#[test]
+fn chop_preview_stops_before_two_fresh_panic_presses() {
+    use std::time::Duration;
+
+    let mut drive = chop_stop_drive(Some(false));
+    let now = Instant::now();
+    stop_at(&mut drive, SMC, now, 127);
+    stop_at(&mut drive, SMC, now + Duration::from_millis(1), 0);
+    assert!(drive.app.panel.panic_armed(now));
+    mode_lines::button(&mut drive, 27);
+    assert!(!drive.app.panel.panic_armed(now + Duration::from_millis(2)));
+    drive.render_blocks(1);
+    assert!(drive.app.playhead().is_some());
+    let frame = stop_at(&mut drive, SMC, now + Duration::from_millis(40), 127);
+    assert!(
+        frame
+            .commands()
+            .iter()
+            .any(|cmd| matches!(cmd, Command::Preview { sound: None, .. }))
+    );
+    assert!(!drive.app.panel.panic_armed(now + Duration::from_millis(40)));
+    assert!(drive.app.playhead().is_some());
+    assert!(
+        stop_at(&mut drive, SMC, now + Duration::from_millis(50), 127)
+            .commands()
+            .is_empty()
+    );
+    stop_at(&mut drive, SMC, now + Duration::from_millis(51), 0);
+    assert!(
+        stop_at(&mut drive, SMC, now + Duration::from_millis(100), 127)
+            .commands()
+            .is_empty()
+    );
+    assert!(
+        drive
+            .app
+            .panel
+            .panic_armed(now + Duration::from_millis(100))
+    );
+    stop_at(&mut drive, SMC, now + Duration::from_millis(101), 0);
+    assert!(
+        stop_at(&mut drive, SMC, now + Duration::from_millis(150), 127)
+            .commands()
+            .iter()
+            .any(|cmd| matches!(cmd, Command::Panic))
+    );
+    drive.render_blocks(4);
+    assert!(!drive.app.transport_state().playing);
+    assert!(drive.app.playhead().is_none());
+    assert!(drive.app.panel.visible());
+}
+
 /// Scenario "Two STOP presses cut sound from the panel".
 #[test]
 fn two_stop_presses_cut_sound_from_the_panel() {
