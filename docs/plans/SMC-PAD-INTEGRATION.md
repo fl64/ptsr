@@ -35,7 +35,7 @@ Consequences:
   Only a measured SHIFT message can enable the optional quick panel view.
 - PAD BANK and KNOB BANK are useful: ptsr knows the layer from the note or CC number.
 - On 2026-11-18 a read of all 8 presets showed Note pads in banks 3 and 8 of each preset
-  except preset 2 (DAW, MCP pads). On a Note bank, PAD BANK acts only during the hold.
+  except preset 2 (DAW, MCP pads). On preset 5, PAD BANK acts only during the hold. On preset 3 the owner verified that the bank stays active after release. Both pad banks on preset 3 send strike velocity.
   The USB status shows the hold. Change 131 uses it for the panel.
 - The active preset has 16 absolute encoder records. Change 91 tries a guarded USB setup:
   save the records, change only those records to relative mode, and read them back. A failed
@@ -87,7 +87,9 @@ press and has no panel role.
 Change 124 replaces the panel steps for values, parameters and edit pages with
 direct controls. Change 125 uses the main menu and target routes below.
 
-Enable `SMC-PAD PAD BANK` by default on the supported USB unit after its status-read
+On preset 3, show the panel while the second bank is active. Use the bank status at startup and after each tap.
+
+On preset 5, enable `SMC-PAD PAD BANK` by default on the supported USB unit after its status-read
 check passes. F12 MIDI offers `Hold panel` and `Off`. From change 131, the panel
 shows while PAD BANK is held, and the hold, not the device layer, decides if a pad
 hit runs a cell or plays. With `Off`, the first command-layer hit only shows a hidden

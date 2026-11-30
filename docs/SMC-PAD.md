@@ -1,10 +1,12 @@
 # Set up the SMC-PAD
 
 1. Connect the device over USB.
-2. Select device preset 5 with SHIFT and the printed PAD5.
+2. Use SHIFT and the printed PAD3 for a latched panel, or PAD5 for a held panel.
 3. Open F1 and select Controller. On SMC-PAD, check for `encoders ready`.
 4. Open F12 MIDI. The verified USB device offers `SMC-PAD PAD BANK`.
-5. With `Hold panel`, hold PAD BANK to show the panel. Hit a cell during the hold.
+5. With `Bank panel` on preset 3, tap PAD BANK once for commands and again to play.
+   The panel follows the lamp, including when you start with the lamp on.
+   With `Hold panel` on preset 5, hold PAD BANK to show the panel. Hit a cell during the hold.
    Release PAD BANK to return to the playing grid. Pads play without a hold on
    either device layer. With `Off`, the first pad hit on each layer updates the panel.
 
@@ -16,7 +18,7 @@ The supported repeat path is ptsr Note Repeat in change 100.
 
 SHIFT with the printed PAD13–16 changes transpose or octave. If ptsr reports
 shifted pads, reset transpose and octave on the device. If it reports another
-preset, select preset 5. See the [hardware map](plans/SMC-PAD-INTEGRATION.md#1-what-the-smc-pad-gives-the-computer).
+preset, select preset 3 or 5. See the [hardware map](plans/SMC-PAD-INTEGRATION.md#1-what-the-smc-pad-gives-the-computer).
 
 See [SMC-PAD paths](CONTROLLER-PATHS.md) for button and pad routes.
 
@@ -27,13 +29,13 @@ A preset holds what each pad, knob and button sends.
 
 | Preset | Pads | PAD BANK |
 | --- | --- | --- |
-| 1 Performance, 3–8 user | Note pads on channel 10, the same in each preset | Shows the second bank only during a hold |
+| 3 user | Note pads on channel 10 with velocity in both banks | Latches on the measured unit. |
+| 1 Performance, 4–8 user | Note pads on channel 10, the same in each preset | Shows the second bank only during a hold |
 | 2 DAW | Mackie Control (MCP) pads | Latches. ptsr does not support this preset. |
 
-ptsr uses preset 5. It changes only the knob records of preset 5 to relative steps.
-The other presets stay as they are. A read of all 8 presets on 2026-11-18 found no
-better preset for ptsr. The PAD BANK light shows the second bank of the device.
-On preset 5 it is on only during a hold.
+ptsr sets only the 16 knob records in the active supported preset to relative steps.
+Preset 3 and preset 5 use CC 30–45. The PAD BANK lamp shows the second bank.
+Preset 3 keeps the lamp on until the next tap. On preset 5 it follows the hold.
 
 ## Check the layout
 
