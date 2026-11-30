@@ -2,7 +2,7 @@
 
 ### Requirement: A1 has one active edit mode
 
-One press of the setup key SHALL open Setup over Step Edit. Setup SHALL own the field and value keys until it closes. Closing Setup SHALL restore the editor with its bank, pad, pads mode and step. If a shorter loop removes the step, the cursor SHALL move to the last step. Hidden hits SHALL remain stored. Back SHALL close the visible question, Help or the active mode first. On a value field of the setup line, Enter SHALL end the setup focus. During count-in, a Step Edit request SHALL keep the wait notice.
+Tap Setup to open it over Step Edit. Setup SHALL own the field and value keys until closed. Closing Setup SHALL restore the edit bank, pad, pads mode and step. If a shorter loop removes the step, the cursor SHALL move to the last step. Hidden hits SHALL remain stored. Back SHALL close the visible question, Help or the active mode first. On a value field of the setup line, Enter SHALL end the setup focus. During count-in, a Step Edit request SHALL keep the wait notice.
 
 #### Scenario: Step Edit and Setup stay in order
 

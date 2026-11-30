@@ -33,24 +33,6 @@ Pad banks MAY use the Pads list. Tempo MAY use only Pattern transport. Pad and A
 - **THEN** knobs 3 to 7 change the setup values as the setup focus keys do
 - **AND** `erase` with a hit on the pad of the selected row removes the hits of that row as one Undo step
 
-### Requirement: A1 controls use the shipped pattern encoder context
-
-On the Pattern screen, the shipped pattern encoder context SHALL apply, also without the setup focus.
-Outside Step Edit, knob 1 SHALL select the next or previous shown pad row without sound. In Step Edit, it SHALL move the selected step.
-Knob 2 SHALL select the row. Knobs 3 to 7 SHALL change bars, tempo, the view grid, record quantize and strength.
-Leaving the Pattern screen SHALL restore the screen roles.
-Master volume, held releases, panel cells and overlays SHALL retain priority.
-
-#### Scenario: A1 encoders follow the open controls on every screen
-- **WHEN** separate keyboard and raw MIDI runs change bars, quantize or strength on the Pattern screen
-- **THEN** both runs reach the same values and bounds, and the MIDI run needs no setup cell
-- **AND** leaving the Pattern screen restores the screen roles
-
-#### Scenario: Knob 1 selects a row outside Step Edit
-- **WHEN** raw MIDI turns knob 1 on the Pattern screen with hits on pads of two banks, then in Step Edit
-- **THEN** outside Step Edit the selected pad moves to the next shown row, also into the other bank, with no sound
-- **AND** in Step Edit the same turn moves the selected step, and the knob strip names `row`, then `step`
-
 ### Requirement: A1 encoder bindings survive profile seeding
 
 The pattern roles SHALL have a separate learned group. The owner's pattern bindings SHALL take priority over the shipped roles. A new SMC-PAD profile SHALL seed the group. For an already seeded profile, the program SHALL add the shipped group only if the group is absent. It SHALL leave an existing group unchanged, including an empty group after owner removals.
@@ -579,23 +561,6 @@ The command panel SHALL keep Undo, Redo and Back for Step Edit.
 - **THEN** the hit pads add soft and loud steps in the selected row, and knob 1 moves the step
 - **AND** panel Undo restores the last step and P1 Back ends Step Edit
 
-### Requirement: Pattern row knobs
-
-Knob 2 SHALL select the next or previous shown pad row without sound on the Pattern screen.
-Outside Step Edit, knob 1 SHALL do the same, so the two knobs do not differ there. In Step Edit, knob 1 SHALL move the step.
-The shown rows SHALL be the pads with visible hits and the selected pad, in bank order.
-A row change SHALL change no hit and make no sound.
-
-#### Scenario: Knob 2 selects the row in Step Edit
-- **WHEN** the owner is in Step Edit with pads = steps on a pattern with hits on two pads and turns knob 2
-- **THEN** the selected row moves to the other pad without sound and the badge names the new row
-- **AND** a pad hit writes into the new row
-
-#### Scenario: Knobs 1 and 2 both select a row outside Step Edit
-- **WHEN** the owner turns knob 1 and then knob 2 outside Step Edit
-- **THEN** each turn moves the selected row to the next or previous shown row without sound
-- **AND** no step moves
-
 ### Requirement: Pattern knobs sit in pairs on one row
 
 Bank 1 SHALL have four pairs on the Pattern screen: 1 and 2 are step and row, 3 and 4 are bars and tempo, 5 and 6 are view grid and record quantize, 7 and 8 are strength and master.
@@ -707,3 +672,34 @@ With a ready SMC-PAD and an empty projects root, the owner SHALL be able to crea
 - **AND** the owner assigns a slice, edits a pad and FX, and records A1
 - **THEN** Save and Exit keep the project on disk
 - **AND** a fresh run opens it through the SMC-PAD with the saved values, slice and A1 hits
+
+### Requirement: Pattern settings share one knob layout in both views
+
+With or without setup focus, bank 1 SHALL use the Pattern roles in both views. E1 moves time. E2 selects the row. E3 to E7 change bars, tempo, view grid, record quantize and strength. The keyboard and knobs SHALL use the same recording limits. Leaving Patterns SHALL restore the screen roles. Master volume, held releases, panel cells and overlays SHALL keep priority.
+
+#### Scenario: A1 encoders follow the open controls on every screen
+- **WHEN** separate keyboard and raw MIDI runs change bars, quantize or strength on the Pattern screen
+- **THEN** both runs reach the same values and bounds, and the MIDI run needs no setup cell
+- **AND** leaving the Pattern screen restores the screen roles
+
+#### Scenario: Knob 1 moves the step in both views
+- **WHEN** raw MIDI turns knob 1 on the Pattern screen with hits on pads of two banks, then in Step Edit
+- **THEN** each turn moves the selected time cell and keeps the selected pad
+- **AND** the knob strip names `step` in both views and navigation makes no sound
+
+### Requirement: Pattern time and row have separate knobs
+
+Knob 2 SHALL select the next or previous shown pad row without sound on the Pattern screen.
+Knob 1 SHALL move time and keep the selected row in both views.
+The shown rows SHALL be the pads with visible hits and the selected pad, in bank order.
+A row change SHALL change no hit and make no sound.
+
+#### Scenario: Knob 2 selects the row in Step Edit
+- **WHEN** the owner is in Step Edit with pads = steps on a pattern with hits on two pads and turns knob 2
+- **THEN** the selected row moves to the other pad without sound and the badge names the new row
+- **AND** a pad hit writes into the new row
+
+#### Scenario: Step and row have separate knobs in the overview
+- **WHEN** the owner turns knob 1 and then knob 2 outside Step Edit
+- **THEN** knob 1 moves the time cell and keeps the selected row
+- **AND** knob 2 moves the row and keeps the selected time cell
