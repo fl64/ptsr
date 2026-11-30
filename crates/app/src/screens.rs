@@ -11,6 +11,7 @@ const SIZES: [(u16, u16); 2] = [(120, 40), (80, 26)];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     Normal,
+    FilesLegacy,
     QuietEmpty,
     ClipEvent,
     LongLabels,
@@ -128,6 +129,7 @@ enum Mode {
 impl Mode {
     const ALL: &'static [Self] = &[
         Self::Normal,
+        Self::FilesLegacy,
         Self::QuietEmpty,
         Self::ClipEvent,
         Self::LongLabels,
@@ -245,6 +247,7 @@ impl Mode {
     fn name(self) -> &'static str {
         match self {
             Self::Normal => "normal",
+            Self::FilesLegacy => "legacy-help",
             Self::QuietEmpty => "quiet-empty",
             Self::ClipEvent => "clip-event",
             Self::LongLabels => "long-labels",
@@ -423,6 +426,7 @@ impl Mode {
             | Self::AsPad
             | Self::QuestionPlan => screen == Screen::Chop,
             Self::Fx2 => screen == Screen::Fx,
+            Self::FilesLegacy => screen == Screen::Files,
             Self::Learn => screen.rules().screen_learn,
             Self::MidiLearn
             | Self::InputTab
@@ -610,7 +614,7 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                 ]
                 .map(str::to_owned),
             ),
-            Screen::Files => {}
+            Screen::Files => modes.push("legacy-help".into()),
         }
         if matches!(screen, Screen::Pads | Screen::Files | Screen::Chop) {
             modes.push("hidden-grid".into());
@@ -1026,7 +1030,7 @@ fn fixture(case: Case, now: Instant) -> App {
             });
             app.session_write_error = Some("Save refused.".into());
         }
-        Mode::Normal | Mode::Value | Mode::Device => {}
+        Mode::Normal | Mode::FilesLegacy | Mode::Value | Mode::Device => {}
         Mode::SourceLive
         | Mode::SourceOverflow
         | Mode::SourceSilent
@@ -1402,6 +1406,7 @@ fn render_app_layers(
     let kitty = !matches!(
         case.mode,
         Mode::Safety
+            | Mode::FilesLegacy
             | Mode::PatternSafety
             | Mode::PatternViewSafety
             | Mode::PatternStepSafety
@@ -1473,7 +1478,7 @@ fn render_app_layers(
             pattern_recording,
             kitty,
         );
-        if app.pattern_view.overview {
+        if app.pattern_view.overview || case.mode == Mode::FilesLegacy {
             as_combos(groups)
         } else {
             without_modifiers(groups)
@@ -3718,6 +3723,124 @@ L="none"
             .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Scenario "Files keeps its controls in a narrow terminal" (screen-help).
+    /// Scenario "Files in hand puts the placement controls first" (screen-help).
+    #[test]
+    fn files_keeps_its_controls_in_a_narrow_terminal() {
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for mode in [Mode::FilesLegacy, Mode::Normal] {
+            for size in SIZES {
+                let case = Case {
+                    screen: Screen::Files,
+                    mode,
+                    size,
+                };
+                let now = Instant::now();
+                let footer = |app| {
+                    screen_text(case, &keymap, app, now)
+                        .lines()
+                        .skip(usize::from(size.1) - 3)
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                let shown = footer(fixture(case, now));
+                assert!(
+                    shown.trim_start().starts_with("FILES"),
+                    "{}:\n{shown}",
+                    case.name()
+                );
+                for cue in ["select", "preview:", "filter", "F1 help"] {
+                    assert!(shown.contains(cue), "{}: {cue}\n{shown}", case.name());
+                }
+
+                let mut app = fixture(case, now);
+                app.browser.in_hand = Some("/offline/samples/kick.wav".into());
+                let shown = footer(app);
+                assert!(
+                    shown.trim_start().starts_with("IN HAND"),
+                    "{}:\n{shown}",
+                    case.name()
+                );
+                assert!(
+                    shown.contains("hit a pad") && shown.contains("put back"),
+                    "{shown}"
+                );
+            }
+        }
+    }
+
+    /// Scenario "The Pattern pass keeps its controls first on Files" (screen-help).
+    #[test]
+    fn the_pattern_pass_keeps_its_controls_first_on_files() {
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for size in SIZES {
+            for (mode, cue) in [
+                (Mode::PatternCountIn, "cancel count"),
+                (Mode::PatternRecording, "end A1"),
+                (Mode::PatternFinishing, "finishing: wait"),
+            ] {
+                let case = Case {
+                    screen: Screen::Files,
+                    mode,
+                    size,
+                };
+                let now = Instant::now();
+                let shown = screen_text(case, &keymap, fixture(case, now), now);
+                let footer = shown
+                    .lines()
+                    .skip(usize::from(size.1) - 3)
+                    .collect::<Vec<_>>();
+                assert!(footer[0].trim_start().starts_with("PATTERN"), "{footer:?}");
+                assert!(footer.iter().any(|line| line.contains(cue)), "{footer:?}");
+            }
+        }
+    }
+
+    /// Scenario "Files keeps Pattern recovery controls while the warning shows" (screen-help).
+    #[test]
+    fn files_keeps_pattern_recovery_controls_while_the_warning_shows() {
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for mode in [Mode::Normal, Mode::FilesLegacy] {
+            for size in SIZES {
+                let case = Case {
+                    screen: Screen::Files,
+                    mode,
+                    size,
+                };
+                let fixture_with_warning = || {
+                    let mut app = fixture(case, Instant::now());
+                    add_pattern(&mut app, Mode::PatternStopped);
+                    let before = app.before();
+                    app.pads.volume_db[5] -= 1;
+                    app.note_step(before, "pad.5.volume".into());
+                    app.apply(Action::PatternUndo);
+                    app
+                };
+                let check = |app, now, group: &str, warning: bool| {
+                    let text = screen_text(case, &keymap, app, now);
+                    let footer = text.lines().nth(usize::from(size.1) - 3).unwrap();
+                    assert!(footer.trim_start().starts_with(group), "{text}");
+                    assert_eq!(text.contains("Pattern Undo blocked"), warning, "{text}");
+                };
+
+                check(fixture_with_warning(), Instant::now(), "PATTERN", true);
+                check(
+                    fixture_with_warning(),
+                    Instant::now() + Duration::from_secs(7),
+                    "FILES",
+                    false,
+                );
+                let mut app = fixture_with_warning();
+                app.browser.in_hand = Some("/offline/samples/kick.wav".into());
+                check(app, Instant::now(), "IN HAND", true);
+
+                let mut app = fixture_with_warning();
+                app.post_notice(Level::Warn, ("Another warning.".into(), Instant::now()));
+                check(app, Instant::now(), "FILES", false);
+            }
+        }
     }
 
     /// Scenario "The Help entry survives a dropped group" (screen-help).

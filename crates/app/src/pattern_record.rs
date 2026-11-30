@@ -1622,22 +1622,21 @@ impl crate::App {
             return;
         }
         self.flush_audio();
-        if self
-            .history
-            .last()
-            .is_some_and(|step| step.pattern.is_some())
-        {
-            self.undo_pads();
-        } else {
-            // Name the newer edit that comes first in the one history (176).
-            let text = match self.history.last() {
-                None => "No pattern pass to undo.".to_string(),
-                Some(step) => format!(
+        let now = std::time::Instant::now();
+        match self.history.last() {
+            Some(step) if step.pattern.is_some() => self.undo_pads(),
+            Some(step) => {
+                // Name the newer edit that comes first in the one history (176).
+                let text = format!(
                     "Pattern Undo blocked: the newer {} comes first. Ctrl+Z undoes it.",
                     step.what
-                ),
-            };
-            self.post_notice(crate::Level::Warn, (text, std::time::Instant::now()));
+                );
+                self.produce_notice(
+                    crate::Notice::pattern_undo_blocked(self.notice_origin.clone(), text),
+                    now,
+                );
+            }
+            None => self.post_notice(crate::Level::Warn, ("No pattern pass to undo.".into(), now)),
         }
     }
 
