@@ -20,6 +20,8 @@ fn view(rows: Vec<Vec<PatternCell>>, beat_cells: usize, total: usize) -> Pattern
         hide_empty: true,
         beat_cells,
         playhead: None,
+        recording_lines: Vec::new(),
+        hit_destination: None,
         first_cell: 0,
         total_cells: total,
         editing: false,
@@ -97,6 +99,37 @@ fn overview_fixed_cells_align_every_division() {
                 }
             }
         }
+    }
+}
+
+/// Scenario "Pattern ruler keeps the destination visible".
+#[test]
+fn pattern_ruler_keeps_the_destination_visible() {
+    for (width, height) in [(80, 26), (120, 40)] {
+        let (page, label) = overview_page_layout(width as usize, 4, 32);
+        let mut shown = view(vec![vec![PatternCell::default(); page]; 128], 4, 32);
+        shown.recording_lines = (0..page).map(|cell| cell % 2 == 0).collect();
+        shown.playhead = Some(1);
+        shown.hit_destination = Some(2);
+        for pads_steps in [false, true] {
+            shown.pads_steps = pads_steps;
+            let screen = draw(width, height, &idle_pads(), &shown);
+            let x = |step| center(label, width as usize, page, step);
+            let cell_width = (width as usize - label - 1) / page;
+            let edge = |step: usize| (label + (step + 1) * cell_width) as u16;
+            assert_eq!(screen[(edge(0), 1)].symbol(), "•");
+            assert_eq!(screen[(x(1), 2)].bg, PLATE);
+            assert_eq!(screen[(edge(2), 1)].symbol(), "◆");
+            assert_eq!(screen[(edge(2), 1)].fg, MAGENTA);
+            assert_eq!(
+                screen[(x(2), 1)].symbol(),
+                if pads_steps { "3" } else { "·" }
+            );
+        }
+        shown.hit_destination = Some(16);
+        let screen = draw(width, height, &idle_pads(), &shown);
+        assert!(row(&screen, 0).contains("◆ 2.1"));
+        assert!(!row(&screen, 1).contains('◆'));
     }
 }
 

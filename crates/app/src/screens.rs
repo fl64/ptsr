@@ -1243,6 +1243,9 @@ fn add_pattern_overview(app: &mut App, mode: Mode) {
         app.pattern_view.hide_empty_banks = false;
     }
     let raw = app.pads.pattern.as_mut().unwrap();
+    if mode == Mode::PatternOverviewStraight {
+        raw.quantize = "1/8".into();
+    }
     raw.hits.extend([[960, 20, 90, 0], [1920, 54, 70, 0]]);
     for (pad, name) in [
         (20, "rec-20261031-200404 20 minute take"),
@@ -3565,6 +3568,60 @@ L="none"
         }
     }
 
+    #[test]
+    fn playing_pattern_frame_shows_the_next_recorded_step() {
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for size in SIZES {
+            let case = Case {
+                screen: Screen::Pads,
+                mode: Mode::PatternOverviewStraight,
+                size,
+            };
+            let now = Instant::now();
+            let mut app = fixture(case, now);
+            let (audio, mut rt) = audio::offline(48_000);
+            app.audio = Some(audio);
+            let raw = app.pads.pattern.as_ref().unwrap().checked().unwrap();
+            app.send(Command::SetPattern {
+                pattern: Some(Arc::new(raw.compile())),
+            });
+            app.send(Command::TransportPlay);
+            app.send(Command::SetPadSound {
+                pad: 0,
+                sound: app.pads.sound[0].clone(),
+            });
+            rt.process(&mut [], &mut []);
+            app.apply(Action::PatternRecord);
+            rt.process(&mut vec![0.0; 6_120], &mut vec![0.0; 6_120]);
+            let view = app.pattern_overview_at(&keymap, size.0);
+            assert_eq!(view.playhead, Some(1));
+            assert_eq!(view.hit_destination, Some(2));
+            assert_eq!(
+                app.pattern_record_state().unwrap().phase,
+                engine::capture::Phase::Recording
+            );
+            app.apply(Action::PadPress {
+                pad: 0,
+                velocity: 1.0,
+            });
+            rt.process(&mut [0.0; 1], &mut [0.0; 1]);
+            app.flush_audio();
+            let recorded = &app.pads.pattern.as_ref().unwrap().hits;
+            assert!(
+                recorded
+                    .iter()
+                    .any(|hit| hit[0] == 480 && hit[1] == 0 && hit[2] == 127),
+                "{recorded:?}"
+            );
+            let (_, buffer) = render_app(case, &keymap, app, now);
+            let ruler = (0..size.0)
+                .map(|x| buffer[(x, 2)].symbol())
+                .collect::<String>();
+            assert_eq!(ruler.matches('•').count(), 7);
+            assert_eq!(ruler.matches('◆').count(), 1);
+        }
+    }
+
     /// Scenario "A1 position remains visible across a bar line".
     #[test]
     fn a1_position_remains_visible_across_a_bar_line() {
@@ -3626,8 +3683,9 @@ L="none"
             .collect::<Vec<_>>();
         // Cells grow past three columns when the terminal is wide.
         let ruler = &rows[2];
-        let one = ruler.find(" 1 ").unwrap();
-        let two = ruler.find(" 2 ").unwrap();
+        let one = ruler.chars().position(|c| c == '1').unwrap();
+        let two = ruler.chars().position(|c| c == '2').unwrap();
+        assert_eq!(ruler.matches('•').count(), 8);
         assert!(two - one > 4 * 3, "{ruler}");
         assert!(
             rows.iter().any(|row| row.contains(" Q rec-2026")),

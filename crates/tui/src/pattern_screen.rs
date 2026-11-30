@@ -26,6 +26,10 @@ pub struct PatternOverview {
     pub active_pads: [u16; BANKS],
     pub hide_empty: bool,
     pub beat_cells: usize,
+    /// One flag per visible cell that contains a recording grid line.
+    pub recording_lines: Vec<bool>,
+    /// Absolute step for a hit at the current transport time.
+    pub hit_destination: Option<usize>,
     pub playhead: Option<usize>,
     pub first_cell: usize,
     pub total_cells: usize,
@@ -141,6 +145,15 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
     let page = first / count.max(1) + 1;
     let bars = view.total_cells / bar_cells;
     let mut title = format!(" F5 PATTERN  {}", view.status);
+    if let Some(step) = view.hit_destination
+        && !(first..first + count).contains(&step)
+    {
+        title.push_str(&format!(
+            "  ◆ {}.{}",
+            step / bar_cells + 1,
+            step % bar_cells + 1
+        ));
+    }
     if !view.length.is_empty() {
         title.push_str(&format!("  {}", view.length));
     }
@@ -254,7 +267,22 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
             } else {
                 "·".into()
             };
-            spans.extend(centered(glyph, cell_style(cell, Style::new().fg(DIM))));
+            let style = cell_style(cell, Style::new().fg(DIM));
+            let [left, label, right] = centered(glyph, style);
+            spans.extend([left, label]);
+            let mark = if view.hit_destination == Some(cell) {
+                Some(("◆", MAGENTA))
+            } else if view.recording_lines.get(cell - first) == Some(&true) {
+                Some(("•", MARK))
+            } else {
+                None
+            };
+            if let Some((glyph, color)) = mark {
+                spans.push(Span::styled(" ".repeat(right.width() - 1), style));
+                spans.push(Span::styled(glyph, Style::new().fg(color).bg(BG).bold()));
+            } else {
+                spans.push(right);
+            }
         }
         frame.render_widget(Line::from(spans), line(area.y + 1));
     }
