@@ -31,6 +31,7 @@ fn view(rows: Vec<Vec<PatternCell>>, beat_cells: usize, total: usize) -> Pattern
         event_velocity: None,
         detail: Some("step 1.1 · sample · no hit".into()),
         setup: "bars 1 · tempo 120".into(),
+        setup_key: None,
         setup_focus: false,
         empty: None,
     }
@@ -82,20 +83,20 @@ fn overview_fixed_cells_align_every_division() {
                     "·".into()
                 };
                 assert_eq!(
-                    buffer[(x, 1)].symbol(),
+                    buffer[(x, 2)].symbol(),
                     number,
                     "{width}, beat {beat_cells}, {cell}"
                 );
                 let glyph = if cell == 0 { "█" } else { "·" };
                 assert_eq!(
-                    buffer[(x, 2)].symbol(),
+                    buffer[(x, 3)].symbol(),
                     glyph,
                     "{width}, beat {beat_cells}, {cell}"
                 );
                 if cell == 0 {
-                    assert_eq!(buffer[(x, 2)].bg, CYAN);
+                    assert_eq!(buffer[(x, 3)].bg, CYAN);
                 } else if shown.playhead == Some(cell) {
-                    assert_eq!(buffer[(x, 2)].bg, PLATE);
+                    assert_eq!(buffer[(x, 3)].bg, PLATE);
                 }
             }
         }
@@ -117,19 +118,63 @@ fn pattern_ruler_keeps_the_destination_visible() {
             let x = |step| center(label, width as usize, page, step);
             let cell_width = (width as usize - label - 1) / page;
             let edge = |step: usize| (label + (step + 1) * cell_width) as u16;
-            assert_eq!(screen[(edge(0), 1)].symbol(), "•");
-            assert_eq!(screen[(x(1), 2)].bg, PLATE);
-            assert_eq!(screen[(edge(2), 1)].symbol(), "◆");
-            assert_eq!(screen[(edge(2), 1)].fg, MAGENTA);
+            assert_eq!(screen[(edge(0), 2)].symbol(), "•");
+            assert_eq!(screen[(x(1), 3)].bg, PLATE);
+            assert_eq!(screen[(edge(2), 2)].symbol(), "◆");
+            assert_eq!(screen[(edge(2), 2)].fg, MAGENTA);
             assert_eq!(
-                screen[(x(2), 1)].symbol(),
+                screen[(x(2), 2)].symbol(),
                 if pads_steps { "3" } else { "·" }
             );
         }
         shown.hit_destination = Some(16);
         let screen = draw(width, height, &idle_pads(), &shown);
         assert!(row(&screen, 0).contains("◆ 2.1"));
-        assert!(!row(&screen, 1).contains('◆'));
+        assert!(!row(&screen, 2).contains('◆'));
+    }
+}
+
+/// Scenario "Browse away from playback".
+#[test]
+fn browse_away_from_playback() {
+    let mut view = view(vec![vec![PatternCell::default(); 16]; 128], 4, 16 * 64);
+    for (width, height) in [(80, 26), (120, 40)] {
+        view.first_cell = 16 * 50;
+        view.playhead = Some(0);
+        let screen = draw(width, height, &idle_pads(), &view);
+        assert!(row(&screen, 1).starts_with(" loop ▼"));
+        assert!(row(&screen, 1).contains('━'));
+        assert_eq!(screen[(6, 1)].bg, BG);
+        view.playhead = Some(view.first_cell);
+        let screen = draw(width, height, &idle_pads(), &view);
+        let marker = (0..width)
+            .find(|&x| screen[(x, 1)].symbol() == "▼")
+            .unwrap();
+        assert_eq!(screen[(marker, 1)].bg, CYAN);
+        view.playhead = None;
+        assert!(!row(&draw(width, height, &idle_pads(), &view), 1).contains('▼'));
+    }
+}
+
+/// Scenario "The map fits the full bank".
+#[test]
+fn the_map_fits_the_full_bank() {
+    for (width, height) in [(80, 26), (120, 40)] {
+        let (page, _) = overview_page_layout(width.into(), 16, 4096);
+        let mut shown = view(vec![vec![PatternCell::default(); page]; 128], 16, 4096);
+        shown.active_pads.fill(u16::MAX);
+        shown.hide_empty = false;
+        shown.first_cell = 4096 - page;
+        shown.playhead = Some(0);
+        let mut pads = idle_pads();
+        pads.selected = 0;
+        let buffer = draw(width, height, &pads, &shown);
+        let header = row(&buffer, 0);
+        assert!(header.contains('▼') && header.contains('━'), "{header}");
+        assert!(header.contains(&format!("page {0}/{0}", 4096 / page)));
+        for cue in ["▶ 1", " velocity", " setup "] {
+            assert!((1..height).any(|y| row(&buffer, y).contains(cue)), "{cue}");
+        }
     }
 }
 
@@ -191,7 +236,7 @@ fn overview_velocity_levels_keep_event_marks() {
         .into_iter()
         .enumerate()
         {
-            let cell = &buffer[(center(label, width as usize, page, index), 2)];
+            let cell = &buffer[(center(label, width as usize, page, index), 3)];
             assert_eq!(cell.symbol(), glyph, "{width}x{height}, cell {index}");
             assert_eq!(cell.fg, color, "{width}x{height}, cell {index}");
         }
@@ -258,19 +303,19 @@ fn step_cursor_shows_one_time_across_pad_rows() {
         pads.selected = 1;
         let buffer = draw(width, height, &pads, &shown);
         let cursor = center(label, width as usize, page, 1);
-        for y in [1, 2, 3] {
+        for y in [2, 3, 4] {
             assert_eq!(buffer[(cursor, y)].bg, CYAN, "{width}x{height}, row {y}");
         }
-        assert_eq!(buffer[(0, 3)].symbol(), "▶");
+        assert_eq!(buffer[(0, 4)].symbol(), "▶");
         assert_eq!(
-            buffer[(center(label, width as usize, page, 2), 2)].bg,
+            buffer[(center(label, width as usize, page, 2), 3)].bg,
             PLATE
         );
 
         let mut overlap = shown.clone();
         overlap.playhead = Some(1);
         let buffer = draw(width, height, &pads, &overlap);
-        for y in [1, 2, 3] {
+        for y in [2, 3, 4] {
             assert_eq!(buffer[(cursor, y)].bg, CYAN);
             assert_eq!(buffer[(cursor, y)].fg, PLATE);
         }
@@ -306,7 +351,7 @@ fn step_edit_badge_and_pad_keys_show_the_pads_mode() {
         assert_eq!(line.chars().count(), usize::from(width));
         for (index, key) in keys.iter().enumerate() {
             assert_eq!(
-                buffer[(center(label, width as usize, page, index), 1)].symbol(),
+                buffer[(center(label, width as usize, page, index), 2)].symbol(),
                 *key,
                 "{width}x{height}, pad {key}"
             );
@@ -329,7 +374,7 @@ fn step_edit_badge_and_pad_keys_show_the_pads_mode() {
         );
         for (index, mark) in [(0, "1"), (1, "·"), (4, "2"), (5, "·"), (12, "4")] {
             assert_eq!(
-                buffer[(center(label, width as usize, page, index), 1)].symbol(),
+                buffer[(center(label, width as usize, page, index), 2)].symbol(),
                 mark,
                 "{width}x{height}, cell {index}"
             );

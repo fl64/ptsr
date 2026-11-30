@@ -48,11 +48,17 @@ fn overview_browses_cells_and_bars_with_both_inputs() {
     }
     keyboard.tap(KeyCode::Right, M::NONE);
     assert_eq!(keyboard.app.pattern_view.browse_cell, Some(1));
-    // Outside Step Edit, E1 selects the next shown row: pad 2 of bank 2 (175).
     smc.bytes(PORT, &[0xb0, 30, 65]);
     smc.frame();
+    assert_eq!(
+        smc.app.pattern_view.browse_cell,
+        keyboard.app.pattern_view.browse_cell
+    );
+    assert_eq!(smc.app.pads.selected_abs(), 0);
+    smc.bytes(PORT, &[0xb0, 31, 65]);
+    smc.frame();
     assert_eq!((smc.app.pads.bank, smc.app.pads.selected), (1, 1));
-    assert_eq!(smc.app.pattern_view.browse_cell, None);
+    assert_eq!(smc.app.pattern_view.browse_cell, Some(1));
     // O moves the bar page on the Pattern screen (176); K now selects a row.
     keyboard.tap(KeyCode::Char('o'), M::NONE);
     smc.bytes(PORT, &[0xb0, 26, 127]);

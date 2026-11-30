@@ -187,9 +187,9 @@ fn smc_controller_tab_names_a1_encoder_roles_until_the_controls_close() {
         assert!(role(&mut drive, "e7").contains("str"));
         drive.tap(KeyCode::Esc, M::NONE);
         drive.tap(KeyCode::Char('n'), M::ALT);
-        // The Pattern screen keeps its roles; knob 1 selects a row there (175).
+        // The time control keeps its Pattern role.
         open(&mut drive, size);
-        assert!(role(&mut drive, "e1").contains("row"));
+        assert!(role(&mut drive, "e1").contains("step"));
         assert!(role(&mut drive, "e3").contains("bars"));
         drive.tap(KeyCode::Esc, M::NONE);
         drive.tap(KeyCode::F(2), M::NONE);

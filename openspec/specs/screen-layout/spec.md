@@ -680,7 +680,7 @@ The pattern strip SHALL show the pad row label `pad` with its key whole at 80x26
 
 ### Requirement: A1 overview fits bank sections at supported sizes
 
-F5 SHALL open the Pattern screen with the title `F5 PATTERN`. It SHALL take the place of the pad grid and the pad inspector. From top to bottom, it SHALL show the header line, the beat numbers and the pad rows. Below them it SHALL show the velocity lane, the detail line and the setup line. At 80x26 and 120x40, the safety warning, status and help SHALL stay visible. When the rows do not fit, the list SHALL keep the selected pad row visible and show the count of hidden rows.
+F5 SHALL open the Pattern screen with the title `F5 PATTERN`. It SHALL take the place of the pad grid and the pad inspector. It SHALL show the loop map near the header, above the beat numbers and pad rows. Below them it SHALL show the velocity lane, the detail line and the setup line. At 80x26 and 120x40, the safety warning, status and help SHALL stay visible. When the rows do not fit, the list SHALL keep the selected pad row visible and show the count of hidden rows.
 
 #### Scenario: Overview keeps 16 rows and safety text visible
 - **WHEN** the Pattern screen shows long pad and project names, a safety warning and many used rows at both terminal sizes
@@ -1125,12 +1125,26 @@ At 80x26 and 120x40, the badge and the keys SHALL fit. A long pad name SHALL end
 
 ### Requirement: Pattern knob strip names plain roles
 
-At 120x40, the knob strip on the Pattern screen SHALL name the eight roles of bank 1 in plain words: `step` on knob 1 in Step Edit, `row` on knob 1 outside Step Edit and on knob 2, and `bars`, `tempo`, `grid`, `quantize`, `strength` and `master` on knobs 3 to 8.
+At 120x40, the knob strip SHALL label E1 as `step` and E2 as `row`. For E3 to E8 it SHALL show `bars`, `tempo`, `grid`, `quantize`, `strength` and `master`.
 Each name SHALL show whole. No role SHALL read `STEP`.
 At 80x26, the status row SHALL name the knob 1 role with the same word.
 
 #### Scenario: Knob strip names the pattern roles in plain words
 - **WHEN** the owner opens the Pattern screen with the SMC-PAD at 120x40 and at 80x26, outside Step Edit and inside it
-- **THEN** at 120x40 the strip shows `row`, `row`, `bars`, `tempo`, `grid`, `quantize`, `strength` and `master` on knobs 1 to 8 outside Step Edit, and `step` on knob 1 inside it
+- **THEN** at 120x40 the strip shows `step`, `row`, `bars`, `tempo`, `grid`, `quantize`, `strength` and `master` in both views
 - **AND** each name shows whole and no role reads `STEP`
-- **AND** at 80x26 the status row says «E1 row» outside Step Edit and «E1 step» inside it
+- **AND** at 80x26 the status row says `E1 step` in both views
+
+### Requirement: The Pattern map shows the full loop
+
+The map SHALL cover every bar. It SHALL distinguish the visible page from playback, also when both cover the same map cell. The map SHALL follow the current view division and loop length. A stopped transport or unavailable clock SHALL show no moving mark.
+
+#### Scenario: Browse away from playback
+- **WHEN** the player browses a different bar while playback continues in a long pattern
+- **THEN** the page mark follows the chosen bar and the playback mark follows audio time
+- **AND** both marks remain clear when playback returns to the page
+
+#### Scenario: The map fits the full bank
+- **WHEN** the player shows all rows at 80x26 or 120x40 in a 64-bar loop
+- **THEN** the map identifies the visible part of the loop, including a page shorter than a bar
+- **AND** the selected row, warnings, velocity lane and controls remain visible

@@ -625,9 +625,12 @@ fn step_edit_and_setup_stay_in_order() {
         .unwrap()
         .event;
     drive.tap(KeyCode::Char('n'), M::ALT);
-    assert_eq!(drive.last_notice().text, "Close Step Edit first.");
-    assert!(drive.app.pattern_panel.is_none());
-    assert!(line(&drive).starts_with("STEP "));
+    assert_eq!(drive.app.pattern_panel, Some(0));
+    assert!(
+        line(&drive).to_lowercase().contains("setup"),
+        "{}",
+        line(&drive)
+    );
 
     drive.tap(KeyCode::F(1), M::NONE);
     drive.tap(KeyCode::Char('n'), M::ALT);
@@ -635,6 +638,9 @@ fn step_edit_and_setup_stay_in_order() {
     hold(&mut drive, true);
     cell(&mut drive, back);
     assert!(!drive.app.help_open);
+    assert_eq!(drive.app.pattern_panel, Some(0));
+    cell(&mut drive, back);
+    assert!(drive.app.pattern_panel.is_none());
     assert!(drive.app.pattern_view.edit);
     cell(&mut drive, note("clear"));
     assert!(matches!(drive.app.ask, Some(Ask::ClearPattern { .. })));

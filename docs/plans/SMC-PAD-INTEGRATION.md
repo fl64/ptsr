@@ -266,8 +266,7 @@ It uses the same model as the keyboard.
 | Second | 3 Bars | 4 Tempo |
 | Bottom | 1 Step position | 2 Row |
 
-In Step Edit, knob 2 selects the row (owner default, 2026-11-27). Outside Step Edit,
-knobs 1 and 2 both select the row.
+In both views, knob 1 moves time and knob 2 selects the row. Knobs 3, 6 and 7 change recording settings during Step Edit.
 
 Count-in stays at one bar (owner decision, 2026-11-28). The `count-in` cell only shows «1 bar».
 

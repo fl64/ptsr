@@ -169,7 +169,7 @@ The SMC-PAD counts give visible panel / PAD BANK held / reveal.
 | Set tempo from two taps | Alt+B twice (2) | Open the A1 action panel and press P8 Tap Tempo twice (2 after opening) |
 | Change bars, record quantize or strength | N, then K to select and J/L to change (2 + presses) | Pattern E3, E6 or E7 (0) |
 | Change tempo | Ctrl+Up or Ctrl+Down (1) | On the Pattern screen, turn E4 (0) |
-| Select a pad row | Select the pad (1) | Outside Step Edit, turn knob 1 one detent per row (0) |
+| Select a pad row | Select the pad (1) | Turn knob 2 one detent per row (0) |
 
 While A1 records, use the playing pads. Count those hits separately.
 
@@ -204,12 +204,15 @@ Pad hits count apart. A knob turn counts as zero. The SMC-PAD counts are with PA
 | Add a ghost snare | 2, Enter, W, Enter (2) | P14, PAD BANK + P6 `step`, release, P10 soft, PAD BANK + P1 (4) |
 | Delete a hit | Enter, W, Enter (2) | PAD BANK + P6 `step`, release, P10, PAD BANK + P1 (4) |
 | Change the length | N, L, Esc (3) | Knob 3 (0) |
+| Change record quantize during Step Edit | N, Down, Right, Esc (4) | Knob 6 (0) |
+| Change strength during Step Edit | N, Down, Down, Right, Esc (5) | Knob 7 (0) |
+| Move one time cell in either view | Left or Right (1) | Knob 1 (0) |
 | Tap the tempo | Alt+B, Alt+B (2) | PAD BANK, P8 `tap`, P8 `tap` (3) |
 
 The keyboard writes the ghost snare at the default velocity. The SMC-PAD writes it at the velocity of the hit.
 The Pattern knobs work in pairs: 1 step and 2 row, 3 bars and 4 tempo.
 Knobs 5 and 6 are the view grid and record quantize. Knobs 7 and 8 are strength and master.
-Outside Step Edit, knobs 1 and 2 select the row. No result on the physical SMC-PAD is verified.
+Turn E1 to move one step in either view. Turn E2 to select a row. The physical controller check remains open.
 
 ## Stop an output recording
 

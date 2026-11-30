@@ -136,6 +136,57 @@ fn setup_has_no_pattern_cell() {
     assert!(drive.app.pattern_panel.is_none(), "no setup focus opened");
 }
 
+#[test]
+fn settings_in_step_edit_keep_the_same_pad_and_time_on_both_devices() {
+    for controller in [false, true] {
+        let mut drive = two_rows();
+        drive.tap(KeyCode::Char('o'), M::NONE);
+        drive.tap(KeyCode::Right, M::NONE);
+        drive.tap(KeyCode::Enter, M::NONE);
+        assert_eq!(drive.app.pattern_view.cursor_cell, 17);
+        let hits = drive.app.pads.pattern.as_ref().unwrap().hits.clone();
+        let selected = drive.app.pads.selected_abs();
+        if controller {
+            turn(&mut drive, 35, 65);
+            assert_eq!(
+                drive
+                    .app
+                    .current_value_at(Instant::now())
+                    .unwrap()
+                    .formatted,
+                "1/32"
+            );
+            turn(&mut drive, 36, 63);
+        } else {
+            drive.tap(KeyCode::Char('n'), M::NONE);
+            drive.tap(KeyCode::Down, M::NONE);
+            drive.tap(KeyCode::Right, M::NONE);
+            drive.tap(KeyCode::Down, M::NONE);
+            drive.tap(KeyCode::Left, M::NONE);
+            drive.tap(KeyCode::Esc, M::NONE);
+        }
+        let pattern = drive.app.pads.pattern.as_ref().unwrap();
+        assert_eq!((&*pattern.quantize, pattern.strength), ("1/32", 90));
+        assert_eq!(drive.app.pattern_view.cursor_cell, 17);
+        assert!(drive.app.pattern_view.edit);
+        if controller {
+            turn(&mut drive, 32, 63);
+            turn(&mut drive, 32, 65);
+        } else {
+            drive.tap(KeyCode::Char('n'), M::NONE);
+            drive.tap(KeyCode::Left, M::NONE);
+            drive.tap(KeyCode::Right, M::NONE);
+            drive.tap(KeyCode::Esc, M::NONE);
+        }
+        assert!(drive.app.pattern_view.edit);
+        assert_eq!(drive.app.pattern_view.cursor_cell, 15);
+        assert_eq!(drive.app.pads.selected_abs(), selected);
+        let pattern = drive.app.pads.pattern.as_ref().unwrap();
+        assert_eq!(pattern.bars, 2);
+        assert_eq!(pattern.hits, hits);
+    }
+}
+
 /// Scenario "View grid knob stops at the ends" (controller-reach).
 #[test]
 fn view_grid_knob_stops_at_the_ends() {
@@ -158,19 +209,45 @@ fn view_grid_knob_stops_at_the_ends() {
     assert_eq!(drive.app.pattern_view.division.grid(), Grid::Quarter);
 }
 
-/// Scenario "Knobs 1 and 2 both select a row outside Step Edit" (controller-reach).
+/// Scenario "Step and row have separate knobs in the overview" (controller-reach).
 #[test]
-fn knobs_1_and_2_both_select_a_row_outside_step_edit() {
+fn step_and_row_have_separate_knobs_in_the_overview() {
     for cc in [30, 31] {
         let mut drive = two_rows();
         assert_eq!(drive.app.pads.selected_abs(), 0);
         let cursor = drive.app.pattern_overview(&drive.keymap).cursor;
         let sound = turn_frame(&mut drive, cc, 65);
         assert!(sound.commands().is_empty(), "cc {cc} plays no pad");
-        assert_eq!(drive.app.pads.selected_abs(), 1, "cc {cc}");
-        assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, cursor);
+        assert_eq!(
+            drive.app.pads.selected_abs(),
+            usize::from(cc == 31),
+            "cc {cc}"
+        );
+        assert_eq!(
+            drive.app.pattern_overview(&drive.keymap).cursor,
+            cursor.map(|step| step + usize::from(cc == 30))
+        );
         turn(&mut drive, cc, 63);
         assert_eq!(drive.app.pads.selected_abs(), 0, "cc {cc}");
+    }
+}
+
+#[test]
+fn keyboard_setup_keeps_the_controller_step_and_row_roles() {
+    for edit in [false, true] {
+        let mut drive = two_rows();
+        if edit {
+            drive.tap(KeyCode::Enter, M::NONE);
+        }
+        drive.tap(KeyCode::Char('n'), M::NONE);
+        let field = drive.app.pattern_panel;
+        turn(&mut drive, 30, 65);
+        turn(&mut drive, 31, 65);
+        assert_eq!(drive.app.pattern_panel, field);
+        drive.tap(KeyCode::Esc, M::NONE);
+        assert_eq!(drive.app.pattern_view.edit, edit);
+        assert_eq!(drive.app.pads.selected_abs(), 1);
+        assert_eq!(drive.app.pattern_overview(&drive.keymap).cursor, Some(1));
     }
 }
 
@@ -285,7 +362,7 @@ fn knob_strip_names_the_pattern_roles_in_plain_words() {
     assert_eq!(
         roles(&drive),
         [
-            "row", "row", "bars", "tempo", "grid", "quantize", "strength", "master"
+            "step", "row", "bars", "tempo", "grid", "quantize", "strength", "master"
         ]
     );
     hold(&mut drive, true);
