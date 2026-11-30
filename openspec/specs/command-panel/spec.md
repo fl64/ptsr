@@ -108,10 +108,9 @@ The label check SHALL include fixed cells and the shipped panel file.
 
 ### Requirement: Panel views move with LEFT and RIGHT
 
-The panel SHALL have two views: screens on the left and the actions of the current view on the right.
-A reveal SHALL show the actions. LEFT SHALL show the screens view and RIGHT SHALL show the actions.
-A screen change SHALL show the actions of the new screen.
-A question or the target view SHALL keep its cells, and LEFT and RIGHT SHALL do nothing.
+The screens page SHALL come first. Chop SHALL have Sample and Slice, Pads Play and Edit, and Pattern Record and Steps. Files, FX and Settings SHALL each have one action page.
+Opening the panel or changing screens SHALL show that screen's actions. LEFT and RIGHT SHALL select adjacent pages without wrap. The header SHALL show the current page name in square brackets and a direction arrow for each neighbor.
+Questions and the target view SHALL keep their cells and ignore LEFT and RIGHT.
 
 #### Scenario: The panel opens on the screen actions
 - **WHEN** the owner reveals the panel on Chop
@@ -121,7 +120,7 @@ A question or the target view SHALL keep its cells, and LEFT and RIGHT SHALL do 
 #### Scenario: LEFT and RIGHT move through the views
 - **WHEN** the owner presses LEFT and RIGHT on the visible panel of Pads
 - **THEN** LEFT shows the screens view and RIGHT shows the actions again
-- **AND** a second press in the same direction keeps the current view
+- **AND** one more RIGHT shows Edit and a further RIGHT keeps Edit
 
 #### Scenario: A screen hit opens that screen with its actions
 - **WHEN** the owner hits Files in the screens view
@@ -148,28 +147,29 @@ The screens view SHALL NOT show learn, because control bindings change from the 
 
 ### Requirement: Each view has at most 12 actions
 
-A screen or mode SHALL have one action page with at most 12 actions in cells 1 through 12.
+Each action page SHALL have at most 12 actions in cells 1 through 12.
 Cells 1–4 SHALL be device pads 13–16, cells 5–8 device pads 9–12 and cells 9–12 device pads 5–8.
 An action that does not fit SHALL go to its own screen or mode.
-The loader SHALL reject a second action page with a notice.
+The loader SHALL accept a second layout row for Pattern Steps. It SHALL report extra rows for other views.
 The shipped actions SHALL match the table. A dash is an empty cell.
 
 #### Scenario: Shipped action pages match the table
 - **WHEN** the layout test reads each view of the shipped panel file
-- **THEN** each view has one page with the labels and actions of the table by device pad
+- **THEN** each action group has the cells with the labels and actions of the table by device pad
 
 #### Scenario: A second action page is rejected
-- **WHEN** a panel file gives a view a second action page
+- **WHEN** a panel file gives Chop a second layout row
 - **THEN** a notice names the file and view, and the first page keeps its cells
 
 | View | P5–P8 | P9–P12 | P13–P16 |
 | --- | --- | --- | --- |
 | Pads | edit pad, copy pad, chop pad, clear pad | swap pads, mark pad, mark bank, play mode | pitch gate, record output, hide pads, strip view |
 | Pad edit | play mode, copy pad, pitch gate, reset pad | tone page, env page, filter page, source page | fx page, —, —, pin sample |
-| Pattern | record, step, erase, tap | grid -, grid +, steps / sounds, clear | rows, metro, count-in, next hit |
+| Pattern Record | record, step, `erase`, tap | —, —, —, clear | —, metro, count-in, — |
+| Pattern Steps | —, step, —, — | grid -, grid +, steps / sounds, — | rows, —, —, next hit |
 | Files | load to pad, take file, listen file, chop file | star folder, —, —, — | —, —, —, — |
-| Chop | cut here, cut by hits, fewer hits, equal parts | put on pads, fill pads, edit slice, trim silence | remove all cuts, loop play, play range, cursor step |
-| Chop edit | norm, join left, join right, hear as pad | —, —, —, — | —, —, —, — |
+| Chop Sample | cut here, cut by hits, fewer hits, equal parts | put on pads, fill pads, edit slice, trim silence | `remove all cuts`, loop play, —, — |
+| Chop Slice | norm, join left, join right, hear as pad | prev slice, next slice, —, — | —, loop play, play range, cursor step |
 | Settings | choose, —, —, — | —, —, —, — | —, —, —, — |
 
 ### Requirement: Visible questions answer with pads 1 and 4
@@ -423,16 +423,12 @@ P16 `next hit` SHALL select the next hit of the current pad and cell in Step Edi
 
 ### Requirement: Pattern actions view
 
-The Pattern actions SHALL have twelve cells.
-Device pads 5 to 8 SHALL show `record`, `step`, `erase` and `tap`.
-Pads 9 to 12 SHALL show `grid -`, `grid +`, `steps / sounds` and `clear`.
-Pads 13 to 16 SHALL show `rows`, `metro`, `count-in` and `next hit`.
-The bottom row SHALL stay the control row with back, undo, redo and done.
-The view SHALL have no setup cell. No label SHALL say `A1`.
+The Record and Steps groups SHALL use the Pattern rows in the shipped action table.
+Both groups SHALL keep the bottom row. A page change SHALL leave the transport alone.
 
 #### Scenario: Pattern actions view shows its cells
 - **WHEN** the owner holds PAD BANK on the Pattern screen at 80x26 and 120x40
-- **THEN** the cells show `record`, `step`, `erase`, `tap`, `grid -`, `grid +`, `steps / sounds`, `clear`, `rows`, `metro`, `count-in` and `next hit` on device pads 5 to 16 in this order
+- **THEN** the Record page shows recording controls and RIGHT shows the grid and hit controls on Steps
 - **AND** the bottom row shows back, undo, redo and done, and no cell says `A1` or setup
 
 #### Scenario: Grid cells share one row
