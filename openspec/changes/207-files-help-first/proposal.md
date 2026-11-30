@@ -6,7 +6,8 @@ At 80x26 in a terminal without kitty keys, Files can hide its own controls. The 
 
 - Put the Files controls before idle Pattern controls at both terminal sizes.
 - Put `IN HAND` first when the owner holds a file.
-- Keep the controls for an active Pattern pass first.
+- Keep the controls for an active Pattern pass or erase mode first.
+- Keep Pattern controls first while the Undo warning shows, unless a file is in hand.
 
 ## Capabilities
 
@@ -21,11 +22,12 @@ At 80x26 in a terminal without kitty keys, Files can hide its own controls. The 
 1. Use a terminal without kitty keys at 80x26. Press [F6]. Read the selection, preview and filter controls.
 2. Select a sound. Press [Enter]. Read `IN HAND` at the start of the help band. Press [Esc] to put the file back.
 3. Repeat at 120x40. Press [F1] to read full Help.
+4. Record a Pattern pass and make a newer pad edit. On Files, press [Alt+Z]. Read the warning and the Pattern controls. Wait for the warning to go. Read the Files controls again.
 
 ### SMC-PAD
 
-1. Open Files from the command panel. Select a file with E1.
-2. Use Take File to see its target and Back cue. Press the Back control named by the screen.
+1. Hold [PAD BANK]. Press [LEFT], then [P14] Files. Release [PAD BANK]. Turn [E1] to select a file.
+2. Hold [PAD BANK]. Press [P6] Take File. Read the target cue. Press [P1] Back, then release [PAD BANK].
 
 ### Screens
 

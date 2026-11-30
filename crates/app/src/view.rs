@@ -1814,8 +1814,14 @@ impl App {
             let next = item(Action::PatternViewNext, "view");
             items.push((format!("{}/{}", previous.0, next.0), "view".into()));
         }
+        let file_task_first = self.screen == Screen::Files
+            && !pass
+            && !self.erase_pads
+            && (self.browser.in_hand.is_some() || !self.notices.pattern_undo_blocked_visible());
         // in an edit, its own keys come first; A1 follows them (98i)
-        let at = if self.edit {
+        let at = if file_task_first {
+            usize::from(!groups.is_empty())
+        } else if self.edit {
             groups
                 .iter()
                 .position(|group| group.name == "EDIT")

@@ -30,13 +30,20 @@ enum Lifetime {
     Startup,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Kind {
+    General,
+    RecordingRefusal,
+    PatternUndoBlocked,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Notice {
     pub level: Level,
     pub origin: Origin,
     pub text: String,
     lifetime: Lifetime,
-    recording_refusal: bool,
+    kind: Kind,
 }
 
 impl Notice {
@@ -51,13 +58,20 @@ impl Notice {
             origin,
             text: text.into(),
             lifetime,
-            recording_refusal: false,
+            kind: Kind::General,
         }
     }
 
     pub(super) fn recording_refusal(origin: Origin, text: impl Into<String>) -> Self {
         Self {
-            recording_refusal: true,
+            kind: Kind::RecordingRefusal,
+            ..Self::new(Level::Warn, origin, text)
+        }
+    }
+
+    pub(super) fn pattern_undo_blocked(origin: Origin, text: impl Into<String>) -> Self {
+        Self {
+            kind: Kind::PatternUndoBlocked,
             ..Self::new(Level::Warn, origin, text)
         }
     }
@@ -110,7 +124,12 @@ impl Notices {
     pub(super) fn recording_refusal_pending(&self) -> bool {
         self.entries
             .iter()
-            .any(|entry| entry.notice.recording_refusal)
+            .any(|entry| entry.notice.kind == Kind::RecordingRefusal)
+    }
+
+    pub(super) fn pattern_undo_blocked_visible(&self) -> bool {
+        self.current()
+            .is_some_and(|notice| notice.kind == Kind::PatternUndoBlocked)
     }
 
     pub(super) fn current(&self) -> Option<&Notice> {
@@ -352,6 +371,32 @@ mod tests {
         );
         assert_eq!(notices.current().unwrap().text, "same text");
         assert_eq!(notices.history().len(), 4);
+    }
+
+    #[test]
+    fn pattern_undo_priority_follows_the_visible_notice() {
+        let now = Instant::now();
+        let mut notices = Notices::new(now);
+        let undo = Notice::pattern_undo_blocked(Origin::Keyboard, "Blocked.");
+        notices.push(undo.clone(), now);
+        assert!(notices.pattern_undo_blocked_visible());
+
+        notices.set_visible(false, now);
+        assert!(!notices.pattern_undo_blocked_visible());
+        notices.set_visible(true, now);
+        assert!(notices.pattern_undo_blocked_visible());
+
+        notices.push(Notice::new(Level::Error, Origin::System, "Error."), now);
+        assert!(!notices.pattern_undo_blocked_visible());
+        let shown = notices.error_token();
+        notices.acknowledge_shown(shown.as_ref(), now);
+        assert!(notices.pattern_undo_blocked_visible());
+
+        notices.push(Notice::new(Level::Warn, Origin::System, "Blocked."), now);
+        assert!(!notices.pattern_undo_blocked_visible());
+        notices.push(undo, now);
+        notices.advance(now + Duration::from_secs(6));
+        assert!(!notices.pattern_undo_blocked_visible());
     }
 
     #[test]
