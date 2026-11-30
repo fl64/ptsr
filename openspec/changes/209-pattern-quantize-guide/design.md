@@ -9,6 +9,7 @@ Use the same placement function and tick rounding as recording. The destination 
 | Case | Expected result |
 | --- | --- |
 | Stopped, paused, count-in, finishing or no current clock | Static grid only |
+| Step Edit or pad erasure | Keep the dots and hide the destination until live input resumes |
 | Quantize off | No guide |
 | Midpoint at full strength | Later line |
 | Strength below full | Destination can fall between lines |

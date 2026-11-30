@@ -3568,6 +3568,49 @@ L="none"
         }
     }
 
+    /// Scenario "Editing and erasing keep only the recording lines".
+    #[test]
+    fn editing_and_erasing_keep_only_the_recording_lines() {
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for size in SIZES {
+            let case = Case {
+                screen: Screen::Pads,
+                mode: Mode::PatternOverviewStraight,
+                size,
+            };
+            let mut app = fixture(case, Instant::now());
+            let (audio, mut rt) = audio::offline(48_000);
+            app.audio = Some(audio);
+            let raw = app.pads.pattern.as_ref().unwrap().checked().unwrap();
+            app.send(Command::SetPattern {
+                pattern: Some(Arc::new(raw.compile())),
+            });
+            app.send(Command::TransportPlay);
+            rt.process(&mut [0.0; 128], &mut [0.0; 128]);
+            let check = |app: &App, live| {
+                let view = app.pattern_overview_at(&keymap, size.0);
+                assert!(view.playhead.is_some());
+                assert_eq!(view.recording_lines.iter().filter(|&&line| line).count(), 8);
+                assert_eq!(view.hit_destination.is_some(), live);
+            };
+            check(&app, true);
+            app.apply(Action::PatternStepEdit);
+            assert!(app.pattern_view.edit);
+            check(&app, false);
+            app.apply(Action::PatternStepEdit);
+            check(&app, true);
+            app.apply(Action::PatternRecord);
+            rt.process(&mut [], &mut []);
+            app.apply(Action::PatternErase);
+            check(&app, false);
+            rt.process(&mut [], &mut []);
+            check(&app, false);
+            app.apply(Action::PatternErase);
+            rt.process(&mut [], &mut []);
+            check(&app, true);
+        }
+    }
+
     #[test]
     fn playing_pattern_frame_shows_the_next_recorded_step() {
         let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();

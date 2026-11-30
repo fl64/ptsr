@@ -811,14 +811,16 @@ impl super::App {
         }
         let end = (view.first_cell + page).min(view.total_cells);
         view.recording_lines = recording_lines(view.first_cell..end, spacing, record_grid);
-        view.hit_destination = hit_destination(
-            clock,
-            loop_ticks,
-            record_grid,
-            strength,
-            spacing,
-            recording.map_or(Phase::Idle, |state| state.phase),
-        );
+        if !view.editing && !self.erase_pads && !self.pattern_erasing() {
+            view.hit_destination = hit_destination(
+                clock,
+                loop_ticks,
+                record_grid,
+                strength,
+                spacing,
+                recording.map_or(Phase::Idle, |state| state.phase),
+            );
+        }
         (view.rows, view.active_pads) = model.overview_page_cells(view.first_cell, end);
         let has_hits = view.active_pads.iter().any(|&mask| mask != 0);
         view.next = self.overview_next_step(keymap, has_hits, recording, clock);

@@ -300,7 +300,7 @@ A pattern is the content of a MIDI track clip. Resolution is 960 ppqn. The audio
 - **Step mode (like TR-REC):** a step grid. A pad adds or deletes a hit.
 - The A1 overview and Step Edit show the same selected time. They show the loop length,
   view grid, and recording quantize. Playback has a separate mark. The Pattern ruler
-  shows each recording grid line and the step that would receive a hit now.
+  shows each recording grid line. During live pad input, it also shows the step for a hit now.
 - In the A1 overview, the keyboard and SMC-PAD can move one step or one bar.
   Pad edits use Pads (F2).
 - In Step Edit, select one hit on the current pad and step. Read its number and velocity.

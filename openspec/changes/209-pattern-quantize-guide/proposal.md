@@ -5,7 +5,7 @@ The Pattern grid shows playback time. A player needs to see which step will rece
 ## What Changes
 
 - Mark each visible column that contains a record quantize line.
-- Show the destination of a live hit at the current transport time.
+- Show the destination of a live hit at the current transport time. Hide it during Step Edit and pad erasure.
 - Show the bar and step when that destination is outside the page.
 
 ## Capabilities
