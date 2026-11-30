@@ -4096,6 +4096,88 @@ fn pad_bank_starts_on_hold_and_preserves_a_saved_off_choice() {
     assert!(!restart.app.panel.visible());
 }
 
+fn bank_preset_drive() -> Drive {
+    let mut drive = Drive::with_saved_bindings_and_smc(false, None, true);
+    drive.midi().recorded_bank_preset(SMC);
+    drive.frame();
+    drive
+}
+
+#[test]
+fn preset_three_keeps_the_panel_open_until_the_second_tap() {
+    let mut drive = bank_preset_drive();
+    hold(&mut drive, true);
+    list_button(&mut drive, false);
+    hold(&mut drive, true);
+    assert_eq!(
+        drive.app.panel.page(),
+        0,
+        "a repeated bank report keeps the menu page"
+    );
+    cell(&mut drive, panel_note(2));
+    assert_eq!(drive.app.screen, Screen::Files);
+    assert!(drive.app.panel.visible());
+    hold(&mut drive, false);
+    assert!(!drive.app.panel.visible());
+}
+
+#[test]
+fn preset_three_opens_on_connection_in_bank_b() {
+    let mut drive = bank_preset_drive();
+    hold(&mut drive, true);
+    assert_eq!(drive.app.panel.owner(), Some(SMC));
+    assert!(
+        drive
+            .app
+            .smc_knob_strip(Instant::now())
+            .unwrap()
+            .idle
+            .contains("menu/play")
+    );
+    drive.midi().recorded_disconnect(SMC);
+    drive.frame();
+    assert!(!drive.app.panel.visible());
+}
+
+#[test]
+fn preset_three_routes_a_hit_before_the_bank_reply() {
+    let mut drive = reach_drive_from(
+        bank_preset_drive(),
+        panel::View::Pads,
+        Arc::new(Sample::mono(vec![0.2; 4800])),
+    );
+    drive.app.pads.gate[0] = true;
+    let before_hit = Instant::now();
+    cell(&mut drive, panel_note(4));
+    assert_eq!(drive.app.panel.owner(), Some(SMC));
+    assert!(
+        drive.app.panel.flash.is_some(),
+        "the first press runs the visible cell"
+    );
+    drive.midi().recorded_pad_bank(SMC, before_hit, false);
+    drive.frame();
+    assert!(
+        drive.app.panel.visible(),
+        "an earlier poll cannot close the menu"
+    );
+    drive.bytes(SMC, &[0x99, 48, 53]);
+    let hit = drive.frame();
+    assert!(!drive.app.panel.visible());
+    assert!(
+        hit.commands().iter().any(|command| matches!(command,
+        Command::PadPress { pad: 0, velocity } if (*velocity - 53.0 / 127.0).abs() < f32::EPSILON))
+    );
+    hold(&mut drive, true);
+    drive.bytes(SMC, &[0x89, 48, 0]);
+    assert!(
+        drive
+            .frame()
+            .commands()
+            .iter()
+            .any(|command| matches!(command, Command::PadRelease { .. }))
+    );
+}
+
 /// Scenario "The panel shows only while PAD BANK is held" (controller-reach).
 #[test]
 fn the_panel_shows_only_while_pad_bank_is_held() {

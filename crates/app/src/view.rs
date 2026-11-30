@@ -1043,7 +1043,7 @@ impl App {
             let view = self.panel_view();
             rows.push((
                 "SMC-PAD".into(),
-                format!("{} LEFT and RIGHT move its views. View: {}. PLAY starts or continues. With the panel closed, STOP pauses or resets. With the panel open, STOP twice stops all sound.", if self.midi_gestures.smc_pad_bank_opens_panel { "Hold PAD BANK to show the panel; a pad hit during the hold runs its cell." } else { "PAD BANK shows the panel on the first second-bank hit." }, if self.panel.page() == 0 { "screens" } else { "actions" }),
+                format!("{} LEFT and RIGHT move its views. View: {}. PLAY starts or continues. With the panel closed, STOP pauses or resets. With the panel open, STOP twice stops all sound.", if self.midi_gestures.smc_pad_bank_opens_panel && self.help_overlay.controller.bank_switch { "Tap PAD BANK to open the panel. Tap it again to play." } else if self.midi_gestures.smc_pad_bank_opens_panel { "Hold PAD BANK to show the panel; a pad hit during the hold runs its cell." } else { "PAD BANK shows the panel on the first second-bank hit." }, if self.panel.page() == 0 { "screens" } else { "actions" }),
             ));
             if self.panel_target().is_some() {
                 rows.push((

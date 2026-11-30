@@ -6,7 +6,10 @@ Raw MIDI tests check these paths. Physical press counts remain open.
 
 ## Count a command
 
-The counts give **visible panel / hidden panel with reveal**. On verified USB,
+On verified preset 3, tap PAD BANK once to open the panel (one press).
+A cell takes one more press. Tap PAD BANK again to play. The lamp and panel show the same bank.
+
+The following hold counts apply to preset 5. The counts give **visible panel / hidden panel with reveal**. On verified USB,
 F12 MIDI defaults to `Hold panel` (change 131). The panel shows while PAD BANK is
 held, and a pad hit during the hold runs its cell. The hold counts as one press.
 With `Off` or an unverified unit, the hidden count includes one PAD BANK press and
