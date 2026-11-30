@@ -15,7 +15,7 @@ The panel SHALL show the 16 printed pad numbers. P1 SHALL identify the first exi
 
 ### Requirement: Panel views move with LEFT and RIGHT
 
-The panel SHALL show Screens and then the work pages for the current screen. The header SHALL show every available page in navigation order, with square brackets around the selected page. With the panel open, LEFT and RIGHT SHALL move by one adjacent page without wrapping. Browsing a page SHALL preserve the selected object, playback and any saved edit. A question SHALL take precedence over browsing. On the To pads operation panel, LEFT SHALL open Screens and preserve the plan. P1 or Esc in that menu SHALL return to To pads. Closing the command layer during placement SHALL reveal all 16 target pads.
+With the panel open, LEFT and RIGHT SHALL browse adjacent pages without wrapping. Screens SHALL come first. The header SHALL list every available page in order, with the current page in brackets. Browsing SHALL preserve the selected object, playback and saved edits. A question SHALL take priority. In To pads, LEFT SHALL open Screens and P1 or Esc SHALL return to the plan. Closing the command layer SHALL reveal all 16 target pads.
 
 #### Scenario: The panel opens on the screen actions
 - **WHEN** a player opens the command layer on Chop
@@ -122,7 +122,7 @@ To pads SHALL be one operation with two entry methods on Sample. P13 starts manu
 
 ### Requirement: A hold in target mode shows the mode commands
 
-During a PAD BANK hold with an item in hand, the panel SHALL show Cancel, Undo and Menu on P1, P2 and P3. Other cells SHALL stay empty. During slice placement, To pads SHALL show Cancel, Undo, Redo and Apply on P1 to P4. The methods SHALL use P13 and P14. LEFT SHALL open Screens without changing targets or the target bank. P1 or Esc SHALL close that menu before canceling the plan. Help and questions SHALL retain priority over the menu. With PAD BANK Off, the same rows SHALL apply after a reveal. A playing-layer hit SHALL hide the panel and select its target.
+During a PAD BANK hold with an item in hand, P1/P2/P3 SHALL show Cancel/Undo/Menu. Other cells SHALL be empty. To pads SHALL use its factory operation row. LEFT SHALL open Screens without changing targets or bank. P1 or Esc SHALL return to To pads. Help and questions SHALL take priority. With PAD BANK Off, the same controls SHALL follow a reveal. A playing-layer hit SHALL hide the panel and select its target.
 
 #### Scenario: A hold in target mode shows only the mode commands
 - **WHEN** an item is in hand and the owner holds PAD BANK
@@ -171,6 +171,71 @@ State cells SHALL follow their logical actions and use the values below. Peak -1
 | Steps/sounds | steps, sounds |
 | Record | off, count-in, recording, finishing |
 | Peak -1 dB | number of target pads |
+
+### Requirement: P6 opens Step Edit on an empty A1
+
+On Steps, P5 `Step edit` SHALL open and close Step Edit as Enter does. An existing empty A1 SHALL
+permit Step Edit when no other mode owns input. An absent A1 or an active
+recording pass SHALL make P5 grey. The notice SHALL name the current refusal.
+A press during count-in SHALL say «wait for the count-in».
+
+#### Scenario: P6 and F7 can add the first A1 step
+- **WHEN** the owner creates an empty A1 and opens Step Edit with P5 or F7
+- **THEN** a pad hit adds one step
+- **AND** Undo removes that step
+- **AND** the same entry request with no A1 leaves Step Edit closed
+
+### Requirement: Pattern actions view
+
+The Record and Steps groups SHALL use the Pattern rows in the shipped action table.
+Both groups SHALL keep the bottom row. A page change SHALL leave the transport alone.
+
+#### Scenario: Pattern actions view shows its cells
+- **WHEN** the owner holds PAD BANK on the Pattern screen at 80x26 and 120x40
+- **THEN** the Record page shows recording controls and RIGHT shows the grid and hit controls on Steps
+- **AND** the bottom row shows Close, Undo, Redo and an inactive P4, and no cell says `A1` or setup
+
+#### Scenario: Grid cells share one row
+- **WHEN** the layout check reads the shipped panel file
+- **THEN** `grid -` is on device pad 9 and `grid +` on device pad 10, the lower role on the left
+- **AND** the check rejects a split or reversed grid pair
+
+#### Scenario: Steps and sounds label fits its cell
+- **WHEN** the Pattern actions show at 120x40 and at 80x26
+- **THEN** the cell shows «steps» and «/ sounds» on two lines at 120x40, and the same words inside its cell at 80x26
+- **AND** no line of the label is cut
+
+#### Scenario: Setup has no pattern cell
+- **WHEN** the owner opens the Pattern actions
+- **THEN** no cell opens the setup focus
+- **AND** knobs 3 to 7 change bars, tempo, the view grid, record quantize and strength without a cell
+
+### Requirement: Pattern cells act as their keys
+
+`Step edit` SHALL open and close Step Edit as Enter does.
+`steps / sounds` SHALL switch the pads mode as Tab does, only in Step Edit. Outside Step Edit, that cell SHALL be grey.
+`grid -` and `grid +` SHALL change the view as H and Y do.
+`Record`, `Erase hits`, `Clear pat.`, `Tap tempo`, `metro` and `Rows` SHALL run pattern record, erasure, clear, tap tempo, the metronome and the all-rows switch.
+
+#### Scenario: Pattern cells match the keyboard
+- **WHEN** separate runs press each Pattern cell through raw MIDI and its key on the Pattern screen
+- **THEN** each cell and its key give the same Step Edit, pads mode, view, recording, erasure, pattern, tempo, metronome and rows
+- **AND** each question and notice names the control of the last input device
+
+#### Scenario: Steps and sounds waits for Step Edit
+- **WHEN** the owner presses `steps / sounds` outside Step Edit, then inside it
+- **THEN** outside Step Edit the cell is grey, the pads mode does not change and a press says to open Step Edit
+- **AND** inside Step Edit the press switches the pads mode and the badge follows
+
+### Requirement: Settings Choose shows its availability
+
+The Settings action panel and Controller Help SHALL dim P5 Selected row on Audio and Input. On these tabs, a press of Selected row SHALL explain why there is no choice without changing the tab, row or value. The Selected row actions on MIDI and Paths SHALL stay the same.
+
+#### Scenario: Settings Choose is dim on Audio and Input
+- **WHEN** the owner opens the action panel on Audio and Input and presses P5 on each tab
+- **THEN** Selected row is dim in the action panel and in Controller Help
+- **AND** each press shows why there is no choice and leaves the tab, row and value unchanged
+- **AND** P5 still opens the selected folder picker on Paths
 
 ## ADDED Requirements
 

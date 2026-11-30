@@ -820,30 +820,26 @@ Outside narrow A1, the panel SHALL use the pad-grid area. It SHALL keep the titl
 
 ### Requirement: Panel state and unavailable cells stay visible
 
-The title SHALL show `PANEL · SMC` for the active SMC-PAD connection.
-A header row SHALL name the shown view and the views on its left and right.
-Action cells, screen cells and the bottom row SHALL use three different colors.
-A new view or screen SHALL update the labels and looks before the next cell acts.
-Disabled Redo and Panic SHALL appear grey with no active-action claim.
-A first reveal SHALL not show an action result. A disconnect or first-bank hit SHALL remove the panel mark.
+The header SHALL show every available page in navigation order, with the current name in square brackets. It SHALL fit at 80x26 and 120x40. Page changes SHALL update labels before the next cell acts. A first reveal SHALL show no action result. Disconnect SHALL remove the panel mark. Redo SHALL stay dim until available. No cell SHALL show Panic.
 
 #### Scenario: Panel feedback follows the active connection and page
-- **WHEN** the owner reveals the panel, changes its view and then disconnects the SMC-PAD
-- **THEN** the badge, header and labels follow that connection and view, then disappear on disconnect
-- **AND** Redo and Panic remain visibly unavailable and no first-reveal command result appears
+- **WHEN** the player reveals the panel, changes its page and disconnects the SMC-PAD
+- **THEN** the header and labels follow the current connection and page, then disappear on disconnect
+- **AND** Redo stays dim until available and the first reveal runs no cell
 
 #### Scenario: The header names the view and its neighbors
-- **WHEN** the panel shows the Chop actions at either supported size
-- **THEN** the header shows the screens view on the left and the Chop actions in the middle
-- **AND** the action cells and the screen cells use different colors
+- **WHEN** the panel shows a work page at either supported terminal size
+- **THEN** the header shows the full page list, including pages beyond the immediate neighbors
+- **AND** the current name has square brackets and the grid keeps its four pad rows
 
 ### Requirement: Panel cells show what they can do
 
-An action cell that replaces or removes work SHALL use the orange warning color. An action cell that cannot act now SHALL be grey. An empty cell SHALL show no label. A display cell SHALL show its name and its value in dim.
+Ordinary actions and the control row SHALL use neutral colors. Screens SHALL keep its magenta accent. A destructive action SHALL use orange. An unavailable action SHALL be grey. An empty cell SHALL have no label. Values and words SHALL identify the current state without color. Read-only cells SHALL show their fixed values in dim.
 
 #### Scenario: Grey, orange and empty cells look different
-- **WHEN** the panel shows Pads with an empty selected pad, and then Chop with cuts, at either supported size
-- **THEN** the pad cells that need a sound are grey, the Chop cut actions are orange and the free cells show no label
+- **WHEN** the panel shows Pads with an empty selection and Chop with cuts at either supported size
+- **THEN** unavailable actions are grey, destructive actions are orange and ordinary actions use neutral colors
+- **AND** empty cells have no label
 
 ### Requirement: Panel catalogue includes its states
 

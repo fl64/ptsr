@@ -3168,3 +3168,41 @@ Use a disposable projects root with no project. Browse to a folder with a sample
 - [ ] On Chop, open the panel. Press RIGHT for Slice. Press P7 to join right and P2 to undo. Press LEFT to return to Sample.
 - [ ] Repeat page navigation with the keyboard arrows. Browse the Pads and Patterns pages. Check the current page name in brackets at 80×26 and 120×40.
 - [ ] On Files, FX and Settings, check the page name. Use LEFT to return to Screens.
+
+## 215: Command panels grouped by task
+
+Implementation merged in [PR 96](https://github.com/fl64/ptsr/pull/96).
+The keyboard, physical controller, terminal and listening checks below remain open.
+Use a disposable project. Allow 15 minutes for this targeted walk.
+Repeat the screen checks at 80x26 and 120x40.
+The current factory map is in [Command panel layout](plans/PANEL-LAYOUT.md).
+
+### Keyboard
+
+- [ ] Open Chop. Set the edit cursor. Start preview with Space. Wait until playback passes the cursor. Press M.
+  Check the stationary cut and continued playback. Press Space to stop.
+- [ ] Press P to start placement. Select a target. Open Help with F1. Press Esc.
+  Check that Help closes and the target remains. Press Esc again to cancel placement.
+- [ ] On Pads, select a linked slice pad. Press Ctrl+G. Check the target count and sound gain.
+  Press Ctrl+Z. Check that pad volume and source data stay unchanged.
+
+### SMC-PAD
+
+- [ ] Select Preset 3. Open the panel on Pads. Browse Play, Edit and Organize.
+  Check every page name, the brackets and the four rows. Check the Files, FX, Settings and Patterns pages.
+- [ ] On Chop Sample, press P14 In order. Close PAD BANK, hit a start pad, then reopen PAD BANK.
+  Press LEFT, then P10 Help. Press P1 twice. Check the same targets on To pads.
+- [ ] Press P2 Undo and P3 Redo. Check that the targets return. Press P4 Apply.
+  Repeat with manual placement and cancel with P1. Check that cancellation changes no pad.
+- [ ] On Slice, set the edit cursor with E1. Start playback. Press P5 Cut here after playback passes the cursor.
+  Check the cut position and continued sound. Check P10 Loop and P6/P7 Join left/right.
+- [ ] On Pads Play, press P15 Rec mic twice. Check capture starts and stops, with the matching cell state.
+  Check P16 Rec output separately.
+- [ ] On Pads Edit, check P15 Peak -1 dB with linked pads and an empty pad.
+  Check the target count, inactive empty selection and P2 Undo.
+
+### Sound
+
+- [ ] Listen during each cut, join and loop adjustment. Check that playback continues until an explicit stop.
+  This menu change needs no new WAV. Compare the existing normalization renders if necessary:
+  `renders/138-normalize-before.wav` and `renders/138-normalize-after.wav`.
