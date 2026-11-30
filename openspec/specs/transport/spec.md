@@ -147,6 +147,12 @@ On Files and Chop, `play.context` SHALL start the selected preview only when no 
 - **WHEN** the output recording runs and a Chop preview plays, and the owner taps STOP twice
 - **THEN** the first tap stops the preview and the second tap saves the recording
 
+#### Scenario: One STOP leaves the pattern playing in Chop
+
+- **WHEN** the owner starts a Chop preview while a pattern plays, then presses context STOP
+- **THEN** the preview stops on the first press
+- **AND** the pattern continues and the Chop screen and cursor stay in place
+
 ### Requirement: Context pause safely closes recording
 
 If `stop.context` pauses during A1 CountIn, it SHALL cancel CountIn with transport stopped at the accepted position. If it pauses during A1 Recording, it SHALL finish and retain the accepted pass as one Undo step before the pause takes effect. A pause SHALL not leave a hidden recording state or replay a delayed command after a project switch. A second STOP SHALL reset only after the completion is accepted.
