@@ -130,3 +130,25 @@ Target selection, lists, questions, learning, map editing and text input SHALL t
 | Learn | — · — · — · — | — · — · — · — | — · — · — · — | Cancel · — · — · — |
 | SMC map | — · — · — · — | — · — · — · — | Choose · `Remove` · — · — | Close / Cancel · — · — · Confirm |
 | Text input | — · — · — · — | — · — · — · — | — · — · — · — | Cancel · — · — · — |
+
+### Requirement: Pad tools use the selected pad
+
+On Pads, Peak -1 dB SHALL use the selected pad's slice and the same matching rules as Chop normalization. It SHALL name the number of affected pads, preserve pad volumes and source data, and create one undo step. An empty or unavailable selection SHALL disable the cell. Ctrl+G on Pads SHALL run the same action. The existing Chop shortcut and custom action SHALL retain their behavior.
+
+#### Scenario: Peak adjustment follows the selected pad
+- **WHEN** the player selects a loaded slice pad while another slice is selected in Chop and presses Peak -1 dB
+- **THEN** only the pads of the selected pad's slice receive the sound gain
+- **AND** one Undo restores their gain and their volume controls and source data stay intact
+
+#### Scenario: Empty pads cannot change the peak
+- **WHEN** the player selects an empty pad and presses Peak -1 dB or Ctrl+G
+- **THEN** no gain changes and the screen asks for a loaded slice pad
+
+### Requirement: Microphone capture has a panel toggle
+
+On Pads Play, Rec mic SHALL start microphone capture with one press and stop it with the next press. Its cell SHALL show the capture state. Rec output SHALL keep its own toggle and state. A press for the other source during capture SHALL retain the active source and show the existing refusal. The dedicated record hold and its release SHALL keep their behavior.
+
+#### Scenario: The microphone cell toggles capture
+- **WHEN** the player presses Rec mic on Pads Play twice
+- **THEN** the first press starts microphone capture and the second stops it
+- **AND** each cell state identifies the active source

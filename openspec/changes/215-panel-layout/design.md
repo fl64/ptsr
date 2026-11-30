@@ -14,6 +14,15 @@ The owner uses the printed SMC-PAD positions to find related actions. The workin
 - Leave the four rows at their usual size. At both widths use the existing pad borders. Add no group captions beside or under the grid.
 - Entering Chop during pattern capture and the slice-only playing layer belong to change 214. This change specifies menu actions. It does not change the audio capture boundary.
 
+## Integration checks
+
+- Preserve custom maps, including the earlier single-page Pads map. The factory Organize page uses the next available Pads action page.
+- Keep held pad releases when browsing pages or changing the bank. Preserve Preset 3 and hold profiles.
+- Close Help before canceling the operation below it. Declining replacement keeps the plan.
+- Repeating the active placement method keeps its targets. Changing methods uses the existing discard question.
+- Peak adjustment on Pads follows its selection even when Chop has another selected slice. Keep the Chop keyboard and custom-map action.
+- Test the microphone toggle through the existing capture dispatcher. Retain the hold control.
+
 ## Dependencies
 
 Change 213 introduces page browsing. Reconcile this delta with its effective specification after change 213 reaches master. Keep its neighboring page names, keyboard arrows and square brackets. Change 211 supplies the Preset 3 layer signal. Test both latching and hold profiles.
