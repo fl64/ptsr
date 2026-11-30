@@ -4537,7 +4537,7 @@ mod tests {
         let (keymap, notice, _) =
             super::load_keymap(&bases[0].join("ptsr/keymap.toml"), super::DEFAULT_KEYMAP);
         assert_eq!(notice, None);
-        assert_eq!(pads_ctrl(&keymap, 'g'), None);
+        assert_eq!(pads_ctrl(&keymap, 'g'), Some(Action::ChopNormalize));
         assert_eq!(pads_ctrl(&keymap, 'a'), Some(Action::PadMarkBank));
         assert_eq!(
             super::session::load(&bases[1].join("ptsr/session.toml")).unwrap(),
@@ -4713,7 +4713,7 @@ mod tests {
         for part in ["keymap.toml", "Ctrl+G", "pad.flyaway"] {
             assert!(notice.contains(part), "{part}: {notice}");
         }
-        assert_eq!(pads_ctrl(&k, 'g'), None);
+        assert_eq!(pads_ctrl(&k, 'g'), Some(Action::ChopNormalize));
         assert_eq!(pads_ctrl(&k, 'a'), Some(Action::PadMarkBank));
     }
 
@@ -4753,7 +4753,7 @@ mod tests {
         let notice = notice.unwrap();
         assert!(notice.contains("keymap.toml line 2"), "{notice}");
         assert_eq!(pads_ctrl(&k, 'a'), Some(Action::PadMarkBank));
-        assert_eq!(pads_ctrl(&k, 'g'), None);
+        assert_eq!(pads_ctrl(&k, 'g'), Some(Action::ChopNormalize));
     }
 
     /// 64 keyboard "From any folder": the shipped keys are built in and the owner's file
@@ -7600,7 +7600,7 @@ Enter = "browser.hold"
         );
     }
 
-    /// Recorded: the cursor at 1 s, play running to 3 s, M, Space. 21: "Cut while playing",
+    /// Recorded: cursor at 1 s, playback past it, M, Space. "Cut while playing",
     /// "The cursor survives a pause".
     #[test]
     fn cut_while_playing() {
@@ -7611,7 +7611,7 @@ Enter = "browser.hold"
         app.fake_playhead = Some(72_000);
         app.apply(input::Action::ChopCut);
         let c = app.chop.as_ref().unwrap();
-        assert_eq!(c.markers, [72_000], "the cut lands where the sound is");
+        assert_eq!(c.markers, [48_000], "the cut uses the edit cursor");
         assert_eq!(c.cursor, 48_000, "the cursor stays");
         // Space while it plays stops it; the cursor stays where the owner put it
         app.apply(input::Action::ChopPlay);
@@ -7620,7 +7620,7 @@ Enter = "browser.hold"
         app.fake_playhead = None;
         app.chop.as_mut().unwrap().set_cursor(24_000);
         app.apply(input::Action::ChopCut);
-        assert_eq!(app.chop.as_ref().unwrap().markers, [24_000, 72_000]);
+        assert_eq!(app.chop.as_ref().unwrap().markers, [24_000, 48_000]);
     }
 
     /// Recorded: Ctrl+X on pad W, then a hit on pad E. pad-assignment 21: "Swap by a hit".
@@ -9529,23 +9529,23 @@ Enter = "browser.hold"
         );
     }
 
-    /// 04d "Cut slightly off the hit": playing with the hits mode on, a cut 40 ms after
-    /// a hit lands exactly on it and the status says so; with the mode off the cut stays
-    /// where pressed.
+    /// 04d "Cut slightly off the hit": a cursor 40 ms after a hit snaps the cut to it.
+    /// With snap off, the cut stays at the edit cursor while the playhead moves.
     #[test]
     fn cut_slightly_off_the_hit() {
         let mut app = test_app();
         app.screen = input::Screen::Chop;
         app.chop = Some(chop_hits(&[0.9, 0.3]));
-        app.fake_playhead = Some(48_000 + 1_920); // 40 ms after the hit at 48_000
+        app.fake_playhead = Some(72_000);
+        app.chop.as_mut().unwrap().set_cursor(48_000 + 1_920);
         app.apply(input::Action::ChopSnapToggle);
         app.apply(input::Action::ChopCut);
         let c = app.chop.as_ref().unwrap();
         assert_eq!(c.markers, [48_000], "the marker snapped to the hit");
         assert_eq!(last_notice(&app), Some("marker snapped to hit"));
-        // the hits mode off: the cut stays where the sound is
+        // With hit snapping off, the cut stays at the edit cursor.
         app.apply(input::Action::ChopSnapToggle);
-        app.fake_playhead = Some(48_000 + 12_000);
+        app.chop.as_mut().unwrap().set_cursor(48_000 + 12_000);
         app.notices = Notices::new(Instant::now());
         app.apply(input::Action::ChopCut);
         let c = app.chop.as_ref().unwrap();

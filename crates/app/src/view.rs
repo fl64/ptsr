@@ -1048,7 +1048,17 @@ impl App {
             if self.panel_target().is_some() {
                 rows.push((
                     "Targets".into(),
-                    "P3 Menu, then P3 Redo. P1 returns to targets.".into(),
+                    if self.panel_target() == Some(super::panel::Target::Assign) {
+                        format!(
+                            "LEFT opens Screens. {}. P3 Redo.",
+                            self.panel_target_return_hint()
+                        )
+                    } else {
+                        format!(
+                            "P3 Menu, then P3 Redo. {}.",
+                            self.panel_target_return_hint()
+                        )
+                    },
                 ));
             }
             for first in [1, 5, 9, 13] {
@@ -1558,7 +1568,7 @@ impl App {
                     let mut pads = vec![("pads".into(), pad_mode.into())];
                     pads.extend(cells(&[
                         ("steps / sounds", "steps / sounds"),
-                        ("erase", "erase"),
+                        ("erase hits", "erase"),
                     ]));
                     return vec![
                         tui::HelpGroup {
@@ -1802,11 +1812,14 @@ impl App {
                 )
             };
             let hint = if self.input_sources.last_is_smc() {
-                ("PAD BANK+P16".into(), label.into())
+                self.smc_pad_cell_hint(action)
+                    .map(|key| (key, label.into()))
             } else {
-                item(action, label)
+                Some(item(action, label))
             };
-            items.insert(0, hint);
+            if let Some(hint) = hint {
+                items.insert(0, hint);
+            }
         }
         if self.screen == Screen::Pads
             && self.pads.pattern.is_some()

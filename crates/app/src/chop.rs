@@ -1600,14 +1600,49 @@ impl App {
             .collect()
     }
 
+    pub(super) fn normalization_pads(&self) -> Vec<usize> {
+        if self.screen == Screen::Chop {
+            return self.slice_pads();
+        }
+        let selected = self.pads.selected_abs();
+        let Some(file) = self.pads.file[selected].as_ref() else {
+            return Vec::new();
+        };
+        if self.pads.sound[selected].is_none()
+            || self.pads.missing[selected]
+            || self.pads.loading[selected].is_some()
+        {
+            return Vec::new();
+        }
+        (0..PADS)
+            .filter(|&pad| {
+                self.pads.file[pad].as_ref() == Some(file)
+                    && self.pads.sound[pad].is_some()
+                    && !self.pads.missing[pad]
+                    && self.pads.loading[pad].is_none()
+                    && (self.pads.region[pad] == self.pads.region[selected]
+                        || self.pads.link[selected].is_some()
+                            && self.pads.link[pad] == self.pads.link[selected])
+            })
+            .collect()
+    }
+
     /// `norm` and Ctrl+G (138): the sound gain of each pad of the selected slice puts the
     /// peak of what the pad plays at −1 dB. The pad volume stays; one undo step on Pads.
     pub(super) fn normalize_pad(&mut self) {
-        let pads = self.slice_pads();
+        let pads = self.normalization_pads();
         if pads.is_empty() {
             self.post_notice(
                 Level::Warn,
-                ("put the slice on a pad first".into(), Instant::now()),
+                (
+                    if self.screen == Screen::Pads {
+                        "select a loaded slice pad"
+                    } else {
+                        "put the slice on a pad first"
+                    }
+                    .into(),
+                    Instant::now(),
+                ),
             );
             return;
         }
@@ -1637,7 +1672,9 @@ impl App {
         }
         self.note_step(before, "normalize".into());
         let mark = self.newest_is_norm().then_some(self.history.len());
-        if let Some(c) = self.chop.as_mut() {
+        if self.screen == Screen::Chop
+            && let Some(c) = self.chop.as_mut()
+        {
             c.norm_step = mark.map(|pads| (c.depth(), pads));
         }
         self.dirty();
@@ -2301,14 +2338,21 @@ impl App {
         self.change_plan(next, selected);
     }
 
+    pub(super) fn plan_apply_refusal(&self) -> Option<(Level, &'static str)> {
+        let plan = self.plan.as_ref()?;
+        if matches!(plan, chop::Plan::InOrder(None)) {
+            return Some((Level::Info, "hit the start pad first"));
+        }
+        self.chop
+            .as_ref()
+            .is_none_or(|chop| plan.targets(chop.slices().len()).is_empty())
+            .then_some((Level::Warn, "nothing planned: hit a pad"))
+    }
+
     /// Enter in the assign mode: the planned slices go onto their pads.
     pub(super) fn apply_plan(&mut self) {
-        // in order, the owner hits the start pad first (138)
-        if self.apply_waits() {
-            self.post_notice(
-                Level::Info,
-                ("hit the start pad first".into(), Instant::now()),
-            );
+        if let Some((level, text)) = self.plan_apply_refusal() {
+            self.post_notice(level, (text.into(), Instant::now()));
             return;
         }
         let (Some(c), Some(plan)) = (&self.chop, &self.plan) else {

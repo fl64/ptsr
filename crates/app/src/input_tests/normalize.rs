@@ -34,9 +34,9 @@ fn press(drive: &mut Drive, view: panel::View, label: &str) {
 /// `edit slice`, then `norm` from the SMC-PAD.
 fn norm(drive: &mut Drive) {
     if !drive.app.edit {
-        press(drive, panel::View::Chop, "edit slice");
+        drive.tap(KeyCode::Enter, M::NONE);
     }
-    press(drive, panel::View::ChopEdit, "norm");
+    drive.tap(KeyCode::Char('g'), M::CONTROL);
 }
 
 /// Scenario "Quiet break" (chopping): +5 dB of sound gain, the volume stays.
@@ -121,16 +121,21 @@ fn assign_ignores_preview_and_gain_changes() {
 #[test]
 fn assign_loop_refusal_names_the_smc_controls() {
     let mut drive = slice_on_pad(square(0.5));
-    press(&mut drive, panel::View::Chop, "put on pads");
+    press(&mut drive, panel::View::Chop, "by hand");
     let targets = drive.app.plan.as_ref().unwrap().targets(2);
     let looping = drive.app.chop.as_ref().unwrap().looping;
 
-    hold(&mut drive, true);
-    cell(&mut drive, panel_note(15)); // P3 Menu opens Chop actions.
-    let frame = cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Chop, "loop play")),
+    learn::assign(
+        &mut drive.app.learned,
+        "SMC-PAD",
+        input::Group::Chop,
+        input::midi::Key::Cc(90),
+        "chop.loop_toggle",
     );
+    drive.app.sync_learned("SMC-PAD", input::Group::Chop);
+    drive.app.publish_midi(&drive.shared);
+    drive.bytes(SMC, &[0xB0, 90, 127]);
+    let frame = drive.frame();
 
     assert!(frame.commands().is_empty());
     assert_eq!(
@@ -238,12 +243,14 @@ fn a_pads_undo_of_norm_leaves_nothing_for_chop() {
 fn normalize_without_a_pad_is_grey() {
     let mut drive = hold_drive();
     drive.prepare_chop(square(0.5), 2);
-    press(&mut drive, panel::View::Chop, "edit slice");
+    drive.tap(KeyCode::Enter, M::NONE);
     hold(&mut drive, true);
-    let slot = slot_of(panel::View::ChopEdit, "norm");
+    drive.app.screen = Screen::Pads;
+    panel_page(&mut drive, 2);
+    let slot = slot_of(panel::View::PadEdit, "peak -1 dB");
     assert!(drive.app.panel_snapshot().unwrap().dim[usize::from(slot - 1)]);
     cell(&mut drive, panel_note(slot));
-    assert_eq!(drive.last_notice().text, "put the slice on a pad first");
+    assert_eq!(drive.last_notice().text, "select a loaded slice pad");
 }
 
 /// Scenario "The sound gain is saved" (chopping): +5 dB comes back; no field reads 0 dB.

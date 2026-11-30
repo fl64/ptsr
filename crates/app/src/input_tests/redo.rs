@@ -217,12 +217,10 @@ fn redo_restores_chop_and_assign_edits() {
         assert_ne!(drive.app.plan, plan);
         if controller {
             hold(&mut drive, true);
-            cell(&mut drive, panel_note(15));
             let panel = drive.app.panel_snapshot().unwrap();
             assert_eq!(panel.labels[14].as_deref(), Some("redo"));
             assert!(!panel.dim[14]);
             cell(&mut drive, panel_note(15));
-            cell(&mut drive, panel_note(13));
             assert!(drive.app.panel_snapshot().unwrap().target);
             hold(&mut drive, false);
         } else {

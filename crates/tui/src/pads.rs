@@ -104,6 +104,8 @@ pub struct CommandPanel {
     pub labels: [Option<String>; 16],
     /// 0 is the screens view; 1 is the actions of the current view (127).
     pub page: usize,
+    /// Screens and the available action pages.
+    pub page_count: usize,
     pub view: &'static str,
     /// A target view (Copy, Assign and others) instead of the screens or action pages.
     pub target: bool,
@@ -116,7 +118,7 @@ pub struct CommandPanel {
     /// The cell of the current choice among its kind, drawn brighter: the pad edit page (138).
     pub current: [bool; 16],
     /// The current state of a state cell, shown under its label (138).
-    pub states: [Option<&'static str>; 16],
+    pub states: [Option<String>; 16],
 }
 
 /// The orange of a cell that replaces or removes work (138): apart from the amber bound
@@ -227,25 +229,38 @@ pub fn key_tag(key: char) -> String {
     }
 }
 
-/// The header: the shown view in the middle, its neighbors on the left and right.
+/// All available pages, with brackets around the current page.
 fn panel_header(panel: &CommandPanel) -> String {
     if panel.target {
         return format!(" PANEL │ {}", panel.view);
     }
     let pages: &[&str] = match panel.view {
         "CHOP" | "CHOP EDIT" => &["Screens", "Sample", "Slice"],
-        "PADS" | "PAD EDIT" => &["Screens", "Play", "Edit"],
+        "PADS" | "PAD EDIT" => &["Screens", "Play", "Edit", "Organize"],
         "PATTERN" => &["Screens", "Record", "Steps"],
         _ => &["Screens", panel.view],
     };
+    let pages = &pages[..panel.page_count.clamp(1, pages.len())];
     let index = panel.page.min(pages.len() - 1);
     let mut title = String::from(" ");
     if index > 0 {
-        title.push_str(&format!("‹ {}  ", pages[index - 1]));
+        title.push_str("‹ ");
     }
-    title.push_str(&format!("[{}]", pages[index]));
-    if let Some(next) = pages.get(index + 1) {
-        title.push_str(&format!("  {next} ›"));
+    for (page, name) in pages.iter().enumerate() {
+        if page > 0 {
+            title.push_str("  ");
+        }
+        if page == index {
+            title.push_str(&format!("[{name}]"));
+        } else {
+            title.push_str(name);
+        }
+    }
+    if index + 1 < pages.len() {
+        title.push_str(" ›");
+    }
+    if panel.view == "PATTERN" && panel.page == 1 {
+        title.push_str(" · count-in 1 bar");
     }
     title
 }
@@ -350,11 +365,8 @@ fn draw_command_panel(
         for (column, area) in cells.iter().enumerate() {
             let index = row * 4 + column;
             let label = panel.labels[index].as_deref().unwrap_or("");
-            let active = panel.labels[index].is_some()
-                && !panel.dim[index]
-                && !matches!(label, "mixer" | "redo");
-            // Three zones: screens, the actions of the current view, the fixed bottom row.
-            // An action that removes work is orange, the current page brighter (138).
+            let active = panel.labels[index].is_some() && !panel.dim[index] && label != "mixer";
+            // Keep ordinary cells neutral. Screens, selection and destructive work have accents.
             let zone = if row == 3 {
                 TEXT
             } else if panel.warn[index] {
@@ -364,7 +376,7 @@ fn draw_command_panel(
             } else if panel.page == 0 && !panel.target {
                 MAGENTA
             } else {
-                CYAN
+                TEXT
             };
             let lit = panel.flash == Some(index);
             let color = match (lit, active) {
@@ -389,7 +401,7 @@ fn draw_command_panel(
             let inner = cell.inner(*area);
             frame.render_widget(Clear, *area);
             frame.render_widget(cell, *area);
-            let lines = cell_lines(label, panel.states[index], inner.height);
+            let lines = cell_lines(label, panel.states[index].as_deref(), inner.height);
             let top = inner.y + inner.height.saturating_sub(lines.len() as u16) / 2;
             for (i, (line, state)) in lines.into_iter().enumerate() {
                 let at = Rect {
@@ -1300,13 +1312,14 @@ mod tests {
         CommandPanel {
             labels,
             page,
+            page_count: 3,
             view: "CHOP",
             target: false,
             flash: None,
             dim: [false; 16],
             warn: [false; 16],
             current: [false; 16],
-            states: [None; 16],
+            states: std::array::from_fn(|_| None),
         }
     }
 
@@ -1325,11 +1338,44 @@ mod tests {
             assert!(header.contains("‹ Screens  [Sample]  Slice ›"), "{header}");
             assert!(!header.contains('x'), "{width}x{height}: {header}");
             let (rows, screens) = render(&panel(0), width, height);
-            assert!(rows[usize::from(frame.bank.y)].contains("[Screens]  Sample ›"));
-            // The first cell border is cyan for actions and magenta for screens.
+            assert!(rows[usize::from(frame.bank.y)].contains("[Screens]  Sample  Slice ›"));
+            // Action borders are neutral. Screens keep magenta borders.
             let corner = (frame.grid.x, frame.grid.y);
-            assert_eq!(actions.backend().buffer()[corner].fg, CYAN);
+            assert_eq!(actions.backend().buffer()[corner].fg, TEXT);
             assert_eq!(screens.backend().buffer()[corner].fg, MAGENTA);
+        }
+    }
+
+    #[test]
+    fn the_header_lists_all_available_pages_at_both_sizes() {
+        let names = ["Screens", "Play", "Edit", "Organize"];
+        for (width, height) in [(80, 26), (120, 40)] {
+            let [_, body, _, _] = frame_areas(Rect::new(0, 0, width, height));
+            let bank = pad_frame(body, false).bank;
+            for page in 0..4 {
+                let mut panel = panel(page);
+                panel.view = "PADS";
+                panel.page_count = 4;
+                let (rows, _) = render(&panel, width, height);
+                let header: String = rows[usize::from(bank.y)]
+                    .chars()
+                    .skip(usize::from(bank.x))
+                    .take(usize::from(bank.width))
+                    .collect();
+                for name in names {
+                    assert!(header.contains(name), "{width}x{height}: {header}");
+                }
+                assert!(header.contains(&format!("[{}]", names[page])), "{header}");
+                assert_eq!(header.matches('[').count(), 1, "{header}");
+                assert!(!header.contains('…'), "{header}");
+            }
+            let mut panel = panel(2);
+            panel.view = "PADS";
+            panel.page_count = 3;
+            let (rows, _) = render(&panel, width, height);
+            let header = &rows[usize::from(bank.y)];
+            assert!(header.contains("[Edit]"), "{header}");
+            assert!(!header.contains("Organize"), "{header}");
         }
     }
 
@@ -1345,7 +1391,7 @@ mod tests {
             let mut lit = panel(1);
             lit.flash = Some(0);
             let (_, term) = render(&lit, width, height);
-            assert_eq!(term.backend().buffer()[first].bg, CYAN, "{width}x{height}");
+            assert_eq!(term.backend().buffer()[first].bg, TEXT, "{width}x{height}");
             assert_eq!(term.backend().buffer()[second].bg, PANEL);
             lit.flash = Some(1);
             let (_, term) = render(&lit, width, height);
@@ -1368,7 +1414,7 @@ mod tests {
             looks.warn[2] = true;
             let (rows, term) = render(&looks, width, height);
             let buffer = term.backend().buffer();
-            assert_eq!(buffer[corner(0)].fg, CYAN, "a bright cell");
+            assert_eq!(buffer[corner(0)].fg, TEXT, "a bright cell");
             assert_eq!(buffer[corner(1)].fg, BORDER, "a grey cell");
             assert_eq!(buffer[corner(2)].fg, ORANGE, "an orange cell");
             assert_eq!(buffer[corner(3)].fg, BORDER, "an empty cell");
@@ -1408,7 +1454,7 @@ mod tests {
         let (_, term) = render(&looks, 80, 26);
         let buffer = term.backend().buffer();
         assert_eq!(buffer[(grid.x + grid.width / 4, grid.y)].fg, WHITE);
-        assert_eq!(buffer[(grid.x, grid.y)].fg, CYAN);
+        assert_eq!(buffer[(grid.x, grid.y)].fg, TEXT);
     }
 
     /// Scenario "Cells show the device numbers" (command-panel).

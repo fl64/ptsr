@@ -111,12 +111,17 @@ fn step(rows: &[input::midi::LayoutRow], (r, c): (usize, usize), dr: i8, dc: i8)
         .map(|(_, _, name)| *name)
 }
 
+pub(super) struct CellBinding {
+    pub label: String,
+    pub action: Option<Action>,
+}
+
 impl App {
     /// Connected devices in the order of connection, with the learned bindings over the
     /// profile, as the MIDI dispatch has them.
     /// The owner's own bindings on SMC-PAD panel cells (134): a learned action replaces
     /// the shipped cell, so the panel names that action instead of the old label.
-    pub(super) fn smc_cell_overrides(&self) -> [Option<String>; 16] {
+    pub(super) fn smc_cell_overrides(&self) -> [Option<CellBinding>; 16] {
         let device = self
             .controller_devices()
             .into_iter()
@@ -129,8 +134,39 @@ impl App {
                 self.pattern_knobs(),
                 &format!("c{}", index + 1),
             )?;
-            (action != "panel.cell").then(|| input::short_label(action).to_string())
+            (action != "panel.cell").then(|| CellBinding {
+                label: input::short_label(action).to_string(),
+                action: Action::parse(action),
+            })
         })
+    }
+
+    pub(super) fn smc_pad_cell_hint(&self, action: Action) -> Option<String> {
+        use super::panel::View;
+        let overrides = self.smc_cell_overrides();
+        if let Some(index) = overrides.iter().position(|binding| {
+            binding
+                .as_ref()
+                .is_some_and(|binding| binding.action == Some(action))
+        }) {
+            return Some(format!("PAD BANK+P{}", tui::device_number(index + 1)));
+        }
+        for view in [View::Pads, View::PadEdit] {
+            if let Some((page, slot, _)) = self.panel.cell_for(view, action)
+                && overrides[usize::from(slot - 1)].is_none()
+            {
+                let page = match (view, page) {
+                    (View::PadEdit, _) => "Edit",
+                    (View::Pads, 3) => "Organize",
+                    _ => "Play",
+                };
+                return Some(format!(
+                    "PAD BANK {page} P{}",
+                    tui::device_number(usize::from(slot))
+                ));
+            }
+        }
+        None
     }
 
     /// The SMC-PAD panel cell that `key` runs now, by its printed number and its label (135):
