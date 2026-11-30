@@ -1591,7 +1591,7 @@ fn main() -> std::io::Result<()> {
                         app.rate,
                     );
                     preview_pad_name(&mut view, app.pads.bank, app.pad_naming.as_ref());
-                    if app.screen == Screen::Pads {
+                    if app.screen == Screen::Pads && app.ask.is_none() && !app.help_open {
                         view.edit_key = keys(&keymap, Screen::Pads, &[Action::PadEdit]);
                     }
                     let mut view = app.mark_pads_recording(view, pattern_recording);
@@ -3289,9 +3289,9 @@ fn pads_state(hidden: bool) -> String {
 /// is held, so this line keeps the keys without modifiers.
 fn without_modifiers(mut groups: Vec<tui::HelpGroup>) -> Vec<tui::HelpGroup> {
     for g in &mut groups {
-        // a combo waits for its modifier; a hold hint ("Ctrl J L") has no "+" and stays
-        g.items
-            .retain(|(k, _)| !k.split(' ').any(|t| t.contains('+') && t.len() > 1));
+        g.items.retain(|(k, text)| {
+            text == "help" || !k.split(' ').any(|t| t.contains('+') && t.len() > 1)
+        });
     }
     groups.retain(|g| !g.items.is_empty());
     groups

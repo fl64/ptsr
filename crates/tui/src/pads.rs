@@ -519,18 +519,36 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
     if let Some(sel) = p.pads.get(p.selected) {
         let [panel, _] =
             Layout::vertical([Constraint::Length(PANEL_ROWS), Constraint::Fill(1)]).areas(info);
-        let lines = vec![
-            Line::from(vec![
-                "pad ".fg(DIM),
-                Span::styled(key_tag(sel.key), Style::new().fg(CYAN).bold()),
-                format!("  bank {}", p.bank + 1).fg(DIM),
-                // the closed panel says how to open the edit; the edit has its frame (70)
-                if p.edit.is_none() && !p.edit_key.is_empty() {
-                    format!("   {}: edit", p.edit_key).fg(DIM)
+        let framed = Block::bordered();
+        let text_area = framed.inner(panel);
+        let mut title = Line::from(vec![
+            "pad ".fg(DIM),
+            Span::styled(key_tag(sel.key), Style::new().fg(CYAN).bold()),
+            format!("  bank {}", p.bank + 1).fg(DIM),
+        ]);
+        if p.edit.is_none()
+            && let Some(key) = p
+                .edit_key
+                .split_whitespace()
+                .min_by_key(|key| Span::raw(*key).width())
+        {
+            let cue = format!("{key}: edit").fg(DIM);
+            let width = usize::from(text_area.width);
+            if title.width() + 3 + cue.width() <= width {
+                title.spans.extend(["   ".into(), cue]);
+            } else {
+                let line = if cue.width() <= width {
+                    Line::from(cue)
                 } else {
-                    "".into()
-                },
-            ]),
+                    title.spans.push("   edit ↑".fg(DIM));
+                    Line::from(key.fg(DIM))
+                };
+                let header = Rect::new(text_area.x, panel.y, text_area.width, panel.height.min(1));
+                frame.render_widget(line, header);
+            }
+        }
+        let lines = vec![
+            title,
             // what the next change hits, on top: under the blocks it read as a part of the
             // last one (70); the same word as the help line (68)
             Line::from(vec!["  scope   ".fg(DIM), p.scope.clone().fg(CYAN)]),
@@ -862,8 +880,6 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
         }
         // the edit mode frames the panel and names its page; closed, the frame's place
         // stays empty, so the text does not move when the mode opens
-        let framed = Block::bordered();
-        let text_area = framed.inner(panel);
         if let Some(page) = p.edit {
             // every page named, the current one lit: Tab and I K lead through them; a title
             // wider than the panel drops "EDIT ·", the frame colour still tells the mode (56)

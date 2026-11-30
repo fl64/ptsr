@@ -99,7 +99,7 @@ pub fn help_dropped(groups: &[HelpGroup], width: u16) -> usize {
 /// `key text`, its name beside the first row; a longer group takes more columns under the
 /// same name. Groups that do not fit drop off whole from the end (the screens, then REC).
 pub(super) fn help_lines(groups: &[HelpGroup], width: u16) -> Vec<Line<'static>> {
-    help_lines_at(groups, width, HELP_ROWS as usize)
+    help_block_lines(&help_blocks(groups, width, HELP_ROWS as usize))
 }
 
 pub(super) fn a1_setup_help(help: &super::Help<'_>) -> bool {
@@ -107,19 +107,98 @@ pub(super) fn a1_setup_help(help: &super::Help<'_>) -> bool {
 }
 
 pub(super) fn help_lines_at(groups: &[HelpGroup], width: u16, rows: usize) -> Vec<Line<'static>> {
-    let mut blocks: Vec<Vec<Vec<Span<'static>>>> = groups
+    let mut lines = help_block_lines(&help_blocks(groups, width, rows));
+    keep_help_entry_visible(&mut lines, groups, width, rows);
+    lines
+}
+
+pub(super) fn keep_help_entry_visible(
+    lines: &mut Vec<Line<'static>>,
+    groups: &[HelpGroup],
+    width: u16,
+    rows: usize,
+) {
+    if rows == 0 {
+        return;
+    }
+    let entry = groups
+        .iter()
+        .flat_map(|group| &group.items)
+        .find(|(keys, label)| matches!(label.as_str(), "help" | "marks") && keys != "none");
+    let Some((keys, label)) = entry else {
+        return;
+    };
+    let Some(shortcut) = keys
+        .split_whitespace()
+        .min_by_key(|text| Span::raw(*text).width())
+    else {
+        return;
+    };
+    let already_visible = lines.iter().any(|line| {
+        let mut offset = 0;
+        line.spans.windows(2).any(|pair| {
+            offset += pair[0].width();
+            let cap = pair[0].content.trim();
+            (cap == keys || cap == shortcut)
+                && pair[1].content.trim() == label
+                && offset + Span::raw(label.as_str()).width() <= usize::from(width)
+        })
+    });
+    if already_visible {
+        return;
+    }
+
+    let entry = [key(shortcut), Span::raw(label.clone())];
+    let entry_width = 1 + entry.iter().map(Span::width).sum::<usize>();
+    let width = usize::from(width);
+    if entry_width > width {
+        return;
+    }
+
+    loop {
+        if append_help_entry(lines, &entry, width - entry_width) {
+            return;
+        }
+        let has_columns = lines
+            .iter()
+            .any(|line| line.spans.iter().any(|s| s.content == " │ "));
+        if lines.len() < rows || !has_columns {
+            let line = Line::from(std::iter::once(" ".into()).chain(entry).collect::<Vec<_>>());
+            if lines.len() < rows {
+                lines.push(line);
+            } else if let Some(last) = lines.last_mut() {
+                *last = line;
+            }
+            return;
+        }
+        for line in &mut *lines {
+            if let Some(end) = line.spans.iter().rposition(|span| span.content == " │ ") {
+                line.spans.truncate(end);
+            }
+        }
+    }
+}
+
+type HelpBlock = Vec<Vec<Span<'static>>>;
+
+fn help_blocks(groups: &[HelpGroup], width: u16, rows: usize) -> Vec<HelpBlock> {
+    let mut blocks: Vec<HelpBlock> = groups
         .iter()
         .filter(|g| !g.items.is_empty())
         .map(|g| help_block(g, rows))
         .collect();
-    let block_width = |b: &Vec<Vec<Span>>| b[0].iter().map(|s| s.width()).sum::<usize>();
+    let block_width = |b: &HelpBlock| b[0].iter().map(|s| s.width()).sum::<usize>();
     // the leading space, then " │ " between the groups
-    let total = |bs: &[Vec<Vec<Span>>]| {
+    let total = |bs: &[HelpBlock]| {
         1 + bs.iter().map(block_width).sum::<usize>() + 3 * bs.len().saturating_sub(1)
     };
     while blocks.len() > 1 && total(&blocks) > width as usize {
         blocks.pop();
     }
+    blocks
+}
+
+fn help_block_lines(blocks: &[HelpBlock]) -> Vec<Line<'static>> {
     let used = blocks
         .iter()
         .map(|b| {
@@ -142,6 +221,29 @@ pub(super) fn help_lines_at(groups: &[HelpGroup], width: u16, rows: usize) -> Ve
             Line::from(line)
         })
         .collect()
+}
+
+fn append_help_entry(lines: &mut [Line<'static>], entry: &[Span<'static>], room: usize) -> bool {
+    for line in lines {
+        let Some(end) = line
+            .spans
+            .iter()
+            .rposition(|span| !span.content.trim().is_empty())
+        else {
+            continue;
+        };
+        let used = line.spans[..end].iter().map(Span::width).sum::<usize>()
+            + Span::raw(line.spans[end].content.trim_end()).width();
+        if used <= room {
+            line.spans.truncate(end + 1);
+            let span = &mut line.spans[end];
+            span.content = span.content.trim_end().to_owned().into();
+            line.spans.push(" ".into());
+            line.spans.extend_from_slice(entry);
+            return true;
+        }
+    }
+    false
 }
 
 /// One group as `rows` rows of equal width: the name, then columns of `key text` cells.
