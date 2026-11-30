@@ -191,7 +191,7 @@ fn short_chop_loops_follow_both_edges() {
         "largest step {}",
         max_step(&output)
     );
-    for window in output[..4 * stage].chunks_exact(960) {
+    for window in output[..4 * stage].as_chunks::<960>().0 {
         assert!(peak(window) > 0.08, "sound across edits");
     }
     // At frame 24,960 the last 960-frame turn ends. Later turns use each new span.
