@@ -22,7 +22,7 @@ Each keyboard action that needs no typed text SHALL have a route from the shippe
 
 ### Requirement: Some controller routes use a shared path
 
-Pad banks MAY use the Pads list. Tempo MAY use only Pattern transport. Pad and A1 commands MAY use their screen actions. Assign order MAY use the Chop menu. A Chop trim clear MAY use knobs 5 and 6 turned to the ends. An A1 pass undo MAY use the undo cell. The setup line values MAY use the Pattern knobs. A row clear MAY use `erase` and a hit on the pad of that row. Binding changes SHALL have no controller route.
+Pad banks MAY use the Pads list. Tempo MAY use only Pattern transport. Pad and A1 commands MAY use their screen actions. Assign order MAY use the Chop menu. A Chop trim clear MAY use knobs 5 and 6 turned to the ends. An A1 pass undo MAY use the undo cell. The setup line values MAY use the Pattern knobs. A row clear MAY use `erase` and a hit on the pad of that row. SMC-PAD binding changes SHALL have a route in the fixed editor.
 
 #### Scenario: Trim clear and A1 pass undo have controller routes
 - **WHEN** the reach test checks `chop.region_clear` and `pattern.undo` without their panel cells
@@ -89,7 +89,7 @@ On Pads and Pads edit, `Alt+Left` and `Alt+Right` SHALL select the adjacent pad 
 
 ### Requirement: Input exceptions stay explicit
 
-The only controller-only steps SHALL be PAD BANK selection, its status mark and page navigation within its panel. The only keyboard-only operations SHALL be `pad.rename`, `browser.filter`, a typed new-project name, keymap edits and binding changes. A new project with a date name SHALL have a controller route. `app.quit` SHALL remain unavailable for MIDI learn. No other exception SHALL enter the inventory without an owner decision.
+The controller-only steps SHALL be PAD BANK selection, its status mark, panel page navigation and the fixed SMC-PAD recovery entry. The keyboard-only operations SHALL be pad naming, file filtering, a typed new-project name, keymap edits and binding changes outside the fixed editor. A date-named project SHALL have a controller route. MIDI Learn SHALL NOT offer `app.quit`.
 
 #### Scenario: Text entry keeps its exceptions
 - **WHEN** the reach inventory examines pad naming, file filtering, a typed new-project name, keymap edits and quit
@@ -98,10 +98,10 @@ The only controller-only steps SHALL be PAD BANK selection, its status mark and 
 
 ### Requirement: Binding changes are keyboard-only exceptions
 
-Binding changes SHALL be F10 Learn, learn and forget in F12 MIDI, reset to profile and the SMC-PAD layout update. They SHALL be keyboard only. The controller SHALL select the control to bind or cancel with P1.
+F10 Learn and binding changes in normal F12 MIDI SHALL start and save from the keyboard. The controller SHALL select the control to bind or cancel with P1 on those routes. The fixed editor SHALL give SMC-PAD owners a controller route for binding edits. The recovery question MAY also restore the profile.
 
 #### Scenario: Binding changes are keyboard only
-- **WHEN** the reach inventory examines F10 Learn, learn and forget in F12 MIDI, reset to profile and the SMC-PAD layout update
+- **WHEN** the reach inventory examines F10 Learn and normal F12 MIDI outside the fixed editor
 - **THEN** it marks them as keyboard-only binding changes
 - **AND** no panel view shows learn, learn control or forget control
 
@@ -648,3 +648,55 @@ The SMC-PAD knob strip and Controller Help SHALL show `-` for a knob without a r
 - **WHEN** the owner opens the pattern setup and each screen with an SMC-PAD connected
 - **THEN** every knob without a role shows `-`
 - **AND** no knob shows `swing`
+
+### Requirement: SMC-PAD can restore its map from an idle screen
+
+An idle work screen SHALL show the fixed recovery entry on P4 of the second pad layer. This entry SHALL work before the app reads the owner's bindings or uses the USB hold status. It SHALL open a question without playing a pad, changing the map or leaving the screen. It SHALL NOT override P4 in another mode.
+
+#### Scenario: A saved map cannot remove the recovery entry
+- **WHEN** the owner replaces the command cells and arrows, then presses second-layer P4 on an idle work screen
+- **THEN** the recovery question opens without a pad hit or map change
+- **AND** the entry works when Hold panel is off, on or unavailable
+
+#### Scenario: Other modes keep the meaning of P4
+- **WHEN** the owner presses P4 in a question, picker or Assign
+- **THEN** that mode keeps its existing P4 action and recovery does not open
+
+### Requirement: Recovery requires a separate pad press
+
+The recovery question SHALL accept P1 and P4 from either pad layer of the originating Master. After a release, P4 SHALL restore its profile. P1 SHALL keep the current map. Other devices SHALL NOT answer. The keyboard SHALL still answer. Disconnect SHALL close the question. A failed save SHALL keep the map and question.
+
+#### Scenario: Recovery keeps the map until a new press
+- **WHEN** an owner opens recovery, repeats a press without releasing P4 and sends a second device's answer
+- **THEN** the map and question stay unchanged
+- **AND** a press of P4 after release saves only the SMC-PAD defaults
+- **AND** a separate run with P1 keeps the map and the screen
+
+### Requirement: Recovery opens a map editor without a reset
+
+The recovery question SHALL show P5 Edit in addition to Keep and Reset. P5 from either layer of the originating Master SHALL open Settings MIDI without a map change. P1 or Esc SHALL return to the prior work screen, bank, pad and Pattern position. Back SHALL close Help or a question first. Disconnect of the owner SHALL end the editor and return to the prior screen.
+
+#### Scenario: Recovery opens the editor without resetting bindings
+- **WHEN** an SMC-PAD owner opens recovery from Pattern and presses P5 from the playing layer
+- **THEN** MIDI editor replaces the question and the stored map stays unchanged
+- **AND** P1 returns to the same Pattern position without a map change
+
+### Requirement: Editor navigation does not use the saved map
+
+The editor SHALL show LEFT and RIGHT for rows, P5 for groups and P1 for Back at both supported sizes. These controls SHALL work without USB hold detection or encoders. P5 SHALL open or close a group or the layout review. A held press SHALL NOT repeat. A second Master SHALL NOT operate these controls in the editor. The usual routes outside the editor SHALL stay.
+
+#### Scenario: Fixed editor controls work with remapped arrows and pads
+- **WHEN** the owner opens the editor with reassigned arrows and command pads and turns Hold panel off
+- **THEN** LEFT and RIGHT move one row per press and P5 opens or closes a group
+- **AND** another Master and a held repeat do not move the row
+- **AND** the controls stay visible after PAD BANK release at 80×26 and 120×40
+
+### Requirement: The first project has a complete controller route
+
+With a ready SMC-PAD and an empty projects root, the owner SHALL be able to create a dated project and load a sound. The controller SHALL be able to cut and place a slice, edit a pad and FX, record A1, save, and exit. On the next start, the owner SHALL be able to open the saved project with the second pad layer when Hold panel is off.
+
+#### Scenario: The first project survives a controller-only cycle
+- **WHEN** the owner creates the dated project and loads a file from the controller
+- **AND** the owner assigns a slice, edits a pad and FX, and records A1
+- **THEN** Save and Exit keep the project on disk
+- **AND** a fresh run opens it through the SMC-PAD with the saved values, slice and A1 hits
