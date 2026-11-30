@@ -1131,6 +1131,9 @@ fn fixture(case: Case, now: Instant) -> App {
                 add_pattern_step(&mut app, Mode::PatternStepStraight);
             }
             app.panel.press("SMC-PAD-Master offline", 1);
+            if case.mode == Mode::PatternActionsStep {
+                app.move_panel_page(1);
+            }
         }
         Mode::PatternErasePads => {
             add_pattern_view(&mut app, Mode::PatternViewMultiple);
@@ -1732,14 +1735,12 @@ fn check_frame(case: Case, buffer: &Buffer) {
     }
     match case.mode {
         Mode::PanelMain | Mode::PanelImageOn | Mode::PanelImageOff => {
-            require(" actions │ ·");
-            require("‹ screens");
+            require("‹ Screens  [");
             require("back");
             require("redo");
         }
         Mode::PatternActions => {
-            require("PATTERN");
-            require("/ sounds");
+            require("[Record]");
             require("count-in");
         }
         Mode::PatternActionsStep => {
@@ -1752,7 +1753,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("strength");
         }
         Mode::PanelContext => {
-            require("SCREENS");
+            require("[Screens]");
             require("files");
             require("exit");
             require("redo");
@@ -4439,7 +4440,7 @@ L="none"
                 assert!(app.help_key(&KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
                 assert_eq!(app.screen, screen);
                 let shown = text(render_app(case, &keymap, app, now).1);
-                assert!(shown.contains(" actions │"), "{shown}");
+                assert!(shown.contains("‹ Screens  ["), "{shown}");
             }
             let case = Case {
                 screen: Screen::Pads,
@@ -4482,7 +4483,7 @@ L="none"
         let (_, open) = render_app(case, &keymap, make(), now);
         let shown = text(&open);
         assert!(
-            shown.contains("F5 PATTERN") && shown.contains("PATTERN actions"),
+            shown.contains("F5 PATTERN") && shown.contains("[Record]"),
             "{shown}"
         );
         assert!(!shown.contains("BANKS · pads"), "{shown}");
@@ -4616,16 +4617,16 @@ L="none"
                     let text = rows.join("\n");
                     assert!(!text.contains("PANEL · SMC"), "{screen:?} {size:?} {page}");
                     let shown = if page == 0 {
-                        "SCREENS".to_string()
+                        "[Screens]".to_string()
                     } else {
                         let name = match screen {
-                            Screen::Pads => "PADS",
+                            Screen::Pads => "Play",
                             Screen::Files => "FILES",
-                            Screen::Chop => "CHOP",
+                            Screen::Chop => "Sample",
                             Screen::Fx => "FX",
                             Screen::Settings => "SETTINGS",
                         };
-                        format!("{name} actions")
+                        format!("[{name}]")
                     };
                     assert!(text.contains(&shown), "{screen:?} {size:?} {page}: {shown}");
                     for label in ["back", "undo", "redo"] {
@@ -5031,7 +5032,9 @@ L="none"
                 mode: Mode::PanelMain,
                 size,
             };
-            let rows = drawn_rows(case, fixture(case, now), now);
+            let mut app = fixture(case, now);
+            app.move_panel_page(1);
+            let rows = drawn_rows(case, app, now);
             let all = rows.join("\n");
             if size == (120, 40) {
                 assert!(stacked(&rows, &["play", "range", "to end"]), "{all}");
@@ -5071,7 +5074,7 @@ L="none"
                 .map(|row| row.iter().map(|cell| cell.symbol()).collect())
                 .collect();
             let all = text.join("\n");
-            assert!(all.contains("CHOP EDIT"), "{all}");
+            assert!(all.contains("[Slice]"), "{all}");
             // each two-word label: the first word, and the second word right under it
             for (first, second) in [("join", "left"), ("join", "right")] {
                 let found = text.windows(2).any(|pair| {

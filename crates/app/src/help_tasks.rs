@@ -88,7 +88,7 @@ const PATTERN: [Recipe; 6] = [
             step(
                 "pads = steps or pads = sounds",
                 &[A::PatternPadsMode],
-                "PAD BANK + steps / sounds",
+                "PAD BANK · Steps · steps / sounds",
             ),
         ],
     ),
@@ -538,8 +538,9 @@ impl App {
             .iter()
             .find_map(|&action| self.panel.cell_for(view, action))
         {
-            Some((cell, label)) => format!(
-                "PAD BANK + P{} {label}",
+            Some((page, cell, label)) => format!(
+                "PAD BANK{} + P{} {label}",
+                if page == 2 { " Steps" } else { "" },
                 tui::device_number(usize::from(cell))
             ),
             None => format!("keyboard {keys}"),

@@ -1040,7 +1040,7 @@ impl App {
             .iter()
             .any(|(port, _)| port.contains("SMC-PAD-Master"))
         {
-            let view = self.panel_view();
+            let view = self.panel_action_view();
             rows.push((
                 "SMC-PAD".into(),
                 format!("{} LEFT and RIGHT move its views. View: {}. PLAY starts or continues. With the panel closed, STOP pauses or resets. With the panel open, STOP twice stops all sound.", if self.midi_gestures.smc_pad_bank_opens_panel && self.help_overlay.controller.bank_switch { "Tap PAD BANK to open the panel. Tap it again to play." } else if self.midi_gestures.smc_pad_bank_opens_panel { "Hold PAD BANK to show the panel; a pad hit during the hold runs its cell." } else { "PAD BANK shows the panel on the first second-bank hit." }, if self.panel.page() == 0 { "screens" } else { "actions" }),
@@ -1533,12 +1533,14 @@ impl App {
                 if self.input_sources.last_is_smc() {
                     // Name the shipped cells by their printed pad number (177).
                     let cell = |label: &str| {
-                        (1..=16u8)
-                            .find(|&slot| {
-                                self.panel.label(super::panel::View::Pattern, slot) == Some(label)
-                            })
-                            .map(|slot| {
-                                format!("PAD BANK+P{}", tui::device_number(usize::from(slot)))
+                        self.panel
+                            .label_slot(super::panel::View::Pattern, label)
+                            .map(|(page, slot)| {
+                                let group = if page == 2 { "Steps " } else { "Record " };
+                                format!(
+                                    "PAD BANK {group}P{}",
+                                    tui::device_number(usize::from(slot))
+                                )
                             })
                     };
                     let cells = |pairs: &[(&str, &str)]| {
@@ -2034,6 +2036,16 @@ impl App {
             &self.pads,
             self.pattern_routes_pads_for(recording),
         );
+        if self.panel.visible()
+            && self.panel_input_available()
+            && self.ask.is_none()
+            && self.panel_target().is_none()
+        {
+            view.side.retain(|line| {
+                line != chop::hint_more_slices() && line != chop::hint_put_on_pads()
+            });
+            view.side.push("LEFT RIGHT: panel pages".into());
+        }
         // Only the line and badge use pad positions. Space and M still use the
         // preview position, so observing a pad cannot change transport or edits.
         if preview.is_none()

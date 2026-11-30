@@ -496,6 +496,7 @@ fn the_panel_selects_and_removes_the_second_hit() {
     let next = note("next hit");
     let index = usize::from(slot_of(panel::View::Pattern, "next hit") - 1);
     hold(&mut drive, true);
+    list_button(&mut drive, true);
     assert!(drive.app.panel_snapshot().unwrap().dim[index]);
     cell(&mut drive, next);
     assert_eq!(drive.last_notice().text, "Open Step Edit to select a hit.");
@@ -512,6 +513,7 @@ fn the_panel_selects_and_removes_the_second_hit() {
     );
 
     hold(&mut drive, true);
+    list_button(&mut drive, true);
     assert!(!drive.app.panel_snapshot().unwrap().dim[index]);
     cell(&mut drive, next);
     let chosen = drive.app.pattern_overview(&drive.keymap);
@@ -540,6 +542,7 @@ fn the_panel_selects_and_removes_the_second_hit() {
     );
     assert_eq!(drive.app.pads.pattern.as_ref().unwrap().hits, hits[..1]);
     hold(&mut drive, true);
+    list_button(&mut drive, true);
     cell(&mut drive, panel_note(14));
     assert_eq!(drive.app.pads.pattern.as_ref().unwrap().hits, hits);
 }
