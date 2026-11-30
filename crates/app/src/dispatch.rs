@@ -1875,6 +1875,9 @@ impl App {
             return;
         }
         match ev {
+            midi::Event::SmcBankProfile(active) => {
+                self.help_overlay.controller.bank_switch = active
+            }
             midi::Event::SetupStatus { ready, message } => {
                 self.help_overlay.controller.smc_status = Some((ready, message.clone()));
                 self.post_system_notice(
@@ -2123,6 +2126,7 @@ impl App {
                     self.panel.flash = Some((cell, Instant::now()));
                     let view = self.panel_view();
                     self.panel.sync_view(view);
+                    let view = self.panel_action_view();
                     if self.panel_target_cell(cell) {
                         return;
                     }
@@ -2141,8 +2145,21 @@ impl App {
                     }
                     match choice {
                         super::panel::Choice::Action(action) => {
+                            if self.panel.page() > 0 && cell <= 12 && self.panel_target().is_none()
+                            {
+                                match view {
+                                    super::panel::View::PadEdit | super::panel::View::ChopEdit => {
+                                        self.edit = true
+                                    }
+                                    super::panel::View::Pads | super::panel::View::Chop => {
+                                        self.edit = false
+                                    }
+                                    _ => {}
+                                }
+                            }
                             if action != Action::ScreenSettings || self.screen != Screen::Settings {
                                 self.apply(action);
+                                self.panel.sync_view(self.panel_view());
                             }
                             // A screen hit, even on the current screen, shows its actions.
                             if matches!(
@@ -2918,9 +2935,7 @@ impl App {
             && self.ask.is_none()
             && self.panel_snapshot().is_some_and(|panel| !panel.target)
         {
-            let view = self.panel_view();
-            self.panel.sync_view(view);
-            self.panel.move_view(if next { 1 } else { -1 });
+            self.move_panel_page(if next { 1 } else { -1 });
             return;
         }
         if self.help_open && self.ask.is_none() {
@@ -3090,10 +3105,10 @@ impl App {
                 && self.screen_learn.is_none()
                 && self.learning.is_none()
                 && self.midi_run.is_none()
+                && self.ask.is_none()
+                && self.panel_snapshot().is_some_and(|panel| !panel.target)
             {
-                let view = self.panel_view();
-                self.panel.sync_view(view);
-                self.panel.move_view(steps);
+                self.move_panel_page(steps);
             }
             return;
         }
@@ -3438,6 +3453,22 @@ impl App {
             return false;
         }
         let k = tracked;
+        if self.panel.visible()
+            && self.panel_input_available()
+            && self.ask.is_none()
+            && k.modifiers.is_empty()
+            && matches!(k.code, event::KeyCode::Left | event::KeyCode::Right)
+            && self.panel_snapshot().is_some_and(|panel| !panel.target)
+        {
+            if k.kind != event::KeyEventKind::Release {
+                self.move_panel_page(if k.code == event::KeyCode::Right {
+                    1
+                } else {
+                    -1
+                });
+            }
+            return false;
+        }
         if self.help_key(&k) {
             return false;
         }

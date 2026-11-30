@@ -397,6 +397,8 @@ struct Voice {
     started: u64,
     /// The pad filter of this voice: its state and the settings it glides with.
     filter: filter::VoiceFilter,
+    /// Fade length for the current turn; an edge edit takes effect at the next seam.
+    seam_frames: u32,
     /// Frames left of the fade-in after a loop seam (49).
     fade_in: u32,
     /// A preview that plays as this pad does (50); it is not the pad: a hit on the pad does
@@ -406,6 +408,10 @@ struct Voice {
     audible: bool,
     gate_release: Option<u32>,
     pitch_gate: bool,
+}
+
+fn loop_fade_frames(start: usize, end: usize, maximum: u32) -> u32 {
+    ((end - start) / 2).min(maximum as usize) as u32
 }
 
 /// References returned to the non-audio thread for destruction.
@@ -1433,6 +1439,11 @@ impl Engine {
             rate_step: 0.0,
             glide_left: 0,
             started: self.started,
+            seam_frames: if preview && self.preview_loop.is_some() {
+                loop_fade_frames(pos, end, self.fade_len)
+            } else {
+                self.fade_len
+            },
             fade_in: 0,
             as_pad: None,
             sequenced: false,
@@ -1503,7 +1514,6 @@ impl Engine {
     ) {
         let n = left.len();
         let bus = &mut self.bus[..n];
-        let fade_len = self.fade_len as f32;
         let env_step = self.env_step;
         for v in self.voices.iter_mut() {
             let Some(sound) = &v.sound else {
@@ -1540,7 +1550,7 @@ impl Engine {
                         start: r.start.min(l.len()),
                         end: r.end.min(l.len()),
                     })
-                    .filter(|r| r.end > r.start + 2 * self.fade_len as usize)
+                    .filter(|r| r.end > r.start)
             } else {
                 None
             };
@@ -1558,7 +1568,8 @@ impl Engine {
                         break;
                     };
                     (v.pos, v.pos0, v.end, v.frac) = (r.start, r.start, r.end, 0.0);
-                    v.fade_in = self.fade_len;
+                    v.seam_frames = loop_fade_frames(r.start, r.end, self.fade_len);
+                    v.fade_in = v.seam_frames;
                     v.age = 0;
                     v.env_correction = 0.0;
                     tail = r.end;
@@ -1584,11 +1595,11 @@ impl Engine {
                 }
                 v.age = v.age.saturating_add(1);
                 g *= v.env;
-                if tail - v.pos < self.fade_len as usize {
-                    g *= (tail - v.pos) as f32 / fade_len;
+                if tail - v.pos < v.seam_frames as usize {
+                    g *= (tail - v.pos) as f32 / v.seam_frames as f32;
                 }
                 if v.fade_in > 0 {
-                    g *= 1.0 - v.fade_in as f32 / fade_len;
+                    g *= 1.0 - v.fade_in as f32 / v.seam_frames as f32;
                     v.fade_in -= 1;
                 }
                 if let Some(f) = v.fade {

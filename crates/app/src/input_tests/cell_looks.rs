@@ -452,12 +452,12 @@ fn grey_orange_and_empty_cells_look_different() {
 /// from the SMC-PAD and a key at once; the three lines are drawn in the screen tests.
 #[test]
 fn play_range_shows_its_state() {
-    use panel::View::Chop;
-    let mut drive = reach_drive_from(hold_drive(), Chop, tone());
+    use panel::View::ChopEdit;
+    let mut drive = reach_drive_from(hold_drive(), ChopEdit, tone());
     hold(&mut drive, true);
-    let range = at(Chop, "play range");
+    let range = at(ChopEdit, "play range");
     assert_eq!(looks(&drive).states[range], Some("to end"));
-    cell(&mut drive, panel_note(slot_of(Chop, "play range")));
+    cell(&mut drive, panel_note(slot_of(ChopEdit, "play range")));
     assert_eq!(looks(&drive).states[range], Some("to cut"));
     hold(&mut drive, false);
     drive.tap(KeyCode::Char('o'), M::NONE);
@@ -469,24 +469,24 @@ fn play_range_shows_its_state() {
 /// cell follows its action; the two lines at 80×26 are drawn in the screen tests.
 #[test]
 fn loop_play_shows_its_state_at_80x26() {
-    use panel::View::{Chop, ChopEdit, Files, Pads, Pattern};
-    let mut drive = reach_drive_from(hold_drive(), Chop, tone());
+    use panel::View::{ChopEdit, Files, Pads, Pattern};
+    let mut drive = reach_drive_from(hold_drive(), ChopEdit, tone());
     hold(&mut drive, true);
     for (label, before, after) in [("loop play", "off", "on"), ("cursor step", "even", "hits")] {
         assert_eq!(
-            looks(&drive).states[at(Chop, label)],
+            looks(&drive).states[at(ChopEdit, label)],
             Some(before),
             "{label}"
         );
-        cell(&mut drive, panel_note(slot_of(Chop, label)));
+        cell(&mut drive, panel_note(slot_of(ChopEdit, label)));
         assert_eq!(
-            looks(&drive).states[at(Chop, label)],
+            looks(&drive).states[at(ChopEdit, label)],
             Some(after),
             "{label}"
         );
     }
     assert_eq!(
-        looks(&drive).states[at(Chop, "cut here")],
+        looks(&drive).states[at(ChopEdit, "join right")],
         None,
         "an action has no state"
     );
@@ -513,6 +513,7 @@ fn loop_play_shows_its_state_at_80x26() {
     }
     let mut drive = reach_drive_from(hold_drive(), Pattern, tone());
     hold(&mut drive, true);
+    list_button(&mut drive, true);
     let empty = at(Pattern, "rows");
     assert_eq!(looks(&drive).states[empty], Some("used"));
     cell(&mut drive, panel_note(slot_of(Pattern, "rows")));
@@ -531,10 +532,11 @@ fn loop_play_shows_its_state_at_80x26() {
 #[test]
 fn every_state_cell_shows_one_of_its_states() {
     use panel::View::{Chop, ChopEdit, Files, PadEdit, Pads, Pattern};
-    let table: [(panel::View, &str, &[&str]); 15] = [
-        (Chop, "play range", &["to end", "to cut", "slice"]),
+    let table: [(panel::View, &str, &[&str]); 16] = [
+        (ChopEdit, "play range", &["to end", "to cut", "slice"]),
+        (ChopEdit, "loop play", &["off", "on"]),
         (Chop, "loop play", &["on", "off"]),
-        (Chop, "cursor step", &["even", "hits", "cuts"]),
+        (ChopEdit, "cursor step", &["even", "hits", "cuts"]),
         (ChopEdit, "hear as pad", &["on", "off"]),
         (Pads, "play mode", &["1 shot", "gate"]),
         (Pads, "pitch gate", &["on", "off"]),
@@ -551,16 +553,25 @@ fn every_state_cell_shows_one_of_its_states() {
     for view in [Chop, ChopEdit, Pads, PadEdit, Pattern, Files] {
         let mut drive = reach_drive_from(hold_drive(), view, tone());
         hold(&mut drive, true);
-        let states = looks(&drive).states;
-        let mut expected = [None; 16];
-        for (_, label, listed) in table.iter().filter(|(v, ..)| *v == view) {
-            let state = states[at(view, label)].unwrap_or_else(|| panic!("{label} has a state"));
-            assert!(listed.contains(&state), "{label}: {state}");
-            expected[at(view, label)] = Some(state);
+        for page in 1..=if view == Pattern { 2 } else { 1 } {
+            if page == 2 {
+                list_button(&mut drive, true);
+            }
+            let states = looks(&drive).states;
+            let mut expected = [None; 16];
+            for (_, label, listed) in table.iter().filter(|(v, ..)| *v == view) {
+                if view == Pattern && drive.app.panel.label_slot(view, label).unwrap().0 != page {
+                    continue;
+                }
+                let state =
+                    states[at(view, label)].unwrap_or_else(|| panic!("{label} has a state"));
+                assert!(listed.contains(&state), "{label}: {state}");
+                expected[at(view, label)] = Some(state);
+            }
+            assert_eq!(
+                states, expected,
+                "{view:?}: only the table cells show a state"
+            );
         }
-        assert_eq!(
-            states, expected,
-            "{view:?}: only the table cells show a state"
-        );
     }
 }

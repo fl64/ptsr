@@ -3148,3 +3148,23 @@ Use a disposable projects root with no project. Browse to a folder with a sample
 - [ ] Listen to the loaded sound, the placed slice and the A1 loop before and after reopen. No new repository WAV is necessary.
 - [ ] With a live source, hold RECORD for a microphone take. Release RECORD and place the take. Start an output take with P14 Record output on Pads. Stop it and listen to the take. An offline file load does not test either live source.
 
+## 211 to 213: Preset 3, short loops and panel pages
+
+### 211: Preset 3 on the SMC-PAD
+
+- [ ] Select preset 3. Press and release PAD BANK. Check that the light and the command panel stay on.
+- [ ] With bank B active, open Help. Press Esc and check that the panel returns.
+- [ ] Select a command. Press PAD BANK again. Hit a loaded pad softly, then harder. Check the two levels.
+- [ ] Turn the pad and pattern knobs in both directions. Disconnect and reconnect with bank B active. Check the layer on screen.
+
+### 212: Short Chop loops
+
+- [ ] With the keyboard, open a Chop with two unassigned slices. Press Alt+O and hit the first slice key. Move its end to 1 ms and back. Press Space to stop.
+- [ ] On the SMC-PAD, open Chop and enable Loop. Hit a slice, then move its bounds from 20 ms to 10 ms and 1 ms. Expand the slice. Listen for continuous playback until STOP.
+- [ ] Listen to `renders/212-short-chop-loop.wav`. Listen for the four lengths (20, 10, 1 and 20 ms) and silence after STOP.
+
+### 213: Panel pages
+
+- [ ] On Chop, open the panel. Press RIGHT for Slice. Press P7 to join right and P2 to undo. Press LEFT to return to Sample.
+- [ ] Repeat page navigation with the keyboard arrows. Browse the Pads and Patterns pages. Check the current page name in brackets at 80×26 and 120×40.
+- [ ] On Files, FX and Settings, check the page name. Use LEFT to return to Screens.

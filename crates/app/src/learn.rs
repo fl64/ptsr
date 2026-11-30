@@ -1701,7 +1701,11 @@ impl App {
                 },
                 MidiListRow::SmcPadBank => tui::MidiRow::Action {
                     label: "SMC-PAD PAD BANK".into(),
-                    who: if self.midi_gestures.smc_pad_bank_opens_panel {
+                    who: if self.midi_gestures.smc_pad_bank_opens_panel
+                        && self.help_overlay.controller.bank_switch
+                    {
+                        "Bank panel"
+                    } else if self.midi_gestures.smc_pad_bank_opens_panel {
                         "Hold panel"
                     } else {
                         "Off"
@@ -1893,7 +1897,9 @@ impl App {
         };
         self.result_notice(
             result,
-            if enabled {
+            if enabled && self.help_overlay.controller.bank_switch {
+                "Tap PAD BANK for menu or play"
+            } else if enabled {
                 "Hold PAD BANK to show the panel"
             } else {
                 "PAD BANK shortcut off"

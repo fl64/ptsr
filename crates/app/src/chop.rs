@@ -181,6 +181,8 @@ pub struct Chop {
     pub play: PlayMode,
     /// `Space` loops what `play` picks (49); stepped with `Alt+O`, starts off, not saved.
     pub looping: bool,
+    /// Start cut of a loop started from the unassigned slice grid.
+    loop_pad_cut: Option<u32>,
     /// What the chop screen plays sounds as the pad of the slice (50); `Alt+P`, starts off.
     pub as_pad: bool,
     /// How the arrows walk the cursor: even steps, hit to hit, cut to cut.
@@ -281,6 +283,7 @@ impl Chop {
             cursor: range.start,
             play: PlayMode::default(),
             looping: false,
+            loop_pad_cut: None,
             as_pad: false,
             snap: Snap::Off,
             threshold_db: 0.0,
@@ -329,6 +332,7 @@ impl Chop {
             cursor: 0,
             play: self.play,
             looping: self.looping,
+            loop_pad_cut: None,
             as_pad: self.as_pad,
             snap: self.snap,
             hits: self.hits.clone(),
@@ -2152,7 +2156,11 @@ impl App {
 
     /// Plays slice `slice` of the chop screen.
     pub(super) fn play_slice(&mut self, slice: usize) {
-        let Some(c) = &self.chop else {
+        self.preview_chop_slice(slice, false);
+    }
+
+    fn preview_chop_slice(&mut self, slice: usize, slice_pad: bool) {
+        let Some(c) = self.chop.as_mut() else {
             return;
         };
         if let Some(&region) = c.slices().get(slice) {
@@ -2160,6 +2168,13 @@ impl App {
                 sound: Some(c.sound.clone()),
                 region,
             };
+            let was_pad_loop = c.loop_pad_cut.is_some();
+            c.loop_pad_cut = (slice_pad && c.looping).then(|| c.start_id(slice));
+            if c.loop_pad_cut.is_some() || was_pad_loop {
+                let looped = c.loop_pad_cut.map(|_| region);
+                self.loop_sent = looped;
+                self.send(Command::PreviewLoop { region: looped });
+            }
             let as_pad = self.as_pad_of(slice);
             self.send(Command::PreviewAs { pad: as_pad });
             self.send(cmd);
@@ -2194,7 +2209,7 @@ impl App {
             {
                 let slice = slice_page(c.page, c.slices().len()) * PADS_PER_BANK + pad;
                 if c.select_slice(slice) {
-                    self.play_slice(slice);
+                    self.preview_chop_slice(slice, true);
                 }
                 return None;
             }
@@ -2393,13 +2408,25 @@ impl App {
     /// slice bound or region edge is heard from the next turn on.
     pub(super) fn follow_loop(&mut self) {
         let Some(sent) = self.loop_sent else {
+            if let Some(c) = self.chop.as_mut() {
+                c.loop_pad_cut = None;
+            }
             return;
         };
         let Some(region) = self
             .chop
             .as_ref()
             .filter(|c| c.looping)
-            .map(|c| c.play_region())
+            .map(|c| match c.loop_pad_cut {
+                Some(cut) => {
+                    let slice = c.slice_of(cut);
+                    Region {
+                        start: c.boundary(slice),
+                        end: c.boundary(slice + 1),
+                    }
+                }
+                None => c.play_region(),
+            })
         else {
             return;
         };

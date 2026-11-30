@@ -232,11 +232,22 @@ fn panel_header(panel: &CommandPanel) -> String {
     if panel.target {
         return format!(" PANEL │ {}", panel.view);
     }
-    if panel.page == 0 {
-        " · │ SCREENS │ actions ›".to_string()
-    } else {
-        format!(" ‹ screens │ {} actions │ ·", panel.view)
+    let pages: &[&str] = match panel.view {
+        "CHOP" | "CHOP EDIT" => &["Screens", "Sample", "Slice"],
+        "PADS" | "PAD EDIT" => &["Screens", "Play", "Edit"],
+        "PATTERN" => &["Screens", "Record", "Steps"],
+        _ => &["Screens", panel.view],
+    };
+    let index = panel.page.min(pages.len() - 1);
+    let mut title = String::from(" ");
+    if index > 0 {
+        title.push_str(&format!("‹ {}  ", pages[index - 1]));
     }
+    title.push_str(&format!("[{}]", pages[index]));
+    if let Some(next) = pages.get(index + 1) {
+        title.push_str(&format!("  {next} ›"));
+    }
+    title
 }
 
 pub fn command_panel_area(area: Rect) -> Rect {
@@ -1311,10 +1322,10 @@ mod tests {
                 .skip(usize::from(frame.bank.x))
                 .take(usize::from(frame.bank.width))
                 .collect();
-            assert!(header.contains("‹ screens │ CHOP actions │ ·"), "{header}");
+            assert!(header.contains("‹ Screens  [Sample]  Slice ›"), "{header}");
             assert!(!header.contains('x'), "{width}x{height}: {header}");
             let (rows, screens) = render(&panel(0), width, height);
-            assert!(rows[usize::from(frame.bank.y)].contains("· │ SCREENS │ actions ›"));
+            assert!(rows[usize::from(frame.bank.y)].contains("[Screens]  Sample ›"));
             // The first cell border is cyan for actions and magenta for screens.
             let corner = (frame.grid.x, frame.grid.y);
             assert_eq!(actions.backend().buffer()[corner].fg, CYAN);

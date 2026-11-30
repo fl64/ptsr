@@ -1,6 +1,6 @@
-# SMC-PAD actions (127): one page of up to 12 cells per view. Labels: one meaning each (134).
+# SMC-PAD actions (127): pages of up to 12 cells per view. Labels: one meaning each (134).
 # Cells 1-12 count from the top left, in physical rows: cells 1-4 are device pads 13-16,
-# 5-8 are pads 9-12, 9-12 are pads 5-8. A second page is rejected.
+# 5-8 are pads 9-12, 9-12 are pads 5-8.
 # The order follows how often the owner uses each action (138).
 # The screens view and the bottom row (back, undo, redo, panic) are fixed in the program.
 
@@ -44,18 +44,25 @@ name = "pattern"
 page = 1
 # Device pads: P13–P16 top row, P9–P12, P5–P8 (177). Setup has no cell: the knobs change it.
 cells = [
-  { cell = 1, label = "rows", action = "pattern.overview_empty_toggle" },
   { cell = 2, label = "metro", action = "metronome.toggle" },
   { cell = 3, label = "count-in", display = "count_in" },
-  { cell = 4, label = "next hit", action = "edit.param_next" },
-  { cell = 5, label = "grid -", action = "pattern.view_prev", pair = "grid:lower" },
-  { cell = 6, label = "grid +", action = "pattern.view_next", pair = "grid:upper" },
-  { cell = 7, label = "steps / sounds", action = "pattern.pads_mode" },
   { cell = 8, label = "clear", action = "pattern.clear" },
   { cell = 9, label = "record", action = "pattern.record" },
   { cell = 10, label = "step", action = "pattern.step_edit" },
   { cell = 11, label = "erase", action = "pattern.erase" },
   { cell = 12, label = "tap", action = "transport.tap" },
+]
+
+[[view]]
+name = "pattern"
+page = 2
+cells = [
+  { cell = 1, label = "rows", action = "pattern.overview_empty_toggle" },
+  { cell = 4, label = "next hit", action = "edit.param_next" },
+  { cell = 5, label = "grid -", action = "pattern.view_prev", pair = "grid:lower" },
+  { cell = 6, label = "grid +", action = "pattern.view_next", pair = "grid:upper" },
+  { cell = 7, label = "steps / sounds", action = "pattern.pads_mode" },
+  { cell = 10, label = "step", action = "pattern.step_edit" },
 ]
 
 [[view]]
@@ -75,8 +82,6 @@ page = 1
 cells = [
   { cell = 1, label = "remove all cuts", action = "chop.cuts_clear" },
   { cell = 2, label = "loop play", action = "chop.loop_toggle" },
-  { cell = 3, label = "play range", action = "chop.play_mode" },
-  { cell = 4, label = "cursor step", action = "chop.snap_toggle" },
   { cell = 5, label = "put on pads", action = "chop.assign" },
   { cell = 6, label = "fill pads", action = "chop.commit" },
   { cell = 7, label = "edit slice", action = "chop.edit" },
@@ -91,6 +96,11 @@ cells = [
 name = "chop_edit"
 page = 1
 cells = [
+  { cell = 2, label = "loop play", action = "chop.loop_toggle" },
+  { cell = 3, label = "play range", action = "chop.play_mode" },
+  { cell = 4, label = "cursor step", action = "chop.snap_toggle" },
+  { cell = 5, label = "prev slice", action = "marker.prev" },
+  { cell = 6, label = "next slice", action = "marker.next" },
   { cell = 9, label = "norm", action = "chop.normalize" },
   { cell = 10, label = "join left", action = "marker.delete" },
   { cell = 11, label = "join right", action = "slice.end_delete" },

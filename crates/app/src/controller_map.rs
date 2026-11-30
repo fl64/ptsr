@@ -20,6 +20,7 @@ pub(super) struct State {
     pub last_port: Option<String>,
     /// The latest USB setup result for the measured SMC-PAD profile.
     pub smc_status: Option<(bool, String)>,
+    pub bank_switch: bool,
     pub smc_layout_open: bool,
     pub editor: Option<super::learn::editor::State>,
     pub smc_shift_warned: std::collections::HashMap<String, input_sources::Connection>,
@@ -150,7 +151,10 @@ impl App {
         if action != "panel.cell" {
             return None;
         }
-        let label = self.panel.label(self.panel_view(), cell).unwrap_or("empty");
+        let label = self
+            .panel
+            .label(self.panel_action_view(), cell)
+            .unwrap_or("empty");
         Some(format!(
             "panel cell P{} {label}",
             tui::pads::device_number(usize::from(cell))
@@ -623,7 +627,11 @@ impl App {
                 ])
         .then_some("B1 3–4 slice · 5–6 trim");
         tui::pads::set_smc_words(self.input_sources.last_is_smc());
-        tui::pads::set_smc_fine_hold(ready && self.midi_gestures.smc_pad_bank_opens_panel);
+        tui::pads::set_smc_fine_hold(
+            ready
+                && self.midi_gestures.smc_pad_bank_opens_panel
+                && !self.help_overlay.controller.bank_switch,
+        );
         Some(tui::KnobStrip {
             compact_rhythm: self.screen == input::Screen::Pads
                 && self.source_view.rhythm()
@@ -643,7 +651,9 @@ impl App {
             last_bank: last.map(|last| last.bank),
             last_knob: last.map(|last| last.knob),
             value,
-            idle: if self.smc_panel_hold_available() {
+            idle: if self.smc_panel_hold_available() && self.help_overlay.controller.bank_switch {
+                "PAD BANK menu/play · PLAY play · STOP stop"
+            } else if self.smc_panel_hold_available() {
                 "PAD BANK hold · PLAY play · STOP stop"
             } else {
                 "Pad bank 2 · hit pad for commands"
@@ -717,7 +727,7 @@ impl App {
                 return None;
             }
             // The control row's pad 4 is dim when nothing waits for a yes (134).
-            let view = self.panel_view();
+            let view = self.panel_action_view();
             let label = self.panel.label(view, cell).unwrap_or(if cell == 16 {
                 "-"
             } else {
