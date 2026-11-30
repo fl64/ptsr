@@ -301,7 +301,9 @@ A pattern is the content of a MIDI track clip. Resolution is 960 ppqn. The audio
 - The A1 overview and Step Edit show the same selected time. They show the loop length,
   view grid, and recording quantize. Playback has a separate mark. The Pattern ruler
   shows each recording grid line. During live pad input, it also shows the step for a hit now.
-- In the A1 overview, the keyboard and SMC-PAD can move one step or one bar.
+- In the overview and Step Edit, the keyboard and SMC-PAD can move one step or one bar.
+  The map shows the open page and playback across the whole loop.
+  Tap N to adjust recording settings during Step Edit. Esc returns to the edited step.
   Pad edits use Pads (F2).
 - In Step Edit, select one hit on the current pad and step. Read its number and velocity.
 - Planned: the [pattern track](plans/UI-UX.md#31-pattern-track) makes F5 one Pattern screen.

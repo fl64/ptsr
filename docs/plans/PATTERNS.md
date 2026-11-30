@@ -512,6 +512,11 @@ Goals:
   During live pad input, a diamond shows where a hit at the current playback time would land.
   Step Edit and pad erasure show only the recording grid lines. The destination uses
   the recording strength. If it falls outside the page, the header gives its bar and step.
+- **Loop map:** show the whole pattern and mark the open page and the playback position separately.
+  Keep the selected pad and controls visible at both terminal sizes.
+- **Step Edit settings:** tap N to open Setup. Esc returns to the same pad and step.
+  When a shorter length removes the current step, select the last step of the loop.
+  E1 moves time and E2 selects the row in both views.
 - **Setup line:** bars, tempo, view grid, record quantize and strength, metronome and
   count-in. It is always visible. Count-in stays one bar. The line shows it and does not change it
   (owner decision, 2026-11-27). `N` moves the focus to it: `I` / `K` select, `J` / `L`
