@@ -906,11 +906,11 @@ With the SMC-PAD connected, F1 SHALL show the current panel view and 16 physical
 
 ### Requirement: Panel answers show the active question
 
-A visible question SHALL name the SMC-PAD P7 cancel and P8 confirm paths when the device is connected. The question SHALL retain its current target and keyboard answers. The panel SHALL not advertise PLAY or STOP as confirmation. A controller answer SHALL close the question with its normal success or cancellation notice.
+A visible question SHALL name the SMC-PAD P1 No and P4 Yes paths when the device is connected. The question SHALL retain its current target and keyboard answers. The panel SHALL not advertise PLAY or STOP as confirmation. A controller answer SHALL close the question with its normal success or cancellation notice.
 
 #### Scenario: Question shows both controller answers
 - **WHEN** a replacement question opens while the SMC-PAD is connected and the panel is hidden or visible
-- **THEN** the question shows P7 cancel and P8 confirm beside its keyboard answers
+- **THEN** the question shows P1 No and P4 Yes beside its keyboard answers
 - **AND** a PLAY or STOP tap leaves the question visible with the same target
 
 ### Requirement: Hints follow the last input device

@@ -1276,10 +1276,10 @@ Chop SHALL have `trim silence` on device pad P12. A sound is a sample louder tha
 
 ### Requirement: Remove all cuts
 
-Chop SHALL have `remove all cuts` on device pad P13 and on the Delete key. It SHALL be grey while the chop has no cut. When cuts made by hand would go, a press SHALL ask «Remove N cuts?». P4 is yes and P1 is no. Cuts made by the program SHALL go without a question. After it, the chop SHALL have one slice. Pads linked to the old slices SHALL keep their sound, as after `equal parts`. A notice SHALL say «N cuts removed · P2 undo brings them back».
+Chop SHALL have `Clear cuts` on Sample P8 and on the `Delete` key. It SHALL be grey while the chop has no cut. When cuts made by hand would go, a press SHALL ask «Remove N cuts?». P4 is yes and P1 is no. Cuts made by the program SHALL go without a question. After it, the chop SHALL have one slice. Pads linked to the old slices SHALL keep their sound, as after `equal parts`. A notice SHALL say «N cuts removed · P2 undo brings them back».
 
 #### Scenario: Remove all cuts asks and can be undone
-- **WHEN** the chop has 6 cuts made by hand and the owner presses `remove all cuts` and answers yes
+- **WHEN** the chop has 6 cuts made by hand and the owner presses `Clear cuts` and answers yes
 - **THEN** the chop has one slice and a notice says «6 cuts removed · P2 undo brings them back»
 - **AND** one undo brings back the 6 cuts
 
@@ -1289,7 +1289,7 @@ Chop SHALL have `remove all cuts` on device pad P13 and on the Delete key. It SH
 
 ### Requirement: Fewer hits acts on Chop
 
-`fewer hits` SHALL be a Chop cell on device pad P7, not a slice edit cell. It SHALL act as Shift+H. It SHALL be grey only while the chop is cut by hits at −6 dB. On a chop without a cut by hits it SHALL act as the first Shift+H and cut by hits at −6 dB.
+`fewer hits` SHALL be a Sample cell on device pad P6. It SHALL act as Shift+H. It SHALL be grey only while the chop is cut by hits at −6 dB. On a chop without a cut by hits it SHALL act as the first Shift+H and cut by hits at −6 dB.
 
 #### Scenario: Fewer hits from Chop
 - **WHEN** the chop is cut by hits at −20 dB and the owner presses `fewer hits` on Chop

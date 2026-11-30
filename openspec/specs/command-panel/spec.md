@@ -423,13 +423,13 @@ State cells SHALL follow their logical actions and use the values below. Peak -1
 
 ### Requirement: P6 opens Step Edit on an empty A1
 
-P6 `step` SHALL open and close Step Edit as Enter does. An existing empty A1 SHALL
+On Steps, P5 `Step edit` SHALL open and close Step Edit as Enter does. An existing empty A1 SHALL
 permit Step Edit when no other mode owns input. An absent A1 or an active
-recording pass SHALL make P6 grey. The notice SHALL name the current refusal.
+recording pass SHALL make P5 grey. The notice SHALL name the current refusal.
 A press during count-in SHALL say «wait for the count-in».
 
 #### Scenario: P6 and F7 can add the first A1 step
-- **WHEN** the owner creates an empty A1 and opens Step Edit with P6 or F7
+- **WHEN** the owner creates an empty A1 and opens Step Edit with P5 or F7
 - **THEN** a pad hit adds one step
 - **AND** Undo removes that step
 - **AND** the same entry request with no A1 leaves Step Edit closed
@@ -452,7 +452,7 @@ Both groups SHALL keep the bottom row. A page change SHALL leave the transport a
 #### Scenario: Pattern actions view shows its cells
 - **WHEN** the owner holds PAD BANK on the Pattern screen at 80x26 and 120x40
 - **THEN** the Record page shows recording controls and RIGHT shows the grid and hit controls on Steps
-- **AND** the bottom row shows back, undo, redo and done, and no cell says `A1` or setup
+- **AND** the bottom row shows Close, Undo, Redo and an inactive P4, and no cell says `A1` or setup
 
 #### Scenario: Grid cells share one row
 - **WHEN** the layout check reads the shipped panel file
@@ -471,10 +471,10 @@ Both groups SHALL keep the bottom row. A page change SHALL leave the transport a
 
 ### Requirement: Pattern cells act as their keys
 
-`step` SHALL open and close Step Edit as Enter does.
+`Step edit` SHALL open and close Step Edit as Enter does.
 `steps / sounds` SHALL switch the pads mode as Tab does, only in Step Edit. Outside Step Edit, that cell SHALL be grey.
 `grid -` and `grid +` SHALL change the view as H and Y do.
-`record`, `erase`, `clear`, `tap`, `metro` and `rows` SHALL run pattern record, erasure, clear, tap tempo, the metronome and the all-rows switch.
+`Record`, `Erase hits`, `Clear pat.`, `Tap tempo`, `metro` and `Rows` SHALL run pattern record, erasure, clear, tap tempo, the metronome and the all-rows switch.
 
 #### Scenario: Pattern cells match the keyboard
 - **WHEN** separate runs press each Pattern cell through raw MIDI and its key on the Pattern screen
@@ -496,11 +496,11 @@ The factory Record page SHALL show the fixed one-bar count-in beside its header.
 
 ### Requirement: Settings Choose shows its availability
 
-The Settings action panel and Controller Help SHALL dim P5 Choose on Audio and Input. On these tabs, a press of Choose SHALL explain why there is no choice without changing the tab, row or value. The Choose actions on MIDI and Paths SHALL stay the same.
+The Settings action panel and Controller Help SHALL dim P5 Selected row on Audio and Input. On these tabs, a press of Selected row SHALL explain why there is no choice without changing the tab, row or value. The Selected row actions on MIDI and Paths SHALL stay the same.
 
 #### Scenario: Settings Choose is dim on Audio and Input
 - **WHEN** the owner opens the action panel on Audio and Input and presses P5 on each tab
-- **THEN** Choose is dim in the action panel and in Controller Help
+- **THEN** Selected row is dim in the action panel and in Controller Help
 - **AND** each press shows why there is no choice and leaves the tab, row and value unchanged
 - **AND** P5 still opens the selected folder picker on Paths
 
