@@ -18,3 +18,4 @@ Every screen SHALL reserve a fixed 3-row bottom help band. The content above it 
 - **WHEN** normal keyboard help shows at 80x26 or 120x40 and the group for Help does not fit
 - **THEN** the footer shows one complete effective Help key
 - **AND** a replacement key appears in place of the old key, and no shortcut appears when Help has no key
+- **AND** the keyboard cue fits the rows beside the connected SMC-PAD strip

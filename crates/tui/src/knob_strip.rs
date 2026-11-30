@@ -1,4 +1,6 @@
-use super::{BG, BRIGHT, CYAN, DIM, Feedback, HELP_ROWS, Help, MAGENTA, MARK, PANEL, Screen, TEXT};
+use super::{
+    BG, BRIGHT, CYAN, DIM, Feedback, HELP_ROWS, Help, HelpGroup, MAGENTA, MARK, PANEL, Screen, TEXT,
+};
 use super::{Block, Frame, Line, Paragraph, Rect, Span, Style, Stylize, clip_label};
 
 /// Physical SMC-PAD knob roles, in bank and knob order.
@@ -58,7 +60,7 @@ pub(super) fn draw_help(
     area: Rect,
     help: &Help,
     feedback: &Feedback,
-    rows: Vec<Line<'_>>,
+    rows: Vec<Line<'static>>,
     compact: bool,
 ) {
     if let Some(learn) = help.learn {
@@ -106,14 +108,20 @@ pub(super) fn draw_help(
                 },
             );
         } else {
-            draw_strip(frame, Rect { height, ..area }, strip, rows);
+            draw_strip(frame, Rect { height, ..area }, strip, help.groups, rows);
         }
     } else {
         frame.render_widget(Paragraph::new(rows), area);
     }
 }
 
-fn draw_strip(frame: &mut Frame, area: Rect, strip: &KnobStrip, rows: Vec<Line<'_>>) {
+fn draw_strip(
+    frame: &mut Frame,
+    area: Rect,
+    strip: &KnobStrip,
+    groups: &[HelpGroup],
+    mut rows: Vec<Line<'static>>,
+) {
     let left = Rect::new(area.x, area.y, STRIP_WIDTH, area.height);
     let right = Rect::new(left.right(), area.y, area.width - left.width, area.height);
     let pairs: &[&[usize]] = if area.height == HELP_ROWS {
@@ -183,7 +191,9 @@ fn draw_strip(frame: &mut Frame, area: Rect, strip: &KnobStrip, rows: Vec<Line<'
         None => help.push(Line::from(strip.idle).fg(DIM)),
     }
     let remaining = usize::from(right.height).saturating_sub(help.len());
-    help.extend(rows.into_iter().take(remaining));
+    rows.truncate(remaining);
+    super::help::keep_help_entry_visible(&mut rows, groups, right.width, remaining);
+    help.extend(rows);
     frame.render_widget(Paragraph::new(help), right);
 }
 
@@ -297,7 +307,7 @@ mod tests {
         };
         for width in [80, 120] {
             let mut term = Terminal::new(TestBackend::new(width, HELP_ROWS + 1)).unwrap();
-            term.draw(|frame| draw_strip(frame, frame.area(), &strip, Vec::new()))
+            term.draw(|frame| draw_strip(frame, frame.area(), &strip, &[], Vec::new()))
                 .unwrap();
             let buffer = term.backend().buffer();
             let row = |y: u16| -> String { (0..width).map(|x| buffer[(x, y)].symbol()).collect() };

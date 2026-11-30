@@ -1427,7 +1427,9 @@ fn render_app_layers(
             || app.pads.hit_at[abs].is_some_and(|at| now.saturating_duration_since(at) < HIT_FLASH);
     }
     preview_pad_name(&mut pads, app.pads.bank, app.pad_naming.as_ref());
-    pads.edit_key = keys(keymap, Screen::Pads, &[Action::PadEdit]);
+    if app.ask.is_none() && !app.help_open {
+        pads.edit_key = keys(keymap, Screen::Pads, &[Action::PadEdit]);
+    }
     let mut pads = app.mark_pads_recording(pads, pattern_recording);
     pads.bank_pattern = app.bank_pattern();
     if app.screen == Screen::Pads {
@@ -3716,6 +3718,122 @@ L="none"
             .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Scenario "The Help entry survives a dropped group" (screen-help).
+    #[test]
+    fn the_help_entry_survives_a_dropped_group() {
+        for (binding, expected) in [
+            ("", Some("F1")),
+            ("F1 = 'none'\nF9 = 'help.toggle'", Some("F9")),
+            (
+                "F1 = 'none'\n'Ctrl+Shift+F9' = 'help.toggle'",
+                Some("Ctrl+Shift+F9"),
+            ),
+            ("F1 = 'none'", None),
+        ] {
+            let (mut keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+            assert!(
+                keymap
+                    .overlay(&format!("[global]\n{binding}"))
+                    .unwrap()
+                    .is_empty()
+            );
+            keymap
+                .overlay("[screens.pads]\nEnter = 'none'\n'Ctrl+Shift+Backspace' = 'pad.edit'")
+                .unwrap();
+            for size in SIZES {
+                for (screen, mode) in Screen::ALL
+                    .into_iter()
+                    .map(|screen| (screen, Mode::Normal))
+                    .chain([(Screen::Pads, Mode::PatternOverviewStraight)])
+                {
+                    let case = Case { screen, size, mode };
+                    let now = Instant::now();
+                    for connected in [false, true] {
+                        let mut app = fixture(case, now);
+                        if connected {
+                            fixture_smc_knob_strip(&mut app, now);
+                        }
+                        let text = screen_text(case, &keymap, app, now);
+                        for key in ["F1", "F9", "Ctrl+Shift+F9"] {
+                            let visible = text.lines().any(|line| {
+                                let words: Vec<_> = line.split_whitespace().collect();
+                                words.windows(2).any(|pair| {
+                                    pair[0] == key && matches!(pair[1], "help" | "marks")
+                                })
+                            });
+                            assert_eq!(
+                                visible,
+                                expected == Some(key),
+                                "{}: {key}, controller connected: {connected}\n{text}",
+                                case.name()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Scenario "Pad Edit entry shows a complete effective key" (pad-playback).
+    #[test]
+    fn pad_edit_entry_shows_a_complete_effective_key() {
+        for (binding, expected) in [
+            ("", Some("Enter")),
+            ("Enter = 'none'\nF8 = 'pad.edit'", Some("F8")),
+            (
+                "Enter = 'none'\n'Ctrl+Shift+Backspace' = 'pad.edit'",
+                Some("Ctrl+Shift+Bksp"),
+            ),
+            (
+                "Enter = 'none'\n'Ctrl+Alt+Shift+Enter' = 'pad.edit'",
+                Some("Ctrl+Alt+Shift+Enter"),
+            ),
+            ("Enter = 'none'", None),
+        ] {
+            let (mut keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+            assert!(
+                keymap
+                    .overlay(&format!("[screens.pads]\n{binding}"))
+                    .unwrap()
+                    .is_empty()
+            );
+            for size in SIZES {
+                let case = Case {
+                    screen: Screen::Pads,
+                    size,
+                    mode: Mode::Normal,
+                };
+                let now = Instant::now();
+                let text = screen_text(case, &keymap, fixture(case, now), now);
+                let rows: Vec<_> = text.lines().collect();
+                let title = rows
+                    .iter()
+                    .position(|row| row.contains("pad 1  bank 1"))
+                    .unwrap();
+                let panel_header = rows[title - 1..=title].join("\n");
+                if let Some(key) = expected {
+                    assert!(
+                        panel_header.contains(key) && panel_header.contains("edit"),
+                        "{panel_header}"
+                    );
+                } else {
+                    assert!(!panel_header.contains("edit"), "{panel_header}");
+                }
+            }
+        }
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        for size in SIZES {
+            let case = Case {
+                screen: Screen::Pads,
+                size,
+                mode: Mode::Question,
+            };
+            let now = Instant::now();
+            let text = screen_text(case, &keymap, fixture(case, now), now);
+            assert!(!text.contains(": edit"), "{text}");
+        }
     }
 
     /// Scenario "Pattern strip distinguishes subdivisions and event density".
