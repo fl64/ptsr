@@ -7,10 +7,10 @@ Provide SMC-PAD commands through the second pad bank while the first bank contin
 
 ### Requirement: SMC-PAD second bank opens a command panel
 
-With PAD BANK hold off, Master SHALL map 16 second-bank notes to panel cells in physical rows. An owner binding MAY replace a cell outside a question. The first bound press SHALL reveal the hidden panel except for P1 on A1 during count-in. P1 SHALL cancel it and keep the panel hidden. Later presses SHALL run one visible cell. Releases SHALL run no cell. A first-bank press SHALL hide the panel and keep its pad action and release. With the shortcut on, the hold SHALL control the panel.
+With Hold panel off, the Master port SHALL map 16 second-bank notes to physical panel cells. An owner binding MAY replace a cell outside a question, except for P4 recovery on an idle screen. The first bound press SHALL reveal the hidden panel. P1 SHALL cancel A1 count-in before reveal. Later presses SHALL run one visible cell. Releases SHALL run no cell. A first-bank press SHALL hide the panel and keep its pad action and release. With Hold panel on, the hold SHALL control the panel.
 
 #### Scenario: First second-bank hit only reveals the panel
-- **WHEN** the owner starts transport and sends a second-bank press and release with the shipped panel binding while the panel is hidden
+- **WHEN** the owner starts transport and sends a second-bank press and release of a non-recovery cell while the panel is hidden
 - **THEN** the panel appears in the pad-grid area and no cell action runs
 - **AND** transport and sounding voices continue without a new hit or stop
 
@@ -174,7 +174,7 @@ The shipped actions SHALL match the table. A dash is an empty cell.
 
 ### Requirement: Visible questions answer with pads 1 and 4
 
-While a question is visible, device pad 1 SHALL cancel and device pad 4 SHALL confirm on press except for binding questions. A binding question SHALL show the keyboard confirm and give device pad 1 to cancel. This SHALL apply with owner bindings and a hidden panel. Both pads SHALL answer from either note bank without a hold. Other pads SHALL stay silent. PLAY and STOP SHALL never answer and MAY keep their transport roles. A release SHALL NOT answer. Keyboard answers SHALL keep their rules.
+Device P1 cancels and P4 confirms a visible question, except for normal MIDI binding edits. Those edits SHALL accept only keyboard confirmation. SMC-PAD recovery SHALL accept answers only from its Master or the keyboard. Pad answers SHALL work from either layer without a hold and with owner bindings. A release, another pad, PLAY or STOP SHALL NOT answer. Other pads SHALL stay silent. PLAY and STOP MAY keep their transport roles. Keyboard answers SHALL keep their rules.
 
 #### Scenario: Pad 1 and pad 4 answer a visible question on the first hit
 - **WHEN** a question accepts controller confirmation and the owner presses pad 1 or 4 from a hidden panel in separate runs
@@ -478,3 +478,13 @@ The count-in SHALL stay one bar.
 - **WHEN** the owner presses `count-in` on the Pattern screen while the transport is stopped and while a pass runs
 - **THEN** the cell shows «count-in» and «1 bar» in dim before and after the press
 - **AND** no setting, pass, history entry or notice changes
+
+### Requirement: Settings Choose shows its availability
+
+The Settings action panel and Controller Help SHALL dim P5 Choose on Audio and Input. On these tabs, a press of Choose SHALL explain why there is no choice without changing the tab, row or value. The Choose actions on MIDI and Paths SHALL stay the same.
+
+#### Scenario: Settings Choose is dim on Audio and Input
+- **WHEN** the owner opens the action panel on Audio and Input and presses P5 on each tab
+- **THEN** Choose is dim in the action panel and in Controller Help
+- **AND** each press shows why there is no choice and leaves the tab, row and value unchanged
+- **AND** P5 still opens the selected folder picker on Paths
