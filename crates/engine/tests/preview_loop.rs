@@ -134,3 +134,77 @@ fn move_a_bound_while_it_loops() {
         "the second turn plays to its old end"
     );
 }
+
+#[test]
+fn start_a_short_chop_loop() {
+    let sound = Arc::new(Sample::mono(vec![0.4; 1024]));
+    for length in [1, 2, 47, 48, 479, 480, 481] {
+        let region = slice(1024 - length, 1024);
+        let mut events = looping(&sound, region);
+        events.push(at(
+            4096,
+            Command::Preview {
+                sound: None,
+                region,
+            },
+        ));
+        let output = run(5120, events);
+        assert_eq!(first_non_finite(&output), None);
+        for turn in output[..4096].chunks_exact(length).skip(1) {
+            assert!(peak(turn) >= 0.39, "{length} frames must sound each turn");
+            if length > 1 {
+                assert_eq!(turn[0], 0.0, "the seam is on time");
+            }
+        }
+        assert_eq!(peak(&output[4608..]), 0.0);
+    }
+}
+
+#[test]
+fn short_chop_loops_follow_both_edges() {
+    let sound = tone();
+    let long = slice(1200, 2160);
+    let medium = slice(1200, 1680);
+    let short = slice(1632, 1680);
+    let mut events = looping(&sound, long);
+    let stage = 24_576;
+    for (index, region) in [medium, short, long].into_iter().enumerate() {
+        events.push(at(
+            (index + 1) * stage,
+            Command::PreviewLoop {
+                region: Some(region),
+            },
+        ));
+    }
+    events.push(at(
+        4 * stage,
+        Command::Preview {
+            sound: None,
+            region: long,
+        },
+    ));
+    let output = run(4 * stage + 4096, events);
+    assert_eq!(first_non_finite(&output), None);
+    assert!(peak(&output) < 1.0);
+    assert!(
+        max_step(&output) < 0.04,
+        "largest step {}",
+        max_step(&output)
+    );
+    for window in output[..4 * stage].chunks_exact(960) {
+        assert!(peak(window) > 0.08, "sound across edits");
+    }
+    // At frame 24,960 the last 960-frame turn ends. Later turns use each new span.
+    let mut seam = 960;
+    while seam < 4 * stage {
+        assert_eq!(output[seam], 0.0, "seam at {seam}");
+        seam += match seam / stage {
+            0 | 3 => 960,
+            1 => 480,
+            _ => 48,
+        };
+    }
+    assert_eq!(peak(&output[4 * stage + 1024..]), 0.0);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../renders/212-short-chop-loop.wav");
+    write_wav(&path, SR, &output, &output).unwrap();
+}
