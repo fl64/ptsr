@@ -265,3 +265,57 @@ fn undo_brings_back_the_replaced_pads() {
         assert!(before == [0, 1, 16, 17].map(|abs| drive.app.pads.snapshot(abs)));
     }
 }
+
+#[test]
+fn loop_a_slice_from_its_pad() {
+    for source in [Source::Keyboard, Source::Button] {
+        let mut drive = hold_drive();
+        let mut samples = vec![0.4; 960];
+        samples[480..].fill(-0.4);
+        drive.prepare_chop(Arc::new(Sample::mono(samples)), 2);
+        for looping in [true, false] {
+            match source {
+                Source::Keyboard => {
+                    drive.tap(KeyCode::Char('o'), M::ALT);
+                }
+                _ => {
+                    press_cell(&mut drive, 2);
+                }
+            }
+            assert_eq!(drive.app.chop.as_ref().unwrap().looping, looping);
+            hit_key(&mut drive, source);
+            let output = drive.render_blocks(16).0;
+            assert!(output[..480].iter().any(|&s| s > 0.2));
+            if looping {
+                assert!(output[1024..].iter().any(|&s| s > 0.2));
+                assert!(
+                    output.iter().all(|&s| s >= 0.0),
+                    "only the first slice plays"
+                );
+                match source {
+                    Source::Keyboard => {
+                        drive.tap(KeyCode::Char('j'), M::ALT);
+                    }
+                    _ => {
+                        turn(&mut drive, 33, 63);
+                    }
+                }
+                let slice = drive.app.chop.as_ref().unwrap().slices()[0];
+                assert!(slice.end < 480);
+                assert_eq!(drive.app.loop_sent, Some(slice));
+                match source {
+                    Source::Keyboard => {
+                        drive.tap(KeyCode::Char(' '), M::NONE);
+                    }
+                    _ => {
+                        stop_at(&mut drive, SMC, Instant::now(), 127);
+                    }
+                }
+                drive.render_blocks(4);
+                assert!(drive.app.playhead().is_none());
+            } else {
+                assert!(output[1024..].iter().all(|&s| s == 0.0));
+            }
+        }
+    }
+}
