@@ -23,7 +23,7 @@ fn open_picker(drive: &mut Drive) {
         .unwrap()
         .labels
         .iter()
-        .position(|label| label.as_deref() == Some("open"))
+        .position(|label| label.as_deref() == Some("project"))
         .expect("open in the screens view");
     cell(drive, panel_note(u8::try_from(open + 1).unwrap()));
     assert!(drive.app.project_picker.is_some());

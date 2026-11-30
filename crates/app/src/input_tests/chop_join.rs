@@ -22,7 +22,7 @@ fn join(drive: &mut Drive, source: Source, right: bool) {
         _ => {
             hold(drive, true);
             if !drive.app.edit {
-                cell(drive, panel_note(slot_of(panel::View::Chop, "edit slice")));
+                drive.tap(KeyCode::Enter, M::NONE);
             }
             let (left, right_slot) = (
                 slot_of(panel::View::ChopEdit, "join left"),
@@ -73,10 +73,7 @@ fn the_first_slice_has_no_left_neighbour() {
         let mut drive = join_drive(4, 0);
         if matches!(source, Source::Button) {
             hold(&mut drive, true);
-            cell(
-                &mut drive,
-                panel_note(slot_of(panel::View::Chop, "edit slice")),
-            );
+            drive.tap(KeyCode::Enter, M::NONE);
             let dim = drive.app.panel_snapshot().unwrap().dim;
             assert!(dim[9] && !dim[10], "join left dim, join right lit");
             hold(&mut drive, false);
@@ -105,10 +102,7 @@ fn one_slice_has_nothing_to_join() {
         let mut drive = join_drive(1, 0);
         if matches!(source, Source::Button) {
             hold(&mut drive, true);
-            cell(
-                &mut drive,
-                panel_note(slot_of(panel::View::Chop, "edit slice")),
-            );
+            drive.tap(KeyCode::Enter, M::NONE);
             let dim = drive.app.panel_snapshot().unwrap().dim;
             assert!(dim[9] && dim[10], "both join cells dim");
             hold(&mut drive, false);

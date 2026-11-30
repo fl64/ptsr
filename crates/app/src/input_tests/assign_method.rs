@@ -20,19 +20,16 @@ fn assigning() -> Drive {
     let mut drive = hold_drive();
     drive.prepare_chop(Arc::new(Sample::mono(vec![0.2; 48_000])), 5);
     hold(&mut drive, true);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Chop, "put on pads")),
-    );
+    labelled_press(&mut drive, panel::View::Chop, "by hand");
     hold(&mut drive, false);
     assert!(matches!(drive.app.plan, Some(chop::Plan::ByHand(_))));
     drive
 }
 
 fn method_label(drive: &Drive) -> String {
-    drive.app.panel_snapshot().unwrap().labels[3]
-        .clone()
-        .unwrap_or_default()
+    let panel = drive.app.panel_snapshot().unwrap();
+    let selected = panel.current.iter().position(|&current| current).unwrap();
+    panel.labels[selected].clone().unwrap()
 }
 
 fn linked(drive: &Drive) -> usize {
@@ -47,7 +44,7 @@ fn assign_shows_its_method() {
     let mut drive = assigning();
     hold(&mut drive, true);
     assert_eq!(method_label(&drive), "by hand");
-    cell(&mut drive, panel_note(4));
+    cell(&mut drive, panel_note(2));
     assert!(matches!(drive.app.plan, Some(chop::Plan::InOrder(None))));
     assert_eq!(method_label(&drive), "in order");
 }
@@ -57,7 +54,7 @@ fn assign_shows_its_method() {
 fn apply_waits_for_the_start_pad() {
     let mut drive = assigning();
     hold(&mut drive, true);
-    cell(&mut drive, panel_note(4)); // In order.
+    cell(&mut drive, panel_note(2)); // In order.
     assert!(drive.app.panel_snapshot().unwrap().dim[15], "apply is grey");
     cell(&mut drive, panel_note(16));
     hold(&mut drive, false);
@@ -75,7 +72,7 @@ fn a_switch_with_placed_slices_asks() {
     hit(&mut drive, 2);
     assert_eq!(drive.app.placed_slices(), 2);
     hold(&mut drive, true);
-    cell(&mut drive, panel_note(4));
+    cell(&mut drive, panel_note(2));
     assert!(
         matches!(drive.app.plan, Some(chop::Plan::ByHand(_))),
         "asks first"
@@ -126,7 +123,7 @@ fn enter_before_the_start_pad_places_nothing() {
 fn enter_after_the_start_pad_applies_the_plan() {
     let mut drive = assigning();
     hold(&mut drive, true);
-    cell(&mut drive, panel_note(4)); // In order.
+    cell(&mut drive, panel_note(2)); // In order.
     hold(&mut drive, false);
     hit(&mut drive, 9);
     drive.tap(KeyCode::Enter, M::NONE);

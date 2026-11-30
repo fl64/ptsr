@@ -1390,7 +1390,7 @@ fn chop_pad_line_keeps_transport_and_edits_unchanged() {
                 .iter()
                 .any(|cmd| matches!(cmd, Command::PadPress { .. }))
         );
-        // Existing cuts must be at least 10 ms apart; let the preview pass that gap.
+        // Let the preview pass the cut while the edit cursor stays on it.
         drive.render_blocks(8);
         assert_eq!(
             displayed_pad_frame(&drive),
@@ -1398,16 +1398,19 @@ fn chop_pad_line_keeps_transport_and_edits_unchanged() {
             "Space line keeps priority"
         );
         let preview_at = drive.app.playhead().unwrap();
+        let cuts = drive.app.chop.as_ref().unwrap().markers.clone();
         drive.tap(KeyCode::Char('m'), M::NONE);
+        assert_eq!(drive.app.chop.as_ref().unwrap().markers, cuts);
+        assert_eq!(drive.app.chop.as_ref().unwrap().cursor, cursor);
         assert!(
-            drive
+            !drive
                 .app
                 .chop
                 .as_ref()
                 .unwrap()
                 .markers
                 .contains(&preview_at),
-            "Space cut keeps its old rule"
+            "preview playback must not select a cut position"
         );
         let stop = drive.tap(KeyCode::Char(' '), M::NONE);
         assert!(

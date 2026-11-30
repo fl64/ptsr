@@ -64,19 +64,30 @@ fn pattern_actions_view_shows_its_cells() {
     list_button(&mut drive, true);
     let steps = drive.app.panel_snapshot().unwrap().labels;
     let record_labels = [
-        "", "metro", "count-in", "", "", "", "", "clear", "record", "step", "erase", "tap",
+        "",
+        "",
+        "",
+        "clear pat.",
+        "tap tempo",
+        "metro",
+        "",
+        "",
+        "record",
+        "erase hits",
+        "",
+        "",
     ];
     let step_labels = [
-        "rows",
+        "",
         "",
         "",
         "next hit",
         "grid -",
         "grid +",
+        "rows",
+        "",
+        "step edit",
         "steps / sounds",
-        "",
-        "",
-        "step",
         "",
         "",
     ];
@@ -259,10 +270,7 @@ fn keyboard_setup_keeps_the_controller_step_and_row_roles() {
 fn knob_2_selects_the_row_in_step_edit() {
     let mut drive = two_rows();
     hold(&mut drive, true);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "step")),
-    );
+    labelled_press(&mut drive, panel::View::Pattern, "step edit");
     hold(&mut drive, false);
     assert!(drive.app.pattern_view.edit);
     let cursor = drive.app.pattern_view.cursor_cell;
@@ -297,18 +305,26 @@ fn knob_2_selects_the_row_in_step_edit() {
 #[test]
 fn count_in_cell_shows_one_bar_and_does_nothing() {
     let mut drive = two_rows();
-    let slot = slot_of(panel::View::Pattern, "count-in");
+    let files = TransitionFiles::new();
+    let path = files.0.join("panel.toml");
+    std::fs::write(
+        &path,
+        "[[view]]\nname='pattern'\npage=1\ncells=[{cell=3,label='count-in',display='count_in'}]\n",
+    )
+    .unwrap();
+    drive.app.panel = panel::State::load(path.to_str().unwrap());
+    let slot = 3;
     let index = usize::from(slot - 1);
     hold(&mut drive, true);
     let before = drive.app.panel_snapshot().unwrap();
-    assert_eq!(before.states[index], Some("1 bar"));
+    assert_eq!(before.states[index].as_deref(), Some("1 bar"));
     assert!(before.dim[index]);
     let notices = drive.app.notices.history().len();
     let pattern = drive.app.pads.pattern.clone();
     let history = drive.app.history.len();
     cell(&mut drive, panel_note(slot));
     let after = drive.app.panel_snapshot().unwrap();
-    assert_eq!(after.states[index], Some("1 bar"));
+    assert_eq!(after.states[index].as_deref(), Some("1 bar"));
     assert!(after.dim[index]);
     assert_eq!(drive.app.notices.history().len(), notices, "no notice");
     assert_eq!(drive.app.pads.pattern, pattern);
@@ -369,10 +385,7 @@ fn knob_strip_names_the_pattern_roles_in_plain_words() {
         ]
     );
     hold(&mut drive, true);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "step")),
-    );
+    labelled_press(&mut drive, panel::View::Pattern, "step edit");
     hold(&mut drive, false);
     assert_eq!(roles(&drive)[0], "step");
     assert!(roles(&drive).iter().all(|role| *role != "STEP"));
@@ -464,10 +477,7 @@ fn steps_and_sounds_waits_for_step_edit() {
     );
     hold(&mut drive, true);
     list_button(&mut drive, true);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "step")),
-    );
+    labelled_press(&mut drive, panel::View::Pattern, "step edit");
     assert!(drive.app.pattern_view.edit);
     assert!(!drive.app.panel_snapshot().unwrap().dim[index]);
     cell(&mut drive, panel_note(slot));
@@ -568,7 +578,7 @@ fn six_pattern_routes_take_the_counted_presses() {
     let step_cell = |drive: &mut Drive, presses: &mut u32| {
         *presses += 2;
         hold(drive, true);
-        cell(drive, panel_note(slot_of(panel::View::Pattern, "step")));
+        labelled_press(drive, panel::View::Pattern, "step edit");
         hold(drive, false);
     };
     let back = |drive: &mut Drive, presses: &mut u32| {
@@ -595,7 +605,7 @@ fn six_pattern_routes_take_the_counted_presses() {
     hold(&mut smc, true);
     presses += 1;
     for _ in 0..2 {
-        cell(&mut smc, panel_note(slot_of(panel::View::Pattern, "tap")));
+        labelled_press(&mut smc, panel::View::Pattern, "tap tempo");
         presses += 1;
     }
     hold(&mut smc, false);
@@ -607,10 +617,7 @@ fn six_pattern_routes_take_the_counted_presses() {
 fn pattern_help_follows_the_last_input_device() {
     let mut drive = two_rows();
     hold(&mut drive, true);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Pattern, "step")),
-    );
+    labelled_press(&mut drive, panel::View::Pattern, "step edit");
     hold(&mut drive, false);
     turn(&mut drive, 31, 65);
     let shown = |drive: &Drive| {

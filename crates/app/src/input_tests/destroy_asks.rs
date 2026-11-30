@@ -43,7 +43,7 @@ fn hand_cuts(sound: Arc<Sample>, n: usize) -> Drive {
 
 fn press(drive: &mut Drive, view: panel::View, label: &str) {
     hold(drive, true);
-    cell(drive, panel_note(slot_of(view, label)));
+    labelled_press(drive, view, label);
 }
 
 fn answer(drive: &mut Drive, yes: bool) {
@@ -160,17 +160,20 @@ fn destructive_cells_are_orange() {
         "equal parts",
         "cut by hits",
         "fewer hits",
-        "remove all cuts",
+        "clear cuts",
         "trim silence",
     ] {
         let at = usize::from(slot_of(panel::View::Chop, label) - 1);
         assert!(panel.warn[at], "{label} is orange");
     }
-    assert!(!panel.warn[usize::from(slot_of(panel::View::Chop, "cut here") - 1)]);
+    panel_page(&mut drive, 2);
+    let panel = drive.app.panel_snapshot().unwrap();
+    assert!(!panel.warn[usize::from(slot_of(panel::View::ChopEdit, "cut here") - 1)]);
     hold(&mut drive, false);
     drive.app.goto(Screen::Pads);
     drive.frame();
     hold(&mut drive, true);
+    panel_page(&mut drive, 3);
     let panel = drive.app.panel_snapshot().unwrap();
     assert!(panel.warn[usize::from(slot_of(panel::View::Pads, "clear pad") - 1)]);
 }
@@ -181,12 +184,9 @@ fn remove_all_cuts_without_cuts_is_grey() {
     let mut drive = hold_drive();
     drive.prepare_chop(tone(), 1);
     hold(&mut drive, true);
-    let at = usize::from(slot_of(panel::View::Chop, "remove all cuts") - 1);
+    let at = usize::from(slot_of(panel::View::Chop, "clear cuts") - 1);
     assert!(drive.app.panel_snapshot().unwrap().dim[at]);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Chop, "remove all cuts")),
-    );
+    labelled_press(&mut drive, panel::View::Chop, "clear cuts");
     assert_eq!(drive.last_notice().text, "no cuts to remove");
 }
 
@@ -195,7 +195,7 @@ fn remove_all_cuts_without_cuts_is_grey() {
 fn remove_all_cuts_asks_and_can_be_undone() {
     let mut drive = hand_cuts(tone(), 6);
     let cuts = markers(&drive);
-    press(&mut drive, panel::View::Chop, "remove all cuts");
+    press(&mut drive, panel::View::Chop, "clear cuts");
     assert_eq!(question(&drive), "Remove 6 cuts? P2 undo brings them back.");
     answer(&mut drive, true);
     assert_eq!(drive.app.chop.as_ref().unwrap().slices().len(), 1);
@@ -267,10 +267,7 @@ fn trim_silence_without_silence_is_grey() {
     hold(&mut drive, true);
     let at = usize::from(slot_of(panel::View::Chop, "trim silence") - 1);
     assert!(drive.app.panel_snapshot().unwrap().dim[at]);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Chop, "trim silence")),
-    );
+    labelled_press(&mut drive, panel::View::Chop, "trim silence");
     assert_eq!(drive.last_notice().text, "no silence to trim");
 }
 
@@ -296,10 +293,7 @@ fn fewer_hits_at_6_db_is_grey() {
     hold(&mut drive, true);
     let at = usize::from(slot_of(panel::View::Chop, "fewer hits") - 1);
     assert!(drive.app.panel_snapshot().unwrap().dim[at]);
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Chop, "fewer hits")),
-    );
+    labelled_press(&mut drive, panel::View::Chop, "fewer hits");
     assert_eq!(drive.last_notice().text, "by hits stays at -6 dB");
 }
 

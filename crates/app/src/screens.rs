@@ -1736,7 +1736,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
     match case.mode {
         Mode::PanelMain | Mode::PanelImageOn | Mode::PanelImageOff => {
             require("‹ Screens  [");
-            require("back");
+            require("close");
             require("redo");
         }
         Mode::PatternActions => {
@@ -1761,9 +1761,11 @@ fn check_frame(case: Case, buffer: &Buffer) {
         Mode::PanelTargets => {
             require("hit a pad");
             require("cancel");
-            require("menu");
             if case.screen == Screen::Chop {
+                require("redo");
                 require("apply");
+            } else {
+                require("menu");
             }
         }
         Mode::PanelQuestion => {
@@ -4629,7 +4631,7 @@ L="none"
                         format!("[{name}]")
                     };
                     assert!(text.contains(&shown), "{screen:?} {size:?} {page}: {shown}");
-                    for label in ["back", "undo", "redo"] {
+                    for label in ["close", "undo", "redo"] {
                         assert!(text.contains(label), "{screen:?} {size:?} {page}: {label}");
                     }
                     let first = match (page, screen) {
@@ -4637,8 +4639,8 @@ L="none"
                         (1, Screen::Pads) => "pitch",
                         (1, Screen::Files) => "take",
                         (1, Screen::Chop) => "cut",
-                        (1, Screen::Settings) => "choose",
-                        _ => "back",
+                        (1, Screen::Settings) => "selected",
+                        _ => "close",
                     };
                     assert!(text.contains(first), "{screen:?} {size:?} {page}: {first}");
                 }
@@ -5020,7 +5022,9 @@ L="none"
                 mode: Mode::PanelMain,
                 size,
             };
-            let rows = drawn_rows(case, fixture(case, now), now);
+            let mut app = fixture(case, now);
+            app.move_panel_page(2);
+            let rows = drawn_rows(case, app, now);
             let all = rows.join("\n");
             assert!(
                 stacked(&rows, &["copy", "pad"]),
@@ -5038,10 +5042,10 @@ L="none"
             let all = rows.join("\n");
             if size == (120, 40) {
                 assert!(stacked(&rows, &["play", "range", "to end"]), "{all}");
-                assert!(stacked(&rows, &["loop", "play", "off"]), "{all}");
+                assert!(stacked(&rows, &["loop", "off"]), "{all}");
             } else {
                 assert!(stacked(&rows, &["play range", "to end"]), "{all}");
-                assert!(stacked(&rows, &["loop play", "off"]), "{all}");
+                assert!(stacked(&rows, &["loop", "off"]), "{all}");
             }
         }
     }

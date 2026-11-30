@@ -80,14 +80,19 @@ impl App {
                 format!("● REC MIC 0:{seconds:02} · stop: {stop}")
             });
         }
+        let menu_back = || self.panel_target_return_hint();
         if self.screen == input::Screen::Chop
             && let (Some(plan), Some(chop)) = (&self.plan, &self.chop)
         {
             let controls = if !smc {
-                "Enter apply · Esc cancel"
+                if self.panel.target_menu.is_some() {
+                    "Esc back to targets"
+                } else {
+                    "Enter apply · Esc cancel"
+                }
             } else if self.panel.visible() {
                 if self.panel.target_menu.is_some() {
-                    "P1 back to targets"
+                    menu_back()
                 } else {
                     "P4 apply · P1 cancel"
                 }
@@ -100,10 +105,14 @@ impl App {
         }
         let place = |what: String| {
             let cancel = if !smc {
-                "Esc cancel"
+                if self.panel.target_menu.is_some() {
+                    "Esc back to targets"
+                } else {
+                    "Esc cancel"
+                }
             } else if self.panel.visible() {
                 if self.panel.target_menu.is_some() {
-                    "P1 back to targets"
+                    menu_back()
                 } else {
                     "P1 cancel"
                 }

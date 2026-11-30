@@ -18,10 +18,10 @@ fn setup_keeps_settings_open_on_a_second_selection() {
     for selection in 0..2 {
         hold(&mut drive, true);
         list_button(&mut drive, false);
-        assert_eq!(looks(&drive).labels[6].as_deref(), Some("setup"));
-        cell(&mut drive, panel_note(7));
+        assert_eq!(looks(&drive).labels[4].as_deref(), Some("settings"));
+        cell(&mut drive, panel_note(5));
         assert_eq!(drive.app.screen, Screen::Settings);
-        assert_eq!(looks(&drive).labels[8].as_deref(), Some("choose"));
+        assert_eq!(looks(&drive).labels[8].as_deref(), Some("selected row"));
         hold(&mut drive, false);
         if selection == 0 {
             for _ in 0..3 {
@@ -42,12 +42,12 @@ fn settings_choose_is_dim_on_audio_and_input() {
         let files = TransitionFiles::new();
         let mut drive = hold_drive();
         drive.app.paths.projects = files.0.clone();
-        screens_cell(&mut drive, 7);
+        screens_cell(&mut drive, 5);
         assert_eq!(drive.app.screen, Screen::Settings);
-        let slot = slot_of(Settings, "choose");
+        let slot = slot_of(Settings, "selected row");
         let check_help = |drive: &mut Drive, unavailable| {
             drive.app.resize_help(width, height);
-            screens_cell(drive, 8);
+            screens_cell(drive, 6);
             let keys = full_help(&drive.keymap, drive.app.screen, true);
             drive.app.prepare_key_help(&drive.keymap, &keys, None);
             let view = drive.app.help_overlay.controller_view.as_ref().unwrap();
@@ -61,8 +61,9 @@ fn settings_choose_is_dim_on_audio_and_input() {
                 .find(|c| c.name == "PB5")
                 .unwrap();
             assert_eq!(choose.free, unavailable);
+            assert!(choose.label.contains("selected"), "{}", choose.label);
             let screen = f1_message_screen(drive, width, height).join("\n");
-            assert!(screen.contains("choose"), "{screen}");
+            assert!(screen.contains("[select"), "{screen}");
             exit_by_hold(drive);
         };
         for (tab, notice) in [
@@ -73,7 +74,7 @@ fn settings_choose_is_dim_on_audio_and_input() {
             let panel = looks(&drive);
             assert_eq!(
                 panel.labels[usize::from(slot - 1)].as_deref(),
-                Some("choose")
+                Some("selected row")
             );
             assert!(panel.dim[usize::from(slot - 1)]);
             let row = drive.app.settings_row;
@@ -103,7 +104,7 @@ fn settings_choose_is_dim_on_audio_and_input() {
         hold(&mut drive, false);
         list_button(&mut drive, true);
         check_help(&mut drive, false);
-        labelled_cell(&mut drive, Settings, "choose");
+        labelled_cell(&mut drive, Settings, "selected row");
         assert_eq!(drive.app.path_picker.as_ref().unwrap().at, files.0);
         exit_by_hold(&mut drive);
         assert!(drive.app.path_picker.is_none());
@@ -135,29 +136,35 @@ fn tone() -> Arc<Sample> {
 /// Scenario "Pad cells on an empty pad are grey" (command-panel).
 #[test]
 fn pad_cells_on_an_empty_pad_are_grey() {
-    use panel::View::Pads;
+    use panel::View::{PadEdit, Pads};
     let mut drive = hold_drive();
-    hold(&mut drive, true);
-    let panel = looks(&drive);
-    for label in ["copy pad", "chop pad", "clear pad"] {
-        assert!(panel.dim[at(Pads, label)], "{label} is grey");
-    }
-    assert!(!panel.dim[at(Pads, "edit pad")], "edit pad acts");
-    cell(&mut drive, panel_note(slot_of(Pads, "copy pad")));
-    assert_eq!(
-        drive.last_notice().text,
-        "Copy what? This pad holds nothing."
-    );
-    assert!(drive.app.copy_in_hand.is_none(), "nothing is in hand");
-    cell(&mut drive, panel_note(slot_of(Pads, "clear pad")));
-    assert_eq!(drive.last_notice().text, "the pad is empty");
-    hold(&mut drive, false);
-    drive.load_pad(0, tone(), "kick");
-    drive.frame();
-    hold(&mut drive, true);
-    let panel = looks(&drive);
-    for label in ["copy pad", "chop pad", "clear pad"] {
-        assert!(!panel.dim[at(Pads, label)], "{label} acts on a sound");
+    for loaded in [false, true] {
+        if loaded {
+            drive.load_pad(0, tone(), "kick");
+            drive.frame();
+        }
+        hold(&mut drive, true);
+        for (view, label, page) in [
+            (Pads, "copy pad", 3),
+            (PadEdit, "chop pad", 2),
+            (Pads, "clear pad", 3),
+        ] {
+            panel_page(&mut drive, page);
+            assert_eq!(looks(&drive).dim[at(view, label)], !loaded, "{label}");
+        }
+        panel_page(&mut drive, 2);
+        assert!(!looks(&drive).dim[at(PadEdit, "tone")]);
+        if !loaded {
+            labelled_press(&mut drive, Pads, "copy pad");
+            assert_eq!(
+                drive.last_notice().text,
+                "Copy what? This pad holds nothing."
+            );
+            assert!(drive.app.copy_in_hand.is_none());
+            labelled_press(&mut drive, Pads, "clear pad");
+            assert_eq!(drive.last_notice().text, "the pad is empty");
+        }
+        hold(&mut drive, false);
     }
 }
 
@@ -187,7 +194,7 @@ fn load_to_pad_on_a_folder_is_grey() {
         assert!(panel.dim[at(Files, label)], "{label} is grey on a folder");
     }
     let dir = drive.app.browser.dir.clone();
-    cell(&mut drive, panel_note(slot_of(Files, "load to pad")));
+    labelled_press(&mut drive, Files, "load to pad");
     assert_eq!(drive.last_notice().text, "RIGHT opens the folder");
     assert_eq!(drive.app.browser.dir, dir, "the folder stays closed");
     assert_eq!(drive.app.screen, Screen::Files);
@@ -229,8 +236,8 @@ fn erase_hits_during_the_count_in_is_grey() {
     drive.app.pattern_view.overview = true;
     drive.frame();
     hold(&mut drive, true);
-    assert!(!looks(&drive).dim[at(Pattern, "erase")], "A1 has hits");
-    cell(&mut drive, panel_note(slot_of(Pattern, "record")));
+    assert!(!looks(&drive).dim[at(Pattern, "erase hits")], "A1 has hits");
+    labelled_press(&mut drive, Pattern, "record");
     let mut count_in = false;
     for _ in 0..64 {
         drive.app.flush_audio();
@@ -248,12 +255,13 @@ fn erase_hits_during_the_count_in_is_grey() {
     assert!(count_in, "the count-in runs");
     hold(&mut drive, true);
     let panel = looks(&drive);
-    assert!(panel.dim[at(Pattern, "erase")]);
-    assert!(panel.dim[at(Pattern, "step")]);
-    cell(&mut drive, panel_note(slot_of(Pattern, "erase")));
+    assert!(panel.dim[at(Pattern, "erase hits")]);
+    panel_page(&mut drive, 2);
+    assert!(looks(&drive).dim[at(Pattern, "step edit")]);
+    labelled_press(&mut drive, Pattern, "erase hits");
     assert_eq!(drive.last_notice().text, "wait for the count-in");
     assert!(!drive.app.erase_pads);
-    cell(&mut drive, panel_note(slot_of(Pattern, "step")));
+    labelled_press(&mut drive, Pattern, "step edit");
     assert_eq!(drive.last_notice().text, "wait for the count-in");
     assert!(!drive.app.pattern_view.edit);
 }
@@ -269,7 +277,7 @@ fn p6_and_f7_can_add_the_first_a1_step() {
             if keyboard {
                 drive.tap(KeyCode::F(7), M::NONE);
             } else {
-                labelled_cell(drive, Pattern, "step");
+                labelled_cell(drive, Pattern, "step edit");
             }
         };
         assert!(drive.app.pads.pattern.is_none());
@@ -281,7 +289,7 @@ fn p6_and_f7_can_add_the_first_a1_step() {
         drive.tap(KeyCode::Char('n'), M::ALT);
         assert!(drive.app.pads.pattern.as_ref().unwrap().hits.is_empty());
         hold(&mut drive, true);
-        assert!(!looks(&drive).dim[at(Pattern, "step")]);
+        assert!(!looks(&drive).dim[at(Pattern, "step edit")]);
         hold(&mut drive, false);
         toggle(&mut drive);
         assert!(drive.app.pattern_view.edit);
@@ -357,7 +365,7 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
             drive.tap(KeyCode::Enter, M::NONE);
             drive.tap(KeyCode::Char('1'), M::NONE)
         } else {
-            labelled_cell(&mut drive, Pattern, "step");
+            labelled_cell(&mut drive, Pattern, "step edit");
             cell(&mut drive, 48)
         };
         assert!(drive.app.pattern_view.edit);
@@ -413,10 +421,7 @@ fn undo_with_nothing_to_undo_is_grey() {
     assert!(looks(&drive).dim[13], "nothing to undo on a fresh chop");
     cell(&mut drive, 53);
     assert_eq!(drive.last_notice().text, "nothing to undo");
-    cell(
-        &mut drive,
-        panel_note(slot_of(panel::View::Chop, "equal parts")),
-    );
+    labelled_press(&mut drive, panel::View::Chop, "equal parts");
     assert!(!looks(&drive).dim[13], "a cut by parts can be undone");
 }
 
@@ -427,6 +432,7 @@ fn grey_orange_and_empty_cells_look_different() {
     use panel::View::{Chop, PadEdit, Pads};
     let mut drive = hold_drive();
     hold(&mut drive, true);
+    panel_page(&mut drive, 3);
     let panel = looks(&drive);
     assert!(panel.dim[at(Pads, "copy pad")] && panel.warn[at(Pads, "clear pad")]);
     let mut drive = reach_drive_from(hold_drive(), PadEdit, tone());
@@ -443,8 +449,10 @@ fn grey_orange_and_empty_cells_look_different() {
     for label in ["equal parts", "cut by hits", "fewer hits"] {
         assert!(panel.warn[at(Chop, label)], "{label} is orange");
     }
-    for label in ["cut here", "loop play", "put on pads"] {
-        assert!(!panel.warn[at(Chop, label)], "{label} keeps its colour");
+    assert!(!panel.warn[at(Chop, "by hand")]);
+    panel_page(&mut drive, 2);
+    for label in ["cut here", "loop"] {
+        assert!(!looks(&drive).warn[at(panel::View::ChopEdit, label)]);
     }
 }
 
@@ -456,13 +464,13 @@ fn play_range_shows_its_state() {
     let mut drive = reach_drive_from(hold_drive(), ChopEdit, tone());
     hold(&mut drive, true);
     let range = at(ChopEdit, "play range");
-    assert_eq!(looks(&drive).states[range], Some("to end"));
-    cell(&mut drive, panel_note(slot_of(ChopEdit, "play range")));
-    assert_eq!(looks(&drive).states[range], Some("to cut"));
+    assert_eq!(looks(&drive).states[range].as_deref(), Some("to end"));
+    labelled_press(&mut drive, ChopEdit, "play range");
+    assert_eq!(looks(&drive).states[range].as_deref(), Some("to cut"));
     hold(&mut drive, false);
     drive.tap(KeyCode::Char('o'), M::NONE);
     hold(&mut drive, true);
-    assert_eq!(looks(&drive).states[range], Some("slice"));
+    assert_eq!(looks(&drive).states[range].as_deref(), Some("slice"));
 }
 
 /// Scenario "Loop play shows its state at 80×26" (command-panel): the state of each state
@@ -472,15 +480,15 @@ fn loop_play_shows_its_state_at_80x26() {
     use panel::View::{ChopEdit, Files, Pads, Pattern};
     let mut drive = reach_drive_from(hold_drive(), ChopEdit, tone());
     hold(&mut drive, true);
-    for (label, before, after) in [("loop play", "off", "on"), ("cursor step", "even", "hits")] {
+    for (label, before, after) in [("loop", "off", "on"), ("cursor step", "even", "hits")] {
         assert_eq!(
-            looks(&drive).states[at(ChopEdit, label)],
+            looks(&drive).states[at(ChopEdit, label)].as_deref(),
             Some(before),
             "{label}"
         );
         cell(&mut drive, panel_note(slot_of(ChopEdit, label)));
         assert_eq!(
-            looks(&drive).states[at(ChopEdit, label)],
+            looks(&drive).states[at(ChopEdit, label)].as_deref(),
             Some(after),
             "{label}"
         );
@@ -493,9 +501,9 @@ fn loop_play_shows_its_state_at_80x26() {
     let mut drive = reach_drive_from(hold_drive(), ChopEdit, tone());
     hold(&mut drive, true);
     let as_pad = at(ChopEdit, "hear as pad");
-    assert_eq!(looks(&drive).states[as_pad], Some("off"));
-    cell(&mut drive, panel_note(slot_of(ChopEdit, "hear as pad")));
-    assert_eq!(looks(&drive).states[as_pad], Some("on"));
+    assert_eq!(looks(&drive).states[as_pad].as_deref(), Some("off"));
+    labelled_press(&mut drive, ChopEdit, "hear as pad");
+    assert_eq!(looks(&drive).states[as_pad].as_deref(), Some("on"));
     let mut drive = reach_drive_from(hold_drive(), Pads, tone());
     hold(&mut drive, true);
     for (label, states) in [
@@ -503,11 +511,14 @@ fn loop_play_shows_its_state_at_80x26() {
         ("pitch gate", ["on", "off"]),
         ("mark pad", ["off", "on"]),
     ] {
-        let before = looks(&drive).states[at(Pads, label)].expect(label);
+        panel_page(&mut drive, if label == "mark pad" { 3 } else { 1 });
+        let before = looks(&drive).states[at(Pads, label)].clone().expect(label);
         cell(&mut drive, panel_note(slot_of(Pads, label)));
-        let after = looks(&drive).states[at(Pads, label)].expect(label);
+        let after = looks(&drive).states[at(Pads, label)].clone().expect(label);
         assert!(
-            before != after && states.contains(&before) && states.contains(&after),
+            before != after
+                && states.contains(&before.as_str())
+                && states.contains(&after.as_str()),
             "{label}: {before} -> {after}"
         );
     }
@@ -515,14 +526,14 @@ fn loop_play_shows_its_state_at_80x26() {
     hold(&mut drive, true);
     list_button(&mut drive, true);
     let empty = at(Pattern, "rows");
-    assert_eq!(looks(&drive).states[empty], Some("used"));
-    cell(&mut drive, panel_note(slot_of(Pattern, "rows")));
-    assert_eq!(looks(&drive).states[empty], Some("all"));
+    assert_eq!(looks(&drive).states[empty].as_deref(), Some("used"));
+    labelled_press(&mut drive, Pattern, "rows");
+    assert_eq!(looks(&drive).states[empty].as_deref(), Some("all"));
     let mut drive = reach_drive_from(hold_drive(), Files, tone());
     hold(&mut drive, true);
-    let listen = at(Files, "listen file");
-    let on = looks(&drive).states[listen];
-    cell(&mut drive, panel_note(slot_of(Files, "listen file")));
+    let listen = at(Files, "listen");
+    let on = looks(&drive).states[listen].clone();
+    labelled_press(&mut drive, Files, "listen");
     assert_ne!(looks(&drive).states[listen], on, "listen file turns");
     assert!(looks(&drive).states[at(Files, "star folder")].is_some());
 }
@@ -531,47 +542,55 @@ fn loop_play_shows_its_state_at_80x26() {
 /// table shows a listed state, and the other cells of the view show none.
 #[test]
 fn every_state_cell_shows_one_of_its_states() {
-    use panel::View::{Chop, ChopEdit, Files, PadEdit, Pads, Pattern};
-    let table: [(panel::View, &str, &[&str]); 16] = [
-        (ChopEdit, "play range", &["to end", "to cut", "slice"]),
-        (ChopEdit, "loop play", &["off", "on"]),
-        (Chop, "loop play", &["on", "off"]),
-        (ChopEdit, "cursor step", &["even", "hits", "cuts"]),
-        (ChopEdit, "hear as pad", &["on", "off"]),
-        (Pads, "play mode", &["1 shot", "gate"]),
-        (Pads, "pitch gate", &["on", "off"]),
-        (Pads, "mark pad", &["on", "off"]),
-        (Pads, "strip view", &["Sound", "Rhythm"]),
-        (PadEdit, "play mode", &["1 shot", "gate"]),
-        (PadEdit, "pitch gate", &["on", "off"]),
-        (PadEdit, "pin sample", &["on", "off"]),
-        (Pattern, "rows", &["all", "used"]),
-        (Pattern, "count-in", &["1 bar"]),
-        (Files, "listen file", &["on", "off"]),
-        (Files, "star folder", &["on", "off"]),
+    use panel::View::{Chop, ChopEdit, Files, Fx, PadEdit, Pads, Pattern};
+    let on_off: &[&str] = &["on", "off"];
+    let table: &[(&str, &[&str])] = &[
+        ("play range", &["to end", "to cut", "slice"]),
+        ("loop", on_off),
+        ("hear as pad", on_off),
+        ("pitch gate", on_off),
+        ("mark pad", on_off),
+        ("pin wave", on_off),
+        ("listen", on_off),
+        ("star folder", on_off),
+        ("rec mic", on_off),
+        ("rec output", on_off),
+        ("metro", on_off),
+        ("mute return", on_off),
+        ("erase hits", on_off),
+        ("steps / sounds", &["steps", "sounds"]),
+        ("record", &["off", "count-in", "recording", "finishing"]),
+        ("pad grid", on_off),
+        ("cursor step", &["even", "hits", "cuts"]),
+        ("play mode", &["1 shot", "gate"]),
+        ("wave view", &["Sound", "Rhythm"]),
+        ("rows", &["all", "used"]),
     ];
-    for view in [Chop, ChopEdit, Pads, PadEdit, Pattern, Files] {
+    for view in [Chop, ChopEdit, Pads, PadEdit, Pattern, Files, Fx] {
         let mut drive = reach_drive_from(hold_drive(), view, tone());
         hold(&mut drive, true);
-        for page in 1..=if view == Pattern { 2 } else { 1 } {
-            if page == 2 {
-                list_button(&mut drive, true);
-            }
-            let states = looks(&drive).states;
-            let mut expected = [None; 16];
-            for (_, label, listed) in table.iter().filter(|(v, ..)| *v == view) {
-                if view == Pattern && drive.app.panel.label_slot(view, label).unwrap().0 != page {
-                    continue;
+        let pages: &[usize] = match view {
+            Pads => &[1, 3],
+            PadEdit | ChopEdit => &[2],
+            Pattern => &[1, 2],
+            _ => &[1],
+        };
+        for &page in pages {
+            panel_page(&mut drive, page);
+            let panel = looks(&drive);
+            for (label, state) in panel.labels.iter().zip(&panel.states) {
+                let label = label.as_deref().unwrap_or("");
+                if label == "peak -1 dB" {
+                    assert_eq!(state.as_deref(), Some("1 pad"));
+                } else if let Some((_, values)) = table.iter().find(|(name, _)| *name == label) {
+                    let state = state
+                        .as_deref()
+                        .unwrap_or_else(|| panic!("{label} needs a state"));
+                    assert!(values.contains(&state), "{label}: {state}");
+                } else {
+                    assert!(state.is_none(), "{label}: no state");
                 }
-                let state =
-                    states[at(view, label)].unwrap_or_else(|| panic!("{label} has a state"));
-                assert!(listed.contains(&state), "{label}: {state}");
-                expected[at(view, label)] = Some(state);
             }
-            assert_eq!(
-                states, expected,
-                "{view:?}: only the table cells show a state"
-            );
         }
     }
 }

@@ -18,7 +18,7 @@ impl App {
         let why = |text: &str| Some(Grey::Why(text.into()));
         let abs = self.pads.selected_abs();
         match (view, action) {
-            (View::PadEdit, Action::PadsSourcePin) => {
+            (View::Pads | View::PadEdit, Action::PadsSourcePin) => {
                 (!self.source_pin_available()).then(|| Grey::Why("select a loaded sample".into()))
             }
             (_, Action::Undo) => (!self.undo_waits()).then(|| Grey::Why("nothing to undo".into())),
@@ -30,7 +30,7 @@ impl App {
             (View::Pads, Action::PadTake) => self
                 .swap_source_refusal(abs)
                 .map(|reason| Grey::Why(reason.into())),
-            (View::Pads, Action::ScreenChop) => {
+            (View::Pads | View::PadEdit, Action::ScreenChop) => {
                 self.pads.sound[abs].is_none().then_some(Grey::Itself)
             }
             (View::Pads, Action::PadClear) if self.pads.marked.is_empty() => {
@@ -83,13 +83,12 @@ impl App {
                     }
                 }
             }
-            (View::Chop, Action::ChopCommit) if self.apply_waits() => {
-                why("hit the start pad first")
-            }
-            (View::Chop, Action::ChopCut) => {
+            (View::Chop, Action::ChopCommit) => self
+                .plan_apply_refusal()
+                .map(|(_, text)| Grey::Why(text.into())),
+            (View::Chop | View::ChopEdit, Action::ChopCut) => {
                 let c = self.chop.as_ref()?;
-                c.cut_refusal(self.playhead().unwrap_or(c.cursor))
-                    .map(|text| Grey::Why(text.into()))
+                c.cut_refusal(c.cursor).map(|text| Grey::Why(text.into()))
             }
             (View::Chop, Action::ChopCutsClear) => self
                 .chop
@@ -105,6 +104,10 @@ impl App {
             (View::Chop, Action::ChopHitsBack) => {
                 self.chop.as_ref()?.hits_back_refusal().map(Grey::Why)
             }
+            (_, Action::ChopNormalize) if self.screen == Screen::Pads => self
+                .normalization_pads()
+                .is_empty()
+                .then(|| Grey::Why("select a loaded slice pad".into())),
             (View::ChopEdit, Action::ChopNormalize) => self
                 .slice_pads()
                 .is_empty()
@@ -172,6 +175,29 @@ impl App {
         let on = |on: bool| Some(if on { "on" } else { "off" });
         let abs = self.pads.selected_abs();
         match action {
+            Action::MetronomeToggle => on(self.transport.metronome),
+            Action::FxMute => on(self.pads.fx[self.fx_slot].return_muted),
+            Action::PatternErase => on(self.erase_pads || self.pattern_erasing()),
+            Action::PatternPadsMode => Some(if self.pattern_view.pads_steps {
+                "steps"
+            } else {
+                "sounds"
+            }),
+            Action::PatternRecord => {
+                Some(match self.pattern_record_state().map(|state| state.phase) {
+                    Some(engine::capture::Phase::CountIn) => "count-in",
+                    Some(engine::capture::Phase::Recording) => "recording",
+                    Some(engine::capture::Phase::Finishing) => "finishing",
+                    _ => "off",
+                })
+            }
+            Action::RecordMic(_) => on(self
+                .recording
+                .is_some_and(|(source, _)| source == audio::SOURCE_MIC)),
+            Action::RecordOutputToggle => on(self
+                .recording
+                .is_some_and(|(source, _)| source == audio::SOURCE_OUTPUT)),
+            Action::PadsToggle => on(!self.ui.hide_pads),
             Action::PadsStripToggle => Some(self.source_view.view_name()),
             Action::PadsSourcePin => on(self.source_view.pinned(&self.pads)),
             Action::ChopPlayMode => self.chop.as_ref().map(|c| c.play.name()),

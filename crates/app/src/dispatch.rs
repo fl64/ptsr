@@ -187,6 +187,7 @@ impl App {
                     | Action::PadMarkToggle
                     | Action::PadMarkBank
                     | Action::ChopAssign
+                    | Action::ChopAssignOrder
                     | Action::ChopCommit
             ) || (matches!(action, Action::BrowserHold | Action::BrowserTakeOnly)
                 && self.screen == Screen::Files
@@ -590,13 +591,11 @@ impl App {
                 }
             }
             Action::ChopCut if self.screen == Screen::Chop => {
-                // while it plays the cut lands where the sound is; the cursor stays
-                let playhead = self.playhead();
                 let Some(c) = self.chop.as_mut() else {
                     return false;
                 };
                 let before = c.cut_ids().to_vec();
-                let placed = c.cut(playhead.unwrap_or(c.cursor));
+                let placed = c.cut(c.cursor);
                 if placed == chop::Cut::Refused {
                     self.post_notice(
                         Level::Warn,
@@ -726,7 +725,9 @@ impl App {
                     c.clear_region();
                 }
             }
-            Action::ChopNormalize if self.screen == Screen::Chop => self.normalize_pad(),
+            Action::ChopNormalize if matches!(self.screen, Screen::Chop | Screen::Pads) => {
+                self.normalize_pad()
+            }
             Action::ChopCommit | Action::ChopEdit if self.screen == Screen::Chop => {
                 if self.plan.is_some() {
                     self.apply_plan();
@@ -741,7 +742,13 @@ impl App {
                     self.plan_undo.clear();
                 }
             }
-            Action::ChopAssign if self.screen == Screen::Chop && !self.edit => self.start_assign(),
+            Action::ChopAssign if self.screen == Screen::Chop && !self.edit => {
+                if self.plan.is_none() {
+                    self.start_assign();
+                } else if matches!(self.plan, Some(chop::Plan::InOrder(_))) {
+                    self.apply(Action::ChopAssignOrder);
+                }
+            }
             Action::ChopParts | Action::ParamNext | Action::ChopAssignOrder
                 if self.screen == Screen::Chop && self.plan.is_some() =>
             {
@@ -1772,13 +1779,41 @@ impl App {
             return false;
         };
         let menu = self.panel.target_menu == Some(target);
-        if (!menu && cell == 15) || (menu && cell == 13) {
-            self.panel.target_menu = (!menu).then_some(target);
-            self.panel.first_actions();
+        if menu && cell == 13 {
+            self.panel_back();
             return true;
         }
         if menu {
             return false;
+        }
+        if target == Target::Assign {
+            match cell {
+                1 | 2 => {
+                    let ordered = matches!(self.plan, Some(chop::Plan::InOrder(_)));
+                    if ordered != (cell == 2) {
+                        self.apply(Action::ChopAssignOrder);
+                    }
+                }
+                13 => {
+                    self.apply(Action::Back);
+                }
+                14 => {
+                    self.apply(Action::Undo);
+                }
+                15 => {
+                    self.apply(Action::Redo);
+                }
+                16 => {
+                    self.apply(Action::ChopCommit);
+                }
+                _ => {}
+            }
+            return true;
+        }
+        if cell == 15 {
+            self.panel.target_menu = Some(target);
+            self.panel.first_actions();
+            return true;
         }
         // Targets are the 16 pads of the playing layer; a hold gives only the commands (134).
         match cell {
@@ -1810,48 +1845,6 @@ impl App {
         tui::pads::set_fx_knobs(smc.then_some(super::values::FX_KNOBS));
         if !smc {
             tui::pads::set_smc_words(false);
-        }
-    }
-
-    fn panel_back(&mut self) {
-        let esc = event::KeyEvent::new(event::KeyCode::Esc, event::KeyModifiers::NONE);
-        // Help lies over every mode: Back closes it first and keeps the mode below (134).
-        if self.help_open {
-            self.help_open = false;
-        } else if self.pad_naming.is_some() {
-            self.pad_name_key(&esc);
-        } else if self.project_picker.is_some() {
-            self.project_picker_key(&esc);
-        } else if self.path_picker.is_some() {
-            self.apply(Action::Back);
-        } else if self.screen == Screen::Files && self.browser.editing {
-            self.filter_key(&esc);
-        } else if let Some(learn) = self.screen_learn.as_mut() {
-            if learn.pending.is_some() || learn.clearing {
-                learn.pending = None;
-                learn.clearing = false;
-            } else {
-                self.screen_learn = None;
-            }
-        } else if self.midi_run.is_some()
-            || self.learning.is_some()
-            || self.help_open
-            || self.edit
-            || self.pattern_view.overview
-            || self.pattern_view.edit
-            || self.pattern_panel.is_some()
-            || self.plan.is_some()
-            || self.browser.in_hand.is_some()
-            || self.pad_in_hand.is_some()
-            || self.copy_in_hand.is_some()
-            || self.pads.marking
-            || !self.pads.marked.is_empty()
-            || self.erase_pads
-            || (self.screen == Screen::Files && !self.browser.filter.is_empty())
-        {
-            self.apply(Action::Back);
-        } else {
-            self.panel.hide();
         }
     }
 
@@ -2157,6 +2150,13 @@ impl App {
                                     _ => {}
                                 }
                             }
+                            if action == Action::ChopAssignOrder
+                                && self.screen == Screen::Chop
+                                && self.plan.is_none()
+                                && !self.edit
+                            {
+                                self.apply(Action::ChopAssign);
+                            }
                             if action != Action::ScreenSettings || self.screen != Screen::Settings {
                                 self.apply(action);
                                 self.panel.sync_view(self.panel_view());
@@ -2298,6 +2298,10 @@ impl App {
                 }
             }
             midi::Event::Action(action) => {
+                if action == Action::Back && self.panel.visible() && self.ask.is_none() {
+                    self.panel_back();
+                    return;
+                }
                 if action == Action::RecordMic(false) {
                     let owns_take = self
                         .midi_mic_hold
@@ -2933,7 +2937,10 @@ impl App {
         if self.panel.visible()
             && self.panel_input_available()
             && self.ask.is_none()
-            && self.panel_snapshot().is_some_and(|panel| !panel.target)
+            && self.panel_snapshot().is_some_and(|panel| {
+                !panel.target
+                    || (!next && self.panel_target() == Some(super::panel::Target::Assign))
+            })
         {
             self.move_panel_page(if next { 1 } else { -1 });
             return;
@@ -3458,7 +3465,11 @@ impl App {
             && self.ask.is_none()
             && k.modifiers.is_empty()
             && matches!(k.code, event::KeyCode::Left | event::KeyCode::Right)
-            && self.panel_snapshot().is_some_and(|panel| !panel.target)
+            && self.panel_snapshot().is_some_and(|panel| {
+                !panel.target
+                    || (k.code == event::KeyCode::Left
+                        && self.panel_target() == Some(super::panel::Target::Assign))
+            })
         {
             if k.kind != event::KeyEventKind::Release {
                 self.move_panel_page(if k.code == event::KeyCode::Right {
@@ -3569,6 +3580,10 @@ impl App {
             Some(action)
         };
         action.is_some_and(|action| {
+            if action == Action::Back && self.panel.visible() && self.ask.is_none() {
+                self.panel_back();
+                return false;
+            }
             let before = self.notice_mark();
             let quit = self.apply(action);
             // An action that says its own result keeps that notice in front.

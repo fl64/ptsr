@@ -4326,7 +4326,7 @@ mod tests {
                 .iter()
                 .any(|(_, text)| text.contains("Hold PAD BANK to show the panel"))
         );
-        assert!(before.iter().any(|(_, text)| text.contains("P5 edit")));
+        assert!(before.iter().any(|(_, text)| text.contains("P15 rec mic")));
         app.panel.press(SMC_MASTER, 1);
         app.panel.move_view(-1);
         let after = app.full_help_recording_keys(&keymap, true, None);
@@ -4367,7 +4367,7 @@ mod tests {
         let tui::ControllerBody::Drawing { rows, .. } = view.body else {
             panic!("SMC-PAD drawing missing");
         };
-        assert_eq!(rows[4][4].as_ref().unwrap().label, "[pitch gate]");
+        assert_eq!(rows[6][5].as_ref().unwrap().label, "[pitch gate]");
         assert_eq!(rows[7][6].as_ref().unwrap().label, "[redo]");
         assert!(rows[7][6].as_ref().unwrap().free);
         assert!(rows[7][7].as_ref().unwrap().free);
@@ -4386,20 +4386,27 @@ mod tests {
             Arc::new(Shared::default()),
         );
         let start = Instant::now();
-        // Reveal, mark bank (note 62, cell 7) and swap pads (note 60, cell 5) since 138;
-        // note 47 is the first-layer pad 8: the target of the swap since change 134.
-        for (step, note) in [64, 62, 60, 47].into_iter().enumerate() {
+        // Reveal, browse to Organize, mark the bank, take the source and hit target P8.
+        let messages = [
+            [0x99, 64, 100],
+            [0x89, 64, 0],
+            [0xB0, 26, 127],
+            [0xB0, 26, 0],
+            [0xB0, 26, 127],
+            [0xB0, 26, 0],
+            [0x99, 65, 100],
+            [0x89, 65, 0],
+            [0x99, 61, 100],
+            [0x89, 61, 0],
+            [0x99, 47, 100],
+            [0x89, 47, 0],
+        ];
+        for (step, message) in messages.iter().enumerate() {
             midi.recorded_bytes_at(
                 SMC_MASTER,
-                &[0x99, note, 100],
+                message,
                 &ProjectState::default(),
-                start + Duration::from_millis(step as u64 * 20),
-            );
-            midi.recorded_bytes_at(
-                SMC_MASTER,
-                &[0x89, note, 0],
-                &ProjectState::default(),
-                start + Duration::from_millis(step as u64 * 20 + 10),
+                start + Duration::from_millis(step as u64 * 10),
             );
         }
         midi.recorded_fence();

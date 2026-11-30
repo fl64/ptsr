@@ -17,7 +17,7 @@ fn chop_from(drive: &mut Drive, source: Source) {
             drive.tap(KeyCode::F(3), M::NONE);
         }
         _ => {
-            press_cell(drive, 11);
+            labelled_cell(drive, panel::View::PadEdit, "chop pad");
         }
     }
 }
@@ -279,7 +279,7 @@ fn loop_a_slice_from_its_pad() {
                     drive.tap(KeyCode::Char('o'), M::ALT);
                 }
                 _ => {
-                    press_cell(&mut drive, 2);
+                    labelled_cell(&mut drive, panel::View::ChopEdit, "loop");
                 }
             }
             assert_eq!(drive.app.chop.as_ref().unwrap().looping, looping);

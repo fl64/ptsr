@@ -136,6 +136,7 @@ Enter = "browser.hold"        # "file in hand": a pad hit puts it there, Enter a
 "Ctrl+B" = "browser.favorite_toggle"
 
 [screens.pads]
+"Ctrl+G" = "chop.normalize"
 "Alt+9" = "pad.strip_toggle"
 "Alt+0" = "pad.source_pin"
 "Alt+B" = "transport.tap"        # B is on the left half of the keyboard, so tap stays here
