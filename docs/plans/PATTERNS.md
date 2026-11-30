@@ -508,6 +508,10 @@ Goals:
   use this lane.
 - **Detail line:** the selected step, the pad and its content: `no hit`, the velocity,
   `off grid +12 ticks` or `2 hits`. The glyphs can stay. The detail line and Help explain them.
+- **Recording guide:** On the ruler, a dot marks each column that contains a recording grid line.
+  During live pad input, a diamond shows where a hit at the current playback time would land.
+  Step Edit and pad erasure show only the recording grid lines. The destination uses
+  the recording strength. If it falls outside the page, the header gives its bar and step.
 - **Setup line:** bars, tempo, view grid, record quantize and strength, metronome and
   count-in. It is always visible. Count-in stays one bar. The line shows it and does not change it
   (owner decision, 2026-11-27). `N` moves the focus to it: `I` / `K` select, `J` / `L`

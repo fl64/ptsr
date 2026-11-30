@@ -317,13 +317,47 @@ pub(super) fn position(
     snapshot: Option<engine::transport::Snapshot>,
     loop_ticks: u32,
 ) -> Option<u32> {
+    playing_ticks(snapshot, loop_ticks).map(|ticks| (ticks % f64::from(loop_ticks)).floor() as u32)
+}
+
+fn playing_ticks(snapshot: Option<engine::transport::Snapshot>, loop_ticks: u32) -> Option<f64> {
     let snapshot = snapshot?;
     (snapshot.playing
         && snapshot.pattern_ticks == loop_ticks
         && loop_ticks > 0
         && snapshot.ticks.is_finite()
         && snapshot.ticks >= 0.0)
-        .then(|| (snapshot.ticks % f64::from(loop_ticks)).floor() as u32)
+        .then_some(snapshot.ticks)
+}
+
+fn hit_destination(
+    clock: Option<engine::transport::Snapshot>,
+    loop_ticks: u32,
+    grid: Grid,
+    strength: u8,
+    cell_ticks: u32,
+    phase: engine::capture::Phase,
+) -> Option<usize> {
+    use engine::capture::Phase;
+    grid.spacing()?;
+    if matches!(phase, Phase::CountIn | Phase::Finishing) {
+        return None;
+    }
+    let ticks = playing_ticks(clock, loop_ticks)?;
+    let raw = ((ticks + 1e-9).round() % f64::from(loop_ticks)) as u32;
+    Some((grid.place(strength, raw, loop_ticks) / cell_ticks) as usize)
+}
+
+fn recording_lines(cells: std::ops::Range<usize>, cell_ticks: u32, grid: Grid) -> Vec<bool> {
+    let Some(interval) = grid.spacing() else {
+        return Vec::new();
+    };
+    cells
+        .map(|cell| {
+            let start = cell as u32 * cell_ticks;
+            start.next_multiple_of(interval) < start + cell_ticks
+        })
+        .collect()
 }
 
 impl super::App {
@@ -596,6 +630,8 @@ impl super::App {
                 .collect(),
             active_pads: [0; tui::BANKS],
             hide_empty: self.pattern_view.hide_empty_banks,
+            recording_lines: Vec::new(),
+            hit_destination: None,
             beat_cells: 1,
             playhead: None,
             first_cell: 0,
@@ -655,9 +691,10 @@ impl super::App {
                 self.pads.pattern_rows.as_deref(),
                 self.pattern_view.division,
             )
+            .map(|model| (model, raw.grid(), raw.strength()))
             .map_err(|error| error.to_string())
         });
-        let model = match model {
+        let (model, record_grid, strength) = match model {
             Ok(model) => model,
             Err(error) => {
                 view.header = format!("Pattern unavailable: {error}");
@@ -773,6 +810,17 @@ impl super::App {
             }
         }
         let end = (view.first_cell + page).min(view.total_cells);
+        view.recording_lines = recording_lines(view.first_cell..end, spacing, record_grid);
+        if !view.editing && !self.erase_pads && !self.pattern_erasing() {
+            view.hit_destination = hit_destination(
+                clock,
+                loop_ticks,
+                record_grid,
+                strength,
+                spacing,
+                recording.map_or(Phase::Idle, |state| state.phase),
+            );
+        }
         (view.rows, view.active_pads) = model.overview_page_cells(view.first_cell, end);
         let has_hits = view.active_pads.iter().any(|&mask| mask != 0);
         view.next = self.overview_next_step(keymap, has_hits, recording, clock);
@@ -1173,6 +1221,73 @@ mod tests {
         assert_eq!(rows[0].iter().map(|cell| cell.count).sum::<usize>(), 1);
         assert!(rows[1].iter().all(|cell| cell.count == 0));
         assert_eq!(raw.hits().len(), 2, "projection keeps hidden raw rows");
+    }
+
+    /// Scenario "Recording grid lines follow the view".
+    #[test]
+    fn recording_grid_lines_follow_the_view() {
+        assert_eq!(
+            recording_lines(1..5, 240, Grid::Eighth),
+            [false, true, false, true]
+        );
+        assert_eq!(
+            recording_lines(0..5, 240, Grid::EighthTriplet),
+            [true, true, true, false, true]
+        );
+        assert_eq!(recording_lines(6..10, 960, Grid::SixtyFourth), [true; 4]);
+        assert!(recording_lines(0..16, 240, Grid::Off).is_empty());
+    }
+
+    /// Scenario "Hit destination follows capture rounding".
+    #[test]
+    fn hit_destination_follows_capture_rounding() {
+        use engine::{capture::Phase, transport::Snapshot};
+        let clock = |ticks| {
+            Some(Snapshot {
+                playing: true,
+                ticks,
+                pattern_ticks: 3840,
+                ..Default::default()
+            })
+        };
+        let at = |ticks, strength| {
+            hit_destination(
+                clock(ticks),
+                3840,
+                Grid::Eighth,
+                strength,
+                240,
+                Phase::Recording,
+            )
+        };
+        assert_eq!(at(239.49, 100), Some(0));
+        assert_eq!(at(239.5, 100), Some(2));
+        assert_eq!(at(240.0, 50), Some(1));
+        assert_eq!(at(264.0, 0), Some(1));
+        assert_eq!(at(3839.5, 100), Some(0));
+        for phase in [Phase::CountIn, Phase::Finishing] {
+            assert_eq!(
+                hit_destination(clock(0.0), 3840, Grid::Eighth, 100, 240, phase),
+                None
+            );
+        }
+        for stopped in [
+            None,
+            Some(Snapshot {
+                paused: true,
+                pattern_ticks: 3840,
+                ..Default::default()
+            }),
+        ] {
+            assert_eq!(
+                hit_destination(stopped, 3840, Grid::Eighth, 100, 240, Phase::Idle),
+                None
+            );
+        }
+        assert_eq!(
+            hit_destination(clock(0.0), 3840, Grid::Off, 100, 240, Phase::Idle),
+            None
+        );
     }
 
     fn make_raw(bars: u8, grid: Grid, strength: u8, ticks: &[u32]) -> RawPattern {
