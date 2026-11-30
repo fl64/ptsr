@@ -20,5 +20,14 @@ With hit snapping active, Cut here and M SHALL place a cut at the nearest hit wi
 
 #### Scenario: Cut slightly off the hit
 - **WHEN** preview plays, hit snapping is active, and the edit cursor stands 40 ms after a hit
-- **THEN** Cut here or M places the cut on that hit and shows "marker snapped to hit"
+- **THEN** Cut here or M places the cut on that hit and reports "marker snapped to hit"
 - **AND** with hit snapping inactive, the cut uses the edit cursor without a snap notice
+
+### Requirement: Chop pad line is display only
+
+The pad line SHALL only display the position of the sounding pad. Drawing SHALL NOT add hits or previews, change sound, move the edit cursor or change hit-driven slice selection. Cut here and M SHALL use the stationary edit cursor, independent of the pad and preview playback positions. Space, transport, previews and assignment SHALL keep their existing behavior.
+
+#### Scenario: Chop pad line keeps transport and edits unchanged
+- **WHEN** a linked pad sounds on Chop and the player moves the cursor, presses M or uses Space
+- **THEN** Cut here and M use the stationary edit cursor without following either playback line
+- **AND** Space preview, bare slice previews and assignment previews keep their playback line behavior
