@@ -89,6 +89,7 @@ pub enum Event {
         port: String,
         msg: Msg,
     },
+    SmcBankProfile(bool),
     SetupStatus {
         ready: bool,
         message: String,
@@ -274,6 +275,21 @@ impl HoldRoute {
         }
     }
 
+    fn set_bank(&mut self, port: &str, setting: u64, bank_b: bool, ui: &mut UiSender) {
+        if !bank_b {
+            self.end(port, setting, ui);
+        } else if self.held.insert(port.to_owned()) {
+            ui.send(
+                Event::SmcPadBank {
+                    port: port.to_owned(),
+                    setting,
+                    held: true,
+                },
+                None,
+            );
+        }
+    }
+
     fn end(&mut self, port: &str, setting: u64, ui: &mut UiSender) {
         if self.held.remove(port) {
             ui.send(
@@ -302,7 +318,7 @@ impl HoldRoute {
 }
 
 enum Raw {
-    SmcSetup(Result<(), String>),
+    SmcSetup(Result<Option<String>, String>),
     SmcLost,
     SmcPadBank {
         port: String,
@@ -750,7 +766,14 @@ impl Midi {
 
     #[cfg(test)]
     pub fn recorded_smc_setup(&self) {
-        self.updates.send(Raw::SmcSetup(Ok(()))).unwrap();
+        self.updates.send(Raw::SmcSetup(Ok(None))).unwrap();
+    }
+
+    #[cfg(test)]
+    pub fn recorded_bank_preset(&self, port: &str) {
+        self.updates
+            .send(Raw::SmcSetup(Ok(Some(port.into()))))
+            .unwrap();
     }
 
     #[cfg(test)]
@@ -1076,6 +1099,8 @@ fn dispatch(
     let mut closed = false;
     let mut invalid_reported = false;
     let mut smc_ready = false;
+    let mut bank_port: Option<String> = None;
+    let mut last_bank_note: Option<Instant> = None;
     let mut smc_status: Option<String> = None;
     let mut pad_bank_after = HashMap::<String, Instant>::new();
     let mut hold = HoldRoute::default();
@@ -1149,8 +1174,15 @@ fn dispatch(
         let (port, msg, stamp) = match raw {
             Raw::SmcSetup(result) => {
                 let ready = result.is_ok();
+                let new_port = result.as_ref().ok().and_then(Clone::clone);
+                if bank_port != new_port {
+                    hold.end_all(&mut ui);
+                    last_bank_note = None;
+                    bank_port = new_port;
+                    ui.send(Event::SmcBankProfile(bank_port.is_some()), None);
+                }
                 let message = match result {
-                    Ok(()) => "SMC-PAD encoders ready".into(),
+                    Ok(_) => "SMC-PAD encoders ready".into(),
                     Err(error) => format!("SMC-PAD encoder setup. {error}"),
                 };
                 if smc_ready != ready || smc_status.as_deref() != Some(&message) {
@@ -1170,6 +1202,10 @@ fn dispatch(
                 continue;
             }
             Raw::SmcLost => {
+                if bank_port.take().is_some() {
+                    last_bank_note = None;
+                    ui.send(Event::SmcBankProfile(false), None);
+                }
                 smc_ready = false;
                 smc_status = None;
                 hold.end_all(&mut ui);
@@ -1181,6 +1217,9 @@ fn dispatch(
                 setting,
                 held,
             } => {
+                if held == hold.held.contains(&port) {
+                    continue;
+                }
                 crate::diag::input(|| {
                     format!(
                         "PAD BANK {} after {} ms",
@@ -1188,6 +1227,11 @@ fn dispatch(
                         requested_at.elapsed().as_millis()
                     )
                 });
+                if bank_port.as_deref() == Some(port.as_str())
+                    && last_bank_note.is_some_and(|at| requested_at < at)
+                {
+                    continue;
+                }
                 if !held {
                     hold.end(&port, setting, &mut ui);
                 } else if smc_ready
@@ -1221,6 +1265,13 @@ fn dispatch(
                 continue;
             }
             Raw::Disconnected(port, _) => {
+                if bank_port.as_ref() == Some(&port) {
+                    bank_port = None;
+                    last_bank_note = None;
+                    smc_ready = false;
+                    smc_status = None;
+                    ui.send(Event::SmcBankProfile(false), None);
+                }
                 pad_bank_after.remove(&port);
                 hold.held.remove(&port);
                 if port.contains("SMC-PAD-Master") {
@@ -1352,6 +1403,18 @@ fn dispatch(
                 continue;
             }
         };
+        if bank_port.as_ref() == Some(&port)
+            && let Some(setting) = shared.pad_bank_shortcut()
+            && let Msg::NoteOn {
+                ch: 10,
+                note: note @ 36..=67,
+                ..
+            } = msg
+        {
+            // A note identifies its bank even when the last USB poll saw the other one.
+            last_bank_note = Some(stamp.source.map_or_else(Instant::now, |source| source.at));
+            hold.set_bank(&port, setting, note >= 52, &mut ui);
+        }
         if focus.mode.smc_editor && port.contains("SMC-PAD-Master") && release && fixed.is_some() {
             ui.send_input(
                 Event::SmcEditorInput {
@@ -4434,7 +4497,7 @@ mod tests {
         let raw = vec![
             Raw::SmcSetup(Err("read timed out".into())),
             Raw::Msg(SMC_MASTER.into(), knob(31, 127), stamp(0)),
-            Raw::SmcSetup(Ok(())),
+            Raw::SmcSetup(Ok(None)),
             Raw::Msg(SMC_MASTER.into(), knob(31, 65), stamp(100)),
             Raw::Msg(SMC_MASTER.into(), knob(31, 63), stamp(200)),
             Raw::Msg(SMC_MASTER.into(), knob(31, 64), stamp(300)),
@@ -4457,10 +4520,10 @@ mod tests {
     fn a_wrong_preset_gives_its_number_and_blocks_knob_turns() {
         let message = "Preset 6 is active. Select preset 5 to use the knobs.";
         let raw = vec![
-            Raw::SmcSetup(Ok(())),
+            Raw::SmcSetup(Ok(None)),
             Raw::SmcSetup(Err(message.into())),
             Raw::Msg(SMC_MASTER.into(), knob(37, 65), test_stamp()),
-            Raw::SmcSetup(Ok(())),
+            Raw::SmcSetup(Ok(None)),
             Raw::Msg(SMC_MASTER.into(), knob(37, 65), test_stamp()),
         ];
         let (events, _) = dispatched(raw, smc_profiles(), on_screen(0, 0));
@@ -4483,10 +4546,10 @@ mod tests {
     #[test]
     fn unexpected_real_encoder_value_disables_steps() {
         let raw = vec![
-            Raw::SmcSetup(Ok(())),
+            Raw::SmcSetup(Ok(None)),
             Raw::Msg(SMC_MASTER.into(), knob(31, 2), test_stamp()),
             Raw::Msg(SMC_MASTER.into(), knob(31, 65), test_stamp()),
-            Raw::SmcSetup(Ok(())),
+            Raw::SmcSetup(Ok(None)),
             Raw::Msg(SMC_MASTER.into(), knob(31, 65), test_stamp()),
         ];
         let (events, _) = dispatched(raw, smc_profiles(), on_screen(0, 0));
@@ -4740,7 +4803,7 @@ mod tests {
             receive(&sender, SMC_MASTER, bytes, Some(&project), None);
         }
         drop(sender);
-        let mut raw = vec![Raw::SmcSetup(Ok(()))];
+        let mut raw = vec![Raw::SmcSetup(Ok(None))];
         raw.extend(receiver);
         let (events, sent) = dispatched(raw, smc_profiles(), on_screen(0, 0));
         assert!(matches!(

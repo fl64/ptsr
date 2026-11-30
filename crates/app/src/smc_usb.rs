@@ -9,7 +9,17 @@ use midir::{Ignore, MidiInput, MidiOutput};
 use super::{Raw, Shared};
 
 const PORT: &str = "SMC-PAD-Private";
-const SLOT: usize = 4;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Preset {
+    Bank = 3,
+    Hold = 5,
+}
+
+impl Preset {
+    fn encoder(self, index: usize) -> usize {
+        (self as usize - 1) * STRIDE + ENCODERS + index * RECORD
+    }
+}
 const STRIDE: usize = 3539;
 const ENCODERS: usize = 115;
 const RECORD: usize = 6;
@@ -162,18 +172,20 @@ struct Status {
 }
 
 impl Status {
-    fn checked_pads(self) -> Result<u8, String> {
-        if self.slot != SLOT as u16 + 1 {
-            return Err(format!(
-                "Preset {} is active. Select preset {} to use the knobs.",
-                self.slot,
-                SLOT + 1
-            ));
-        }
+    fn preset(&self) -> Result<Preset, String> {
+        let preset = match self.slot {
+            3 => Preset::Bank,
+            5 => Preset::Hold,
+            slot => {
+                return Err(format!(
+                    "Preset {slot} is active. Select preset 3 or 5 to use the knobs."
+                ));
+            }
+        };
         if self.mode != 2 {
             return Err(format!("Preset status has mode {}", self.mode));
         }
-        Ok(self.pads)
+        Ok(preset)
     }
 }
 
@@ -186,8 +198,11 @@ fn read_status<T: Transport>(transport: &mut T) -> Result<Status, String> {
     })
 }
 
-fn active<T: Transport>(transport: &mut T) -> Result<(), String> {
-    read_status(transport)?.checked_pads().map(|_| ())
+fn require_preset<T: Transport>(transport: &mut T, preset: Preset) -> Result<(), String> {
+    if read_status(transport)?.preset()? != preset {
+        return Err("SMC-PAD preset changed during setup".into());
+    }
+    Ok(())
 }
 
 /// The PAD BANK hold (131): status 1 reads pressed for as long as the owner holds it.
@@ -214,9 +229,9 @@ impl PadBankHold {
     }
 }
 
-fn end_hold(tx: &Sender<Raw>, hold: &mut PadBankHold, source: &mut Option<(String, u64)>) {
+fn end_hold(tx: &Sender<Raw>, hold: &mut PadBankHold, source: &mut Option<(String, u64, Preset)>) {
     if hold.reset()
-        && let Some((port, setting)) = source.take()
+        && let Some((port, setting, _)) = source.take()
     {
         let _ = tx.send(Raw::SmcPadBank {
             port,
@@ -232,10 +247,10 @@ fn expected(index: usize) -> [u8; RECORD] {
     [3, 2, 0, 30 + index as u8, 63, 65]
 }
 
-fn restore<T: Transport>(transport: &mut T, before: &[u8]) -> Result<(), String> {
+fn restore<T: Transport>(transport: &mut T, preset: Preset, before: &[u8]) -> Result<(), String> {
     let mut first_error = None;
     for index in 0..16 {
-        let address = SLOT * STRIDE + ENCODERS + index * RECORD;
+        let address = preset.encoder(index);
         if let Err(error) = write(transport, address, &before[address..address + RECORD]) {
             first_error.get_or_insert(error);
         }
@@ -249,16 +264,16 @@ fn restore<T: Transport>(transport: &mut T, before: &[u8]) -> Result<(), String>
     Ok(())
 }
 
-fn configure<T: Transport>(transport: &mut T) -> Result<(), String> {
+fn configure<T: Transport>(transport: &mut T) -> Result<Preset, String> {
     let (command, _) = transport.exchange(0x11, &[])?;
     if command != 0x11 {
         return Err("SMC-PAD identity reply differs".into());
     }
-    active(transport)?;
+    let preset = read_status(transport)?.preset()?;
     let before = read_all(transport)?;
     let mut after = before.clone();
     for index in 0..16 {
-        let address = SLOT * STRIDE + ENCODERS + index * RECORD;
+        let address = preset.encoder(index);
         let original = &before[address..address + RECORD];
         if original[1..4] != [2, 0, 30 + index as u8] || !matches!(original[0], 0 | 3) {
             return Err(format!(
@@ -269,13 +284,14 @@ fn configure<T: Transport>(transport: &mut T) -> Result<(), String> {
         after[address..address + RECORD].copy_from_slice(&expected(index));
     }
     if before == after {
-        return Ok(());
+        require_preset(transport, preset)?;
+        return Ok(preset);
     }
     let mut attempted = false;
     let result = (|| {
         for index in 0..16 {
-            active(transport)?;
-            let address = SLOT * STRIDE + ENCODERS + index * RECORD;
+            require_preset(transport, preset)?;
+            let address = preset.encoder(index);
             if before[address..address + RECORD] == after[address..address + RECORD] {
                 continue;
             }
@@ -285,7 +301,7 @@ fn configure<T: Transport>(transport: &mut T) -> Result<(), String> {
                 return Err(format!("SMC-PAD encoder {} read-back differs", index + 1));
             }
         }
-        active(transport)?;
+        require_preset(transport, preset)?;
         if read_all(transport)? != after {
             return Err("SMC-PAD preset changed outside encoder records".into());
         }
@@ -293,23 +309,23 @@ fn configure<T: Transport>(transport: &mut T) -> Result<(), String> {
     })();
     if let Err(error) = result {
         if attempted {
-            return match restore(transport, &before) {
+            return match restore(transport, preset, &before) {
                 Ok(()) => Err(format!("{error}; original records restored")),
                 Err(restore_error) => Err(format!("{error}; restore failed: {restore_error}")),
             };
         }
         return Err(error);
     }
-    Ok(())
+    Ok(preset)
 }
 
-fn checked<T: Transport>(transport: &mut T) -> Result<(), String> {
+fn checked<T: Transport>(transport: &mut T) -> Result<Preset, String> {
     let (command, _) = transport.exchange(0x11, &[])?;
     if command != 0x11 {
         return Err("SMC-PAD identity reply differs".into());
     }
-    active(transport)?;
-    let address = SLOT * STRIDE + ENCODERS;
+    let preset = read_status(transport)?.preset()?;
+    let address = preset.encoder(0);
     let records = read(transport, 5, address, 16 * RECORD)?;
     for (index, record) in records.as_chunks::<RECORD>().0.iter().enumerate() {
         if *record != expected(index) {
@@ -319,7 +335,8 @@ fn checked<T: Transport>(transport: &mut T) -> Result<(), String> {
             ));
         }
     }
-    Ok(())
+    require_preset(transport, preset)?;
+    Ok(preset)
 }
 
 fn connect() -> Result<Option<MidiTransport>, String> {
@@ -387,7 +404,7 @@ fn available() -> Result<bool, String> {
 pub(super) fn watch(tx: Sender<Raw>, shared: Arc<Shared>) {
     let mut present = false;
     let mut ready = false;
-    let mut previous_source: Option<(String, u64)> = None;
+    let mut previous_source: Option<(String, u64, Preset)> = None;
     let mut hold = PadBankHold::default();
     loop {
         let mut deadline = Instant::now() + CHECK_INTERVAL;
@@ -397,12 +414,12 @@ pub(super) fn watch(tx: Sender<Raw>, shared: Arc<Shared>) {
                 present = true;
                 let result = connect().and_then(|transport| {
                     let mut transport = transport.ok_or("SMC-PAD ports vanished")?;
-                    if ready {
-                        checked(&mut transport)?;
+                    let preset = if ready {
+                        checked(&mut transport)?
                     } else {
-                        configure(&mut transport)?;
-                    }
-                    Ok(transport)
+                        configure(&mut transport)?
+                    };
+                    Ok((transport, preset))
                 });
                 ready = result.is_ok();
                 // The PAD BANK poll waits during this check; the diagnostic mode shows how long.
@@ -413,14 +430,23 @@ pub(super) fn watch(tx: Sender<Raw>, shared: Arc<Shared>) {
                     );
                 }
                 let _ = tx.send(Raw::SmcSetup(
-                    result.as_ref().map(|_| ()).map_err(Clone::clone),
+                    result
+                        .as_ref()
+                        .map(|(transport, preset)| {
+                            if *preset == Preset::Bank {
+                                transport.master.clone()
+                            } else {
+                                None
+                            }
+                        })
+                        .map_err(Clone::clone),
                 ));
                 deadline = Instant::now() + CHECK_INTERVAL;
-                if let Ok(mut transport) = result
+                if let Ok((mut transport, preset)) = result
                     && let Some(port) = transport.master.take()
                     && let Some(setting) = shared.pad_bank_shortcut()
                 {
-                    let source = (port.clone(), setting);
+                    let source = (port.clone(), setting, preset);
                     if previous_source.as_ref() != Some(&source) {
                         end_hold(&tx, &mut hold, &mut previous_source);
                         previous_source = Some(source);
@@ -436,16 +462,21 @@ pub(super) fn watch(tx: Sender<Raw>, shared: Arc<Shared>) {
                             end_hold(&tx, &mut hold, &mut previous_source);
                             break;
                         };
-                        let value = match status.checked_pads() {
-                            Ok(value) => value,
-                            Err(error) => {
-                                ready = false;
-                                end_hold(&tx, &mut hold, &mut previous_source);
-                                let _ = tx.send(Raw::SmcSetup(Err(error)));
-                                break;
-                            }
+                        if status.preset() != Ok(preset) || status.pads > 1 {
+                            ready = false;
+                            end_hold(&tx, &mut hold, &mut previous_source);
+                            let _ = tx
+                                .send(Raw::SmcSetup(Err("SMC-PAD bank or preset changed".into())));
+                            break;
+                        }
+                        let edge = if preset == Preset::Bank {
+                            // Send the level so a newly connected Master also receives bank B.
+                            hold.held = status.pads == 1;
+                            Some(hold.held)
+                        } else {
+                            hold.observe(status.pads)
                         };
-                        if let Some(held) = hold.observe(value) {
+                        if let Some(held) = edge {
                             let _ = tx.send(Raw::SmcPadBank {
                                 port: port.clone(),
                                 requested_at,
@@ -488,17 +519,17 @@ mod tests {
         memory: Vec<u8>,
         writes: usize,
         fail_at: Vec<usize>,
-        switch_slot_at: Option<usize>,
+        switch_slot_at: Option<(usize, u8)>,
     }
 
     impl Fake {
         fn measured() -> Self {
             let mut state = [0; 12];
             state[6] = 2;
-            state[10] = SLOT as u8;
+            state[10] = Preset::Hold as u8 - 1;
             let mut memory = vec![0; SIZE];
             for index in 0..16 {
-                let address = SLOT * STRIDE + ENCODERS + index * RECORD;
+                let address = Preset::Hold.encoder(index);
                 memory[address..address + RECORD].copy_from_slice(&[
                     0,
                     2,
@@ -549,8 +580,10 @@ mod tests {
                     return Err("bad write request".into());
                 }
                 self.memory[address..address + length].copy_from_slice(&data[8..]);
-                if self.switch_slot_at == Some(self.writes) {
-                    self.state[10] = 5;
+                if let Some((write, slot)) = self.switch_slot_at
+                    && write == self.writes
+                {
+                    self.state[10] = slot;
                 }
                 return Ok((0, vec![0]));
             }
@@ -568,7 +601,7 @@ mod tests {
             .into_iter()
             .map(|value| {
                 device.state[11] = value;
-                hold.observe(read_status(&mut device).unwrap().checked_pads().unwrap())
+                hold.observe(read_status(&mut device).unwrap().pads)
             })
             .collect();
         assert_eq!(
@@ -589,7 +622,7 @@ mod tests {
         assert!(!hold.reset());
         assert_eq!(device.writes, 0);
         device.state[10] = 0;
-        assert!(read_status(&mut device).unwrap().checked_pads().is_err());
+        assert!(read_status(&mut device).unwrap().preset().is_err());
     }
 
     #[test]
@@ -610,12 +643,48 @@ mod tests {
         assert_eq!(device.writes, 16);
         let mut expected_memory = before;
         for index in 0..16 {
-            let address = SLOT * STRIDE + ENCODERS + index * RECORD;
+            let address = Preset::Hold.encoder(index);
             expected_memory[address..address + RECORD].copy_from_slice(&expected(index));
         }
         assert_eq!(device.memory, expected_memory);
         configure(&mut device).unwrap();
         assert_eq!(device.writes, 16);
+    }
+
+    fn preset_three() -> Fake {
+        let mut device = Fake::measured();
+        device.state[10] = 2;
+        let start = Preset::Hold.encoder(0);
+        device
+            .memory
+            .copy_within(start..start + 16 * RECORD, Preset::Bank.encoder(0));
+        device
+    }
+
+    #[test]
+    fn preset_three_configures_only_its_encoders() {
+        let mut device = preset_three();
+        let mut expected_memory = device.memory.clone();
+        for index in 0..16 {
+            let start = Preset::Bank.encoder(index);
+            expected_memory[start..start + RECORD].copy_from_slice(&expected(index));
+        }
+        assert_eq!(configure(&mut device), Ok(Preset::Bank));
+        assert_eq!(checked(&mut device), Ok(Preset::Bank));
+        assert_eq!(device.memory, expected_memory);
+        assert_eq!(configure(&mut device), Ok(Preset::Bank));
+        assert_eq!(device.writes, 16);
+    }
+
+    #[test]
+    fn switching_supported_presets_restores_the_original_slot() {
+        let mut device = preset_three();
+        let before = device.memory.clone();
+        device.switch_slot_at = Some((2, 4));
+        let error = configure(&mut device).unwrap_err();
+        assert!(error.contains("original records restored"), "{error}");
+        assert_eq!(device.memory, before);
+        assert_eq!(read_status(&mut device).unwrap().preset(), Ok(Preset::Hold));
     }
 
     #[test]
@@ -632,7 +701,7 @@ mod tests {
     fn preset_change_during_setup_restores_original_records() {
         let mut device = Fake::measured();
         let before = device.memory.clone();
-        device.switch_slot_at = Some(1);
+        device.switch_slot_at = Some((1, 5));
         let error = configure(&mut device).unwrap_err();
         assert!(error.contains("original records restored"), "{error}");
         assert_eq!(device.writes, 17);
@@ -668,18 +737,15 @@ mod tests {
         configure(&mut device).unwrap();
         checked(&mut device).unwrap();
         device.state[10] = 5;
-        let message = "Preset 6 is active. Select preset 5 to use the knobs.";
+        let message = "Preset 6 is active. Select preset 3 or 5 to use the knobs.";
         assert_eq!(checked(&mut device).unwrap_err(), message);
         assert_eq!(
-            read_status(&mut device)
-                .unwrap()
-                .checked_pads()
-                .unwrap_err(),
+            read_status(&mut device).unwrap().preset().unwrap_err(),
             message
         );
-        device.state[10] = SLOT as u8;
+        device.state[10] = Preset::Hold as u8 - 1;
         checked(&mut device).unwrap();
-        let address = SLOT * STRIDE + ENCODERS;
+        let address = Preset::Hold.encoder(0);
         device.memory[address] = 0;
         assert!(checked(&mut device).is_err());
     }

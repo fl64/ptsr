@@ -48,9 +48,9 @@ On the panel, the P numbers are the numbers printed on the device. Each cell sho
    selected slice. Turn knobs 5–6 for the whole Chop region.
 3. On the visible panel, press LEFT for the screens view, then P12 Help. LEFT and RIGHT select the Help tabs. Check that F1 shows the
    controller. Select knobs 3–6 on the diagram to read their full actions.
-4. Return to Pads. Turn bank 1 knobs 2–7 and bank 2 knobs 1–7. Check that no pad
-   value changes. Open pad edit. Release PAD BANK, then press RIGHT to change the page. On TONE, turn
-   knobs 7, 5 and 3. Check volume, pitch and mute group, from top to bottom.
+4. Return to Pads. On TONE, turn E7, E5 and E3. Check the volume, pitch and mute
+   group of the selected pad. E1 selects the pad. E2 and E4 have no role here.
+   Open pad edit. Close the panel and press RIGHT to change the page.
    Check that the knob strip marks the knob and shows the value.
 5. Start playback. Turn knob 8 in each bank. Listen for smooth
    changes in volume. Press STOP. Check that playback pauses and the panel stays as it was.

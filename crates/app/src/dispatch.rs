@@ -1875,6 +1875,9 @@ impl App {
             return;
         }
         match ev {
+            midi::Event::SmcBankProfile(active) => {
+                self.help_overlay.controller.bank_switch = active
+            }
             midi::Event::SetupStatus { ready, message } => {
                 self.help_overlay.controller.smc_status = Some((ready, message.clone()));
                 self.post_system_notice(
