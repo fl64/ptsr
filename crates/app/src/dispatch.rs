@@ -1041,7 +1041,7 @@ impl App {
             }
             Action::Back if self.pattern_view.edit => self.leave_step_edit(),
             // The A1 settings lie over the A1 view: Back closes the top one first (134).
-            Action::Back if self.pattern_panel.is_some() => self.pattern_panel = None,
+            Action::Back if self.pattern_panel.is_some() => self.close_pattern_setup(),
             // the mode goes first and the screen stays: A1 keeps its view (98b, 138)
             Action::Back if self.erase_pads => self.toggle_pattern_erase(),
             Action::Back if self.pattern_erasing() => self.toggle_pattern_erase(),
@@ -3001,14 +3001,8 @@ impl App {
             self.pads.selected = (self.pads.selected as i32 + steps).clamp(0, 15) as usize;
             return;
         }
-        if self.screen == Screen::Pads && self.pattern_view.overview && self.pattern_panel.is_none()
-        {
-            // Outside Step Edit, knob 1 selects a row; in Step Edit, it moves the step (175).
-            if self.pattern_view.edit {
-                self.move_pattern_position(steps, false);
-            } else {
-                self.move_pattern_row(steps, false);
-            }
+        if self.screen == Screen::Pads && self.pattern_view.overview {
+            self.move_pattern_position(steps, false);
             return;
         }
         let right = steps > 0;
@@ -3100,19 +3094,6 @@ impl App {
                 let view = self.panel_view();
                 self.panel.sync_view(view);
                 self.panel.move_view(steps);
-            }
-            return;
-        }
-        if self.pattern_view.edit
-            && matches!(
-                target,
-                StepTarget::Param(
-                    Param::PatternBars | Param::PatternQuantize | Param::PatternStrength
-                )
-            )
-        {
-            if let Some(text) = self.pattern_setup_refusal() {
-                self.pattern_notice(text);
             }
             return;
         }

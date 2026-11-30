@@ -396,19 +396,10 @@ impl App {
             ("Projects", "Project", "select")
         } else if self.path_picker.is_some() {
             ("Paths", "Folder", "folder")
-        } else if self.pattern_panel.is_some() {
+        } else if self.pattern_panel.is_some() && !self.pattern_view.overview {
             ("Transport", "Page", "param")
         } else if self.pattern_knobs() {
-            // Outside Step Edit, knob 1 selects the pad row (175); in Step Edit, the step.
-            (
-                "Pattern",
-                "Bar",
-                if self.pattern_view.edit {
-                    "step"
-                } else {
-                    "row"
-                },
-            )
+            ("Pattern", "Bar", "step")
         } else {
             match self.panel_view() {
                 View::Pads => (self.pads.page().0, "Bank", "pad"),

@@ -3343,7 +3343,8 @@ L="none"
                 .iter()
                 .position(|row| row.contains("F5 PATTERN"))
                 .unwrap();
-            (rows[title].clone(), rows[title + 1].clone())
+            let ruler = title + 1 + usize::from(rows[title + 1].starts_with("loop "));
+            (rows[title].clone(), rows[ruler].clone())
         };
         for size in SIZES {
             let long = if size.0 == 80 {
@@ -3658,7 +3659,7 @@ L="none"
             );
             let (_, buffer) = render_app(case, &keymap, app, now);
             let ruler = (0..size.0)
-                .map(|x| buffer[(x, 2)].symbol())
+                .map(|x| buffer[(x, 3)].symbol())
                 .collect::<String>();
             assert_eq!(ruler.matches('•').count(), 7);
             assert_eq!(ruler.matches('◆').count(), 1);
@@ -3725,7 +3726,7 @@ L="none"
             .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
             .collect::<Vec<_>>();
         // Cells grow past three columns when the terminal is wide.
-        let ruler = &rows[2];
+        let ruler = &rows[3];
         let one = ruler.chars().position(|c| c == '1').unwrap();
         let two = ruler.chars().position(|c| c == '2').unwrap();
         assert_eq!(ruler.matches('•').count(), 8);
@@ -4184,9 +4185,9 @@ L="none"
                     .collect();
                 assert!(rows[1].contains("F5 PATTERN"), "{}", rows[1]);
                 assert!(
-                    rows[2].contains(" 1 ") && rows[2].contains(" 4 "),
+                    rows[3].contains(" 1 ") && rows[3].contains(" 4 "),
                     "{}",
-                    rows[2]
+                    rows[3]
                 );
                 let notice = warning.unwrap_or(if second_tap {
                     "Tempo 150.0 BPM"

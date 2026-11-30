@@ -61,7 +61,6 @@ impl App {
                     ))
                 })
             }
-            (View::Pattern, Action::PatternControls) => self.pattern_setup_refusal().and_then(why),
             // The pads mode belongs to Step Edit (177).
             (View::Pattern, Action::PatternPadsMode) => {
                 (!self.pattern_view.edit).then(|| Grey::Why("open Step Edit first".into()))

@@ -340,7 +340,7 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
             drive.tap(KeyCode::F(1), M::NONE);
             step(&mut drive);
         } else {
-            // Outside Step Edit knob 1 selects rows (175); RIGHT chooses the next bar.
+            // RIGHT chooses the next bar.
             list_button(&mut drive, true);
         }
         for width in [80, 120] {

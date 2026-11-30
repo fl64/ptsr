@@ -105,6 +105,7 @@ pub(super) struct State {
     pub overview: bool,
     pub hide_empty_banks: bool,
     pub edit: bool,
+    pub resume_edit_after_setup: bool,
     /// The pads mode of Step Edit: `true` is pads = steps, `false` is pads = sounds.
     /// It stays for the next Step Edit until the project changes.
     pub pads_steps: bool,
@@ -127,6 +128,7 @@ impl Default for State {
             overview: false,
             hide_empty_banks: true,
             edit: false,
+            resume_edit_after_setup: false,
             pads_steps: true,
             cursor_cell: 0,
             cursor_visited: false,
@@ -493,7 +495,9 @@ impl super::App {
             u32::from(model.bars) * TICKS_PER_BAR,
         )
         .map_or(0, |tick| (tick / model.division.spacing()) as usize);
-        (if self.pattern_view.edit {
+        (if self.pattern_view.edit
+            || (self.pattern_panel.is_some() && self.pattern_view.resume_edit_after_setup)
+        {
             self.pattern_view.cursor_cell
         } else {
             self.pattern_view.browse_cell.unwrap_or(playhead)
@@ -526,7 +530,9 @@ impl super::App {
                 .min(count.saturating_sub(1))
         };
         self.pattern_view.browse_cell = Some(next);
-        if self.pattern_view.edit {
+        if self.pattern_view.edit
+            || (self.pattern_panel.is_some() && self.pattern_view.resume_edit_after_setup)
+        {
             self.pattern_view.cursor_cell = next;
             self.pattern_view.cursor_visited = true;
             self.pattern_view.selected_event = None;
@@ -649,6 +655,7 @@ impl super::App {
             pads_steps: self.pattern_view.edit && self.pattern_view.pads_steps,
             detail: None,
             setup: String::new(),
+            setup_key: None,
             setup_focus: false,
             empty: None,
         };
@@ -762,6 +769,9 @@ impl super::App {
             ];
         }
         view.setup = fields.join(" · ");
+        if focus.is_none() && !self.input_sources.last_is_smc() {
+            view.setup_key = key(input::Action::PatternControls);
+        }
         view.setup_focus = focus.is_some();
         view.status = match clock {
             Some(state) if state.playing => {
@@ -785,7 +795,7 @@ impl super::App {
         view.first_cell = cursor / page * page;
         if !view.editing && self.pattern_panel.is_none() && !self.key_notice_blocked() {
             if self.input_sources.last_is_smc() {
-                view.cursor_hint = Some("E1 row · ◀ ▶ bar".into());
+                view.cursor_hint = Some("E1 step · E2 row · ◀ ▶ bar".into());
             } else {
                 use input::Action;
                 let cue = |actions: [Action; 2], label: &str| {
@@ -811,7 +821,9 @@ impl super::App {
         }
         let end = (view.first_cell + page).min(view.total_cells);
         view.recording_lines = recording_lines(view.first_cell..end, spacing, record_grid);
-        if !view.editing && !self.erase_pads && !self.pattern_erasing() {
+        let editing = view.editing
+            || (self.pattern_panel.is_some() && self.pattern_view.resume_edit_after_setup);
+        if !editing && !self.erase_pads && !self.pattern_erasing() {
             view.hit_destination = hit_destination(
                 clock,
                 loop_ticks,

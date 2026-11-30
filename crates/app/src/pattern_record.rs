@@ -782,8 +782,9 @@ impl crate::App {
             || (self.screen == input::Screen::Pads && self.pattern_view.overview)
     }
 
-    pub(super) fn pattern_setup_refusal(&self) -> Option<&'static str> {
-        self.pattern_view.edit.then_some("Close Step Edit first.")
+    pub(super) fn close_pattern_setup(&mut self) {
+        self.pattern_panel = None;
+        self.pattern_view.edit = std::mem::take(&mut self.pattern_view.resume_edit_after_setup);
     }
 
     pub(super) fn pattern_panel_action(&mut self, action: input::Action) {
@@ -795,16 +796,13 @@ impl crate::App {
             if self.help_open {
                 return;
             }
-            if let Some(text) = self.pattern_setup_refusal() {
-                self.pattern_notice(text);
-                return;
-            }
             // Setup lives on the Pattern screen; other screens open it with focus.
             if !(self.screen == input::Screen::Pads && self.pattern_view.overview) {
                 self.goto(input::Screen::Pads);
                 self.pattern_view.overview = true;
                 self.pattern_view.browse_cell = None;
-            } else if self.pattern_panel.take().is_some() {
+            } else if self.pattern_panel.is_some() {
+                self.close_pattern_setup();
                 return;
             }
             self.flush_audio();
@@ -825,6 +823,7 @@ impl crate::App {
                     return;
                 }
             }
+            self.pattern_view.resume_edit_after_setup = std::mem::take(&mut self.pattern_view.edit);
             self.pattern_panel = Some(0);
             return;
         }
@@ -1032,6 +1031,17 @@ impl crate::App {
         };
         if self.audio_alive().is_some() {
             self.send(command);
+        }
+        if matches!(setting, Setting::Bars) {
+            let last =
+                usize::from(pattern.bars) * self.pattern_view.division.cells_per_bar() as usize - 1;
+            if self.pattern_view.cursor_cell > last {
+                self.pattern_view.cursor_cell = last;
+                self.pattern_view.selected_event = None;
+            }
+            if let Some(cell) = &mut self.pattern_view.browse_cell {
+                *cell = (*cell).min(last);
+            }
         }
         self.dirty();
         Ok(true)

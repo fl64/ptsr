@@ -3152,11 +3152,10 @@ fn shipped_left_and_right_buttons_match_keyboard_results_in_each_view() {
     let before = pattern.app.pads.pattern.clone();
     list_button(&mut pattern, true);
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 16);
-    // Outside Step Edit knob 1 selects a row and leaves the time cell (175).
     turn(&mut pattern, 30, 65);
-    assert_eq!(pattern.app.pattern_view.browse_cell, Some(16));
+    assert_eq!(pattern.app.pattern_view.browse_cell, Some(17));
     list_button(&mut pattern, true);
-    assert_eq!(pattern.app.pattern_view.browse_cell, Some(16));
+    assert_eq!(pattern.app.pattern_view.browse_cell, Some(17));
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 16);
     list_button(&mut pattern, false);
     assert_eq!(pattern.app.pattern_overview(&pattern.keymap).first_cell, 0);
@@ -3928,9 +3927,12 @@ fn a1_position_and_master_keep_their_routes_and_close_restores_pads() {
     for drive in [&mut keyboard, &mut controller] {
         drive.tap(KeyCode::Char('n'), M::ALT);
     }
+    let field = controller.app.pattern_panel;
     keyboard.tap(KeyCode::Down, M::NONE);
     turn(&mut controller, 30, 65);
-    assert_eq!(controller.app.pattern_panel, keyboard.app.pattern_panel);
+    assert_ne!(keyboard.app.pattern_panel, field);
+    assert_eq!(controller.app.pattern_panel, field);
+    assert_eq!(controller.app.pattern_view.browse_cell, Some(1));
     assert_eq!(controller.app.pads.bank, 0);
     keyboard.tap(KeyCode::Char(']'), M::NONE);
     turn(&mut controller, 37, 65);
@@ -6081,9 +6083,9 @@ fn setup_line_shows_the_current_settings() {
     );
 }
 
-/// Scenario "Knob 1 selects a row outside Step Edit".
+/// Scenario "Knob 1 moves the step in both views".
 #[test]
-fn knob_1_selects_a_row_outside_step_edit() {
+fn knob_1_moves_the_step_in_both_views() {
     let mut drive = smc_drive();
     drive.app.pads.pattern = Some(session::PatternState {
         slot: "A1".into(),
@@ -6099,8 +6101,11 @@ fn knob_1_selects_a_row_outside_step_edit() {
             .smc_knob_detail("e1", Some("smc.position"))
             .unwrap_or_default()
     };
-    assert!(role(&drive).contains("row"), "{}", role(&drive));
+    assert!(role(&drive).contains("step"), "{}", role(&drive));
     drive.bytes(SMC, &[0xB0, 30, 65]);
+    drive.frame();
+    assert_eq!(drive.app.pattern_view.browse_cell, Some(1));
+    drive.bytes(SMC, &[0xB0, 31, 65]);
     let frame = drive.frame();
     assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (1, 1));
     assert!(
@@ -6110,7 +6115,7 @@ fn knob_1_selects_a_row_outside_step_edit() {
             .any(|command| matches!(command, Command::PadPress { .. })),
         "a row choice is silent"
     );
-    assert_eq!(drive.app.pattern_view.browse_cell, None);
+    assert_eq!(drive.app.pattern_view.browse_cell, Some(1));
     drive.tap(KeyCode::F(7), M::NONE);
     assert!(drive.app.pattern_view.edit);
     assert!(role(&drive).contains("step"), "{}", role(&drive));

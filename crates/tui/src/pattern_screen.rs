@@ -42,6 +42,7 @@ pub struct PatternOverview {
     pub detail: Option<String>,
     /// The always visible setup values.
     pub setup: String,
+    pub setup_key: Option<String>,
     /// The setup line has the input focus.
     pub setup_focus: bool,
     /// Two lines for a pattern with no visible hits.
@@ -128,6 +129,38 @@ fn shown_rows(view: &PatternOverview, selected: usize) -> Vec<usize> {
         .collect()
 }
 
+/// One rail segment covers the same fraction of the whole loop at every zoom.
+fn loop_map(view: &PatternOverview, page: usize, width: usize) -> Line<'static> {
+    let length = width.min(view.total_cells);
+    let mut spans = Vec::with_capacity(length);
+    if length == 0 {
+        return Line::default();
+    }
+    let segment = |cell: usize| cell * length / view.total_cells;
+    let first = segment(view.first_cell);
+    let last = segment((view.first_cell + page.saturating_sub(1)).min(view.total_cells - 1));
+    let playing = view.playhead.map(segment);
+    for index in 0..length {
+        let visible = (first..=last).contains(&index);
+        let (mark, color) = if Some(index) == playing {
+            ("▼", CYAN)
+        } else if visible {
+            ("━", WHITE)
+        } else {
+            ("─", DIM)
+        };
+        let style = if visible {
+            Style::new()
+                .fg(BG)
+                .bg(if Some(index) == playing { CYAN } else { PLATE })
+        } else {
+            Style::new().fg(color).bg(BG)
+        };
+        spans.push(Span::styled(mark, style));
+    }
+    Line::from(spans)
+}
+
 pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view: &PatternOverview) {
     if area.width < 40 || area.height == 0 {
         return;
@@ -183,16 +216,45 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
         }
     });
     let badge_width = badge.as_deref().map_or(0, |badge| Span::raw(badge).width());
-    let title = clip_label(&title, width.saturating_sub(badge_width));
+    let selected = pads.bank * 16 + pads.selected;
+    let rows = shown_rows(view, selected);
+    let bank_rules = rows
+        .windows(2)
+        .filter(|pair| pair[0] / 16 != pair[1] / 16)
+        .count();
+    let has_map = view.total_cells > 0 && count > 0;
+    let map_row = has_map
+        && area.height >= 6
+        && (view.empty.is_some() || rows.len() + bank_rules + 6 <= usize::from(area.height));
+    let compact = has_map && !map_row;
+    let reserve = if compact { 6 } else { 0 };
+    let title = clip_label(&title, width.saturating_sub(badge_width + reserve));
     let gap = width.saturating_sub(Span::raw(&title).width() + badge_width);
-    let mut spans = vec![
-        Span::styled(title, Style::new().fg(CYAN).bold()),
-        Span::raw(" ".repeat(gap)),
-    ];
+    let mut spans = vec![Span::styled(title, Style::new().fg(CYAN).bold())];
+    if compact {
+        let map = loop_map(view, count, gap.saturating_sub(2));
+        let padding = gap.saturating_sub(map.width() + 1);
+        spans.push(Span::raw(" "));
+        spans.extend(map.spans);
+        spans.push(Span::raw(" ".repeat(padding)));
+    } else {
+        spans.push(Span::raw(" ".repeat(gap)));
+    }
     if let Some(badge) = badge {
         spans.push(Span::styled(badge, Style::new().fg(MARK).bold()));
     }
     frame.render_widget(Line::from(spans), line(area.y));
+
+    let area = if map_row {
+        let label = " loop ";
+        let map = loop_map(view, count, width.saturating_sub(label.len()));
+        let mut spans = vec![Span::styled(label, Style::new().fg(DIM))];
+        spans.extend(map.spans);
+        frame.render_widget(Line::from(spans), line(area.y + 1));
+        Rect::new(area.x, area.y + 1, area.width, area.height - 1)
+    } else {
+        area
+    };
 
     // The detail and setup lines follow the grid. They keep two rows at the bottom.
     let bottom = area.bottom();
@@ -287,8 +349,6 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
         frame.render_widget(Line::from(spans), line(area.y + 1));
     }
 
-    let selected = pads.bank * 16 + pads.selected;
-    let rows = shown_rows(view, selected);
     // Room under the beat numbers, above the velocity lane. Start early enough to
     // fill it, but late enough that the selected row and its bank rules fit.
     let room = usize::from(grid_bottom.saturating_sub(area.y + 3));
@@ -395,12 +455,10 @@ fn footer(frame: &mut Frame, area: Rect, view: &PatternOverview, y: u16) {
     }
     let line = |y: u16| Rect::new(area.x, y, area.width, 1);
     frame.render_widget(Line::from(clip_label(&detail, width)).fg(CYAN), line(y));
+    let key = view.setup_key.as_deref().unwrap_or("");
     frame.render_widget(
-        Line::from(clip_label(&format!(" setup  {}", view.setup), width)).fg(if view.setup_focus {
-            CYAN
-        } else {
-            DIM
-        }),
+        Line::from(clip_label(&format!("{key} setup  {}", view.setup), width))
+            .fg(if view.setup_focus { CYAN } else { DIM }),
         line(y + 1),
     );
 }
