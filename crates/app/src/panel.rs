@@ -79,8 +79,8 @@ impl Display {
 }
 
 pub(super) struct Config {
-    cells: HashMap<View, [Option<Cell>; 12]>,
-    displays: HashMap<(View, usize), (String, Display)>,
+    cells: HashMap<(View, usize), [Option<Cell>; 12]>,
+    displays: HashMap<(View, usize, usize), (String, Display)>,
     pub warnings: Vec<String>,
 }
 
@@ -124,10 +124,10 @@ impl Config {
                     .push(format!("{file}: {name}: invalid page"));
                 continue;
             };
-            // A view has one page of 12 actions; more goes to its own screen or mode.
-            if page > 1 {
+            let last = if view == View::Pattern { 2 } else { 1 };
+            if page > last {
                 config.warnings.push(format!(
-                    "{file}: {name} page {page}: a view has one action page"
+                    "{file}: {name} page {page}: last action page is {last}"
                 ));
                 continue;
             }
@@ -150,10 +150,10 @@ impl Config {
                         .push(format!("{where_}: outside 1-12 or fixed bottom row"));
                     continue;
                 };
-                let key = (view, cell);
+                let key = (view, page, cell);
                 let slots = config
                     .cells
-                    .entry(view)
+                    .entry((view, page))
                     .or_insert_with(|| std::array::from_fn(|_| None));
                 if !seen.insert(key) {
                     slots[cell - 1] = None;
@@ -200,15 +200,20 @@ impl Config {
         config
     }
 
-    pub(super) fn display(&self, view: View, cell: u8) -> Option<(&str, Display)> {
+    pub(super) fn display(&self, view: View, page: usize, cell: u8) -> Option<(&str, Display)> {
         self.displays
-            .get(&(view, usize::from(cell)))
+            .get(&(view, page, usize::from(cell)))
             .map(|(label, display)| (label.as_str(), *display))
     }
 
+    #[cfg(test)]
     pub(super) fn cell(&self, view: View, cell: u8) -> Option<&Cell> {
+        self.at(view, 1, cell).or_else(|| self.at(view, 2, cell))
+    }
+
+    fn at(&self, view: View, page: usize, cell: u8) -> Option<&Cell> {
         self.cells
-            .get(&view)?
+            .get(&(view, page))?
             .get(usize::from(cell.checked_sub(1)?))?
             .as_ref()
     }
@@ -345,14 +350,29 @@ impl State {
         self.page
     }
 
+    fn layout_page(&self, view: View) -> usize {
+        if view == View::Pattern { self.page } else { 1 }
+    }
+
+    fn active_cell(&self, view: View, cell: u8) -> Option<&Cell> {
+        self.config.at(view, self.layout_page(view), cell)
+    }
+
     pub(super) fn choice(&mut self, view: View, cell: u8) -> Choice {
         let action = match cell {
             13 => return Choice::Back,
             14 => return Choice::Action(Action::Undo),
             15 => return Choice::Action(Action::Redo),
             1..=12 if self.page == 0 => SCREENS[usize::from(cell - 1)].1,
-            1..=12 if self.config.display(view, cell).is_some() => return Choice::Display,
-            1..=12 => self.config.cell(view, cell).map(|cell| cell.action),
+            1..=12
+                if self
+                    .config
+                    .display(view, self.layout_page(view), cell)
+                    .is_some() =>
+            {
+                return Choice::Display;
+            }
+            1..=12 => self.active_cell(view, cell).map(|cell| cell.action),
             _ => None,
         };
         match action {
@@ -365,18 +385,41 @@ impl State {
     /// The action of an action cell; the screens view and the fixed row have none.
     pub(super) fn action(&self, view: View, cell: u8) -> Option<Action> {
         (self.page != 0 && cell <= 12)
-            .then(|| self.config.cell(view, cell).map(|cell| cell.action))
+            .then(|| self.active_cell(view, cell).map(|cell| cell.action))
             .flatten()
     }
 
+    pub(super) fn label_slot(&self, view: View, label: &str) -> Option<(usize, u8)> {
+        for page in 1..=2 {
+            for slot in 1..=12 {
+                if self
+                    .config
+                    .at(view, page, slot)
+                    .is_some_and(|c| c.label == label)
+                    || self
+                        .config
+                        .display(view, page, slot)
+                        .is_some_and(|(name, _)| name == label)
+                {
+                    return Some((page, slot));
+                }
+            }
+        }
+        None
+    }
+
     /// The action cell of `view` that runs `action`, with its label (178).
-    pub(super) fn cell_for(&self, view: View, action: Action) -> Option<(u8, &str)> {
-        (1..=12).find_map(|cell| {
-            self.config
-                .cell(view, cell)
-                .filter(|item| item.action == action)
-                .map(|item| (cell, item.label.as_str()))
-        })
+    pub(super) fn cell_for(&self, view: View, action: Action) -> Option<(usize, u8, &str)> {
+        for page in 1..=2 {
+            for slot in 1..=12 {
+                if let Some(cell) = self.config.at(view, page, slot)
+                    && cell.action == action
+                {
+                    return Some((page, slot, &cell.label));
+                }
+            }
+        }
+        None
     }
 
     pub(super) fn label(&self, view: View, cell: u8) -> Option<&str> {
@@ -386,23 +429,35 @@ impl State {
             (_, 15) => Some("redo"),
             (0, 1..=12) => Some(SCREENS[usize::from(cell - 1)].0).filter(|l| !l.is_empty()),
             _ => self
-                .config
-                .cell(view, cell)
+                .active_cell(view, cell)
                 .map(|cell| cell.label.as_str())
-                .or_else(|| self.config.display(view, cell).map(|(label, _)| label)),
+                .or_else(|| {
+                    self.config
+                        .display(view, self.layout_page(view), cell)
+                        .map(|(label, _)| label)
+                }),
         }
     }
 
     /// The display cell of `view`, when the action page shows (177).
     pub(super) fn display(&self, view: View, cell: u8) -> Option<Display> {
         (self.page != 0 && cell <= 12)
-            .then(|| self.config.display(view, cell).map(|(_, display)| display))
+            .then(|| {
+                self.config
+                    .display(view, self.layout_page(view), cell)
+                    .map(|(_, display)| display)
+            })
             .flatten()
     }
 
-    /// Move between the screens view (0) and the actions (1), without a wrap.
+    /// Move between adjacent groups without wrapping past either end.
     pub(super) fn move_view(&mut self, steps: i32) {
-        self.page = (self.page as i64 + i64::from(steps)).clamp(0, 1) as usize;
+        let last = match self.view {
+            Some(View::Pads | View::PadEdit | View::Chop | View::ChopEdit) => 2,
+            Some(View::Pattern) if self.config.cells.contains_key(&(View::Pattern, 2)) => 2,
+            _ => 1,
+        };
+        self.page = (self.page as i64 + i64::from(steps)).clamp(0, last) as usize;
     }
 
     /// Show action page 1, the view that a reveal and a screen change open.
@@ -411,8 +466,12 @@ impl State {
     }
 
     pub(super) fn sync_view(&mut self, view: View) {
-        if self.view.is_some_and(|previous| previous != view) {
-            self.page = 1;
+        if self.view != Some(view) && (self.view.is_some() || self.page != 0) {
+            self.page = if matches!(view, View::PadEdit | View::ChopEdit) {
+                2
+            } else {
+                1
+            };
             self.target_menu = None;
         }
         self.view = Some(view);
@@ -445,6 +504,26 @@ impl App {
             Screen::Chop => View::Chop,
             Screen::Fx => View::Fx,
             Screen::Settings => View::Settings,
+        }
+    }
+
+    pub(super) fn move_panel_page(&mut self, steps: i32) {
+        let view = self.panel_view();
+        self.panel.sync_view(view);
+        self.panel.move_view(steps);
+    }
+
+    pub(super) fn panel_action_view(&self) -> View {
+        let view = self.panel_view();
+        if !self.panel.visible() || self.panel.view.is_none() {
+            return view;
+        }
+        match (view, self.panel.page()) {
+            (View::Pads | View::PadEdit, 1) => View::Pads,
+            (View::Pads | View::PadEdit, 2) => View::PadEdit,
+            (View::Chop | View::ChopEdit, 1) => View::Chop,
+            (View::Chop | View::ChopEdit, 2) => View::ChopEdit,
+            _ => view,
         }
     }
 
@@ -625,7 +704,7 @@ impl App {
             {
                 return self.target_snapshot(target);
             }
-            let view = self.panel_view();
+            let view = self.panel_action_view();
             let overrides = self.smc_cell_overrides();
             let labels = std::array::from_fn(|index| {
                 if let Some(owner) = &overrides[index] {
@@ -647,6 +726,9 @@ impl App {
             let name = match view {
                 View::Pads => "PADS",
                 View::PadEdit => "PAD EDIT",
+                View::Pattern if !self.panel.config.cells.contains_key(&(View::Pattern, 2)) => {
+                    "Actions"
+                }
                 View::Pattern => "PATTERN",
                 View::Files => "FILES",
                 View::Chop => "CHOP",
@@ -656,7 +738,14 @@ impl App {
             };
             tui::CommandPanel {
                 labels,
-                page: self.panel.page(),
+                page: if self.panel.view.is_none()
+                    && self.panel.page() != 0
+                    && matches!(view, View::PadEdit | View::ChopEdit)
+                {
+                    2
+                } else {
+                    self.panel.page()
+                },
                 view: name,
                 target: false,
                 flash: self.panel_flash(),
@@ -773,6 +862,8 @@ mod tests {
             "edit steps",
             "enter",
             "env page",
+            "prev slice",
+            "next slice",
             "equal parts",
             "erase hits",
             "exit",
@@ -848,9 +939,9 @@ mod tests {
             "{:?}",
             panel.config.warnings
         );
-        let views: Vec<View> = panel.config.cells.keys().copied().collect();
+        let views: Vec<View> = panel.config.cells.keys().map(|&(view, _)| view).collect();
         for view in views {
-            for page in 0..=1 {
+            for page in 0..=2 {
                 panel.page = page;
                 for cell in 1..=16 {
                     if let Some(label) = panel.label(view, cell) {
@@ -951,8 +1042,8 @@ mod tests {
                 &[
                     "remove all cuts",
                     "loop play",
-                    "play range",
-                    "cursor step",
+                    "",
+                    "",
                     "put on pads",
                     "fill pads",
                     "edit slice",
@@ -967,11 +1058,11 @@ mod tests {
                 View::ChopEdit,
                 &[
                     "",
-                    "",
-                    "",
-                    "",
-                    "",
-                    "",
+                    "loop play",
+                    "play range",
+                    "cursor step",
+                    "prev slice",
+                    "next slice",
                     "",
                     "",
                     "norm",
@@ -989,7 +1080,7 @@ mod tests {
                     config
                         .cell(view, cell)
                         .map(|cell| cell.label.as_str())
-                        .or_else(|| config.display(view, cell).map(|(label, _)| label))
+                        .or_else(|| config.display(view, 1, cell).map(|(label, _)| label))
                         .unwrap_or("")
                 })
                 .collect();
@@ -1009,7 +1100,7 @@ mod tests {
         );
         assert_eq!(
             config.warnings,
-            ["config/panel.toml: chop page 2: a view has one action page"]
+            ["config/panel.toml: chop page 2: last action page is 1"]
         );
         assert_eq!(config.cell(View::Chop, 1).unwrap().label, "cut");
         assert!(config.cell(View::Chop, 2).is_none());

@@ -388,6 +388,10 @@ fn every_current_controller_action_has_a_keyboard_route() {
                 let mut route = State::default();
                 assert_eq!(route.press(SMC, 1), Press::Revealed);
                 assert_eq!(route.page(), 1);
+                route.sync_view(view);
+                if route.label_slot(view, &cell.label).unwrap().0 == 2 {
+                    route.move_view(1);
+                }
                 assert_eq!(
                     route.choice(view, slot),
                     if cell.action == Action::Quit {
@@ -399,6 +403,7 @@ fn every_current_controller_action_has_a_keyboard_route() {
                 );
                 let contextual = match cell.action {
                     Action::ChopCommit => has("chop.edit"),
+                    Action::MarkerSelect(_) => has("chop.cursor_left") && has("chop.cursor_right"),
                     Action::PatternClear => has("pad.clear"),
                     Action::PatternParamPrev => has("edit.param_prev"),
                     Action::PatternParamNext => has("edit.param_next"),
@@ -1501,11 +1506,12 @@ fn a1_grid_cell_matches_the_keyboard() {
     assert_ne!(controller.app.master_db, master);
     assert_eq!(controller.app.panel.page(), 1);
     list_button(&mut controller, true);
-    assert_eq!(controller.app.panel.page(), 1);
+    assert_eq!(controller.app.panel.page(), 2);
     assert_eq!(controller.app.pads.bank, 0, "a visible panel takes RIGHT");
     // Grid moved to the A1 actions (127): LEFT, then A1.
-    list_button(&mut controller, false);
+    screens_page(&mut controller);
     cell(&mut controller, panel_note(4));
+    list_button(&mut controller, true);
     let finer = slot_of(panel::View::Pattern, "grid +");
     assert_eq!(
         controller.app.panel_snapshot().unwrap().labels[usize::from(finer - 1)].as_deref(),
@@ -1581,7 +1587,7 @@ fn the_screens_view_opens_help_and_setup() {
         let mut drive = reach_drive(view, sound.clone());
         let screen = drive.app.screen;
         cell(&mut drive, panel_note(1));
-        list_button(&mut drive, false);
+        screens_page(&mut drive);
         let main = drive.app.panel_snapshot().unwrap();
         assert_eq!(main.labels[5].as_deref(), Some("mixer"));
         assert_eq!(main.labels[6].as_deref(), Some("setup"));
@@ -1973,7 +1979,7 @@ fn pattern_record_and_erase_cells_match_keyboard_modes() {
         }
         let keyboard_frame = keyboard.tap(code, modifiers);
         cell(&mut controller, 64);
-        list_button(&mut controller, false);
+        screens_page(&mut controller);
         cell(&mut controller, panel_note(4)); // A1 actions (127).
         assert_eq!(controller.app.panel_view(), panel::View::Pattern);
         let controller_frame = cell(&mut controller, note);
@@ -2597,8 +2603,9 @@ fn learning_answer_keeps_its_chosen_control() {
 /// The panel slot (1-12, top-down) of a shipped label in `view`: tests follow the layout (138).
 fn slot_of(view: panel::View, label: &str) -> u8 {
     let state = panel::State::default();
-    (1..=12)
-        .find(|&slot| state.label(view, slot) == Some(label))
+    state
+        .label_slot(view, label)
+        .map(|(_, slot)| slot)
         .unwrap_or_else(|| panic!("no {label} in {view:?}"))
 }
 
@@ -2790,7 +2797,8 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
                 let action = cell_info.action;
                 if matches!(
                     action,
-                    Action::Quit
+                    Action::MarkerSelect(_)
+                        | Action::Quit
                         | Action::PadPage(_)
                         | Action::ChopCommit
                         | Action::PatternClear
@@ -2839,11 +2847,20 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
                     keyboard.tap(key.1, key.2)
                 };
                 cell(&mut controller, 64);
+                if controller
+                    .app
+                    .panel
+                    .label_slot(view, &cell_info.label)
+                    .unwrap()
+                    .0
+                    == 2
+                {
+                    list_button(&mut controller, true);
+                }
                 assert_eq!(
-                    controller.app.panel.page(),
-                    1,
-                    "{view:?} {action:?}: {:?}",
-                    controller.app.input_log
+                    controller.app.panel_snapshot().unwrap().labels[usize::from(slot - 1)]
+                        .as_deref(),
+                    Some(cell_info.label.as_str())
                 );
                 if action == Action::HelpToggle {
                     keyboard.tap(KeyCode::Tab, M::NONE);
@@ -2891,7 +2908,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
             }
         }
     }
-    assert_eq!(checked + special, 57);
+    assert_eq!(checked + special, 60);
 
     for view in ALL_VIEWS {
         let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
@@ -2906,7 +2923,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
             &mut keyboard.mods,
         ));
         cell(&mut controller, 64);
-        list_button(&mut controller, false);
+        screens_page(&mut controller);
         cell(&mut controller, panel_note(12));
         assert!(
             matches!(controller.app.ask, Some(Ask::Exit { .. })),
@@ -4206,7 +4223,7 @@ fn the_panel_shows_only_while_pad_bank_is_held() {
 }
 
 /// Every shipped action cell gives the same result through a PAD BANK hold (131)
-/// as through the second-bank route. The matrix drives 57 cells, so it is slow.
+/// as through the second-bank route. The matrix drives 60 cells, so it is slow.
 #[test]
 fn shipped_panel_cells_act_the_same_during_a_hold() {
     let config = panel::Config::parse(
@@ -4222,9 +4239,21 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
             let mut layer = reach_drive(view, sound.clone());
             cell(&mut layer, 64);
+            let page = layer
+                .app
+                .panel
+                .label_slot(view, &config.cell(view, slot).unwrap().label)
+                .unwrap()
+                .0;
+            if page == 2 {
+                list_button(&mut layer, true);
+            }
             let layer_frame = cell(&mut layer, panel_note(slot));
             let mut held = reach_drive_from(hold_drive(), view, sound);
             hold(&mut held, true);
+            if page == 2 {
+                list_button(&mut held, true);
+            }
             // The first-layer note of the same physical pad.
             let held_frame = cell(&mut held, panel_note(slot) - 16);
             assert_eq!(
@@ -4235,7 +4264,7 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 57);
+    assert_eq!(checked, 60);
 }
 
 /// Scenario "A hold takes LEFT and RIGHT over saved roles" (controller-reach).
@@ -4736,12 +4765,19 @@ fn exit_by_hold(drive: &mut Drive) -> Option<String> {
 }
 
 /// Opens a cell of the screens view during a hold. A target mode first opens its menu.
+fn screens_page(drive: &mut Drive) {
+    list_button(drive, false);
+    if drive.app.panel.page() > 0 {
+        list_button(drive, false);
+    }
+}
+
 fn screens_cell(drive: &mut Drive, slot: u8) {
     hold(drive, true);
     if drive.app.panel_snapshot().is_some_and(|panel| panel.target) && drive.app.ask.is_none() {
         cell(drive, panel_note(15));
     }
-    list_button(drive, false);
+    screens_page(drive);
     cell(drive, panel_note(slot));
     hold(drive, false);
 }
@@ -5610,7 +5646,7 @@ fn a_visible_panel_takes_left_and_right() {
     assert_eq!(drive.app.panel.page(), 0);
     list_button(&mut drive, true);
     list_button(&mut drive, true);
-    assert_eq!(drive.app.panel.page(), 1);
+    assert_eq!(drive.app.panel.page(), 2);
     assert_eq!(drive.app.pads.bank, 0);
     assert_eq!(drive.app.chop.as_ref().unwrap().selected, selected);
     assert_eq!(drive.app.screen, Screen::Chop);
@@ -6335,6 +6371,68 @@ fn knobs_change_nothing_behind_help() {
         assert!(
             drive.app.master_db < master,
             "{view:?}: knob 8 changes master"
+        );
+    }
+}
+
+#[test]
+fn browse_screen_action_groups_with_arrows() {
+    for source in [Source::Keyboard, Source::Button] {
+        let mut drive = reach_drive_from(
+            hold_drive(),
+            panel::View::Chop,
+            Arc::new(Sample::mono(vec![0.3; 4800])),
+        );
+        hold(&mut drive, true);
+        let arrows = |drive: &mut Drive, right| match source {
+            Source::Keyboard => {
+                drive.tap(if right { KeyCode::Right } else { KeyCode::Left }, M::NONE);
+            }
+            _ => {
+                list_button(drive, right);
+            }
+        };
+        let sample = drive.app.panel_snapshot().unwrap();
+        arrows(&mut drive, true);
+        let slice = drive.app.panel_snapshot().unwrap();
+        assert_eq!(slice.page, 2);
+        assert_eq!(&slice.labels[12..], &sample.labels[12..]);
+        assert_eq!(slice.labels[9].as_deref(), Some("join left"));
+        assert_eq!(slice.labels[10].as_deref(), Some("join right"));
+        cell(&mut drive, panel_note(11));
+        assert_eq!(drive.app.chop.as_ref().unwrap().slices().len(), 3);
+        arrows(&mut drive, false);
+        assert_eq!(drive.app.panel_snapshot().unwrap().labels, sample.labels);
+    }
+}
+
+#[test]
+fn slice_page_selects_the_same_neighbor_as_the_keyboard() {
+    for right in [false, true] {
+        let make = || {
+            let mut d = reach_drive_from(
+                hold_drive(),
+                panel::View::Chop,
+                Arc::new(Sample::mono(vec![0.3; 4800])),
+            );
+            let chop = d.app.chop.as_mut().unwrap();
+            chop.select_slice(1);
+            chop.snap = chop::Snap::Cuts;
+            d
+        };
+        let mut keys = make();
+        keys.tap(if right { KeyCode::Right } else { KeyCode::Left }, M::NONE);
+        let mut pads = make();
+        hold(&mut pads, true);
+        list_button(&mut pads, true);
+        cell(&mut pads, panel_note(if right { 6 } else { 5 }));
+        assert_eq!(
+            keys.app.chop.as_ref().unwrap().selected,
+            if right { 2 } else { 0 }
+        );
+        assert_eq!(
+            keys.app.chop.as_ref().unwrap().selected,
+            pads.app.chop.as_ref().unwrap().selected
         );
     }
 }

@@ -59,30 +59,33 @@ fn labels(drive: &mut Drive) -> [Option<String>; 16] {
 #[test]
 fn pattern_actions_view_shows_its_cells() {
     let mut drive = two_rows();
-    let labels = labels(&mut drive);
-    let label = |slot: u8| labels[usize::from(slot - 1)].clone().unwrap_or_default();
-    for (slot, expected) in [
-        (9, "record"),
-        (10, "step"),
-        (11, "erase"),
-        (12, "tap"),
-        (5, "grid -"),
-        (6, "grid +"),
-        (8, "clear"),
-        (1, "rows"),
-        (2, "metro"),
-        (3, "count-in"),
-        (4, "next hit"),
-    ] {
-        assert_eq!(label(slot), expected, "slot {slot}");
+    let record = labels(&mut drive);
+    hold(&mut drive, true);
+    list_button(&mut drive, true);
+    let steps = drive.app.panel_snapshot().unwrap().labels;
+    let record_labels = [
+        "", "metro", "count-in", "", "", "", "", "clear", "record", "step", "erase", "tap",
+    ];
+    let step_labels = [
+        "rows",
+        "",
+        "",
+        "next hit",
+        "grid -",
+        "grid +",
+        "steps / sounds",
+        "",
+        "",
+        "step",
+        "",
+        "",
+    ];
+    for (page, expected) in [(&record, record_labels), (&steps, step_labels)] {
+        for (actual, expected) in page.iter().zip(expected) {
+            assert_eq!(actual.as_deref().unwrap_or(""), expected);
+        }
     }
-    assert_eq!(labels[6].as_deref(), Some("steps / sounds"));
-    assert!(
-        labels
-            .iter()
-            .flatten()
-            .all(|label| !label.contains("A1") && !label.contains("setup"))
-    );
+    assert_eq!(record[12..], steps[12..]);
 }
 
 /// Scenario "Setup has no pattern cell" (command-panel).
@@ -448,6 +451,7 @@ fn steps_and_sounds_waits_for_step_edit() {
     let slot = slot_of(panel::View::Pattern, "steps / sounds");
     let index = usize::from(slot - 1);
     hold(&mut drive, true);
+    list_button(&mut drive, true);
     assert!(drive.app.panel_snapshot().unwrap().dim[index]);
     let steps = drive.app.pattern_view.pads_steps;
     cell(&mut drive, panel_note(slot));
@@ -459,6 +463,7 @@ fn steps_and_sounds_waits_for_step_edit() {
         drive.last_notice().text
     );
     hold(&mut drive, true);
+    list_button(&mut drive, true);
     cell(
         &mut drive,
         panel_note(slot_of(panel::View::Pattern, "step")),

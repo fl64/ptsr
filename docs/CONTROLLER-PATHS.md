@@ -23,8 +23,7 @@ one hit to reveal the panel.
 | Knob turn in the active bank | 0 | 0 | 0 |
 | LEFT, RIGHT, PLAY, STOP or RECORD | 1 | 1 | 1 |
 
-A reveal shows the actions of the current screen or mode. LEFT shows the screens
-view. RIGHT shows the actions again. A screen hit opens that screen and shows its
+A reveal shows the actions of the current screen or mode. LEFT and RIGHT move one group at a time. Screens is the leftmost group. A screen hit opens that screen and shows its
 actions. The bottom row is the control row on every view (change 134). It has
 P1 No, Back or Cancel, P2 Undo, P3 Redo and P4 Yes or Apply. P1 first leaves an active
 mode, such as erase or a copy in hand, and keeps the screen (change 138). The P numbers are the numbers
@@ -82,7 +81,7 @@ step and its cancel control. It stays after the PAD BANK release.
 | One look for the screens | Screens Pads, Files, or Chop (`2/4` each). | Read the current page and list in the knob strip. |
 | Hide the pads | Pads `hide pads` on P15 (`1/3`). From another screen, Screens Pads, then `hide pads` (`3/5`). | The hint shows the grid state. |
 | Set up a pad with the X-Session Pro | Use the X-Session profile and its controls. | Other-device story. |
-| Chop a break | Screens Chop (`2/4`). Knobs 1 and 2 move cursor and zoom. Knobs 3 and 4 move slice bounds, knobs 5 and 6 trim the sound. Knob 7 sets the hit level (`0/0`). Chop `cut here`, `cut by hits`, `fewer hits`, `equal parts`, `trim silence` or `remove all cuts` (`1/3`). Chop `edit slice`, then `join left` or `join right` (`2/4`). | Select a slice before a join. Replacing hand cuts asks first. |
+| Chop a break | Screens Chop (`2/4`). Knobs 1 and 2 move cursor and zoom. Knobs 3 and 4 move slice bounds, knobs 5 and 6 trim the sound. Knob 7 sets the hit level (`0/0`). Chop `cut here`, `cut by hits`, `fewer hits`, `equal parts`, `trim silence` or `remove all cuts` (`1/3`). Chop RIGHT to Slice, then `join left` or `join right` (`2/4`). | Select a slice before a join. Replacing hand cuts asks first. |
 | Keyboard and controller pads on Chop | Hit playing pads to select or assign. With the panel hidden, LEFT and RIGHT turn the slice page until a slice lies on a pad (`1/1`). Then they select a pad bank (`1/1`). | Pad hits and releases are separate. |
 | Select what plays | Chop `play range` on P15 or `loop play` on P14 (`1/3` each). Slice edit `hear as pad` on P8 (`2/4`). The cells show their state. PLAY and STOP control preview (`1/1`). | The playback bar is an observation. |
 | Move the bounds of a slice | Turn knobs 3 and 4 for slice start and end (`0/0`). | Steps follow the wave view. |
@@ -291,3 +290,15 @@ and listening checks. The transport reference is `renders/92-command-panel.wav`.
 | Tune one cent | Shift+Left or Shift+Right (1 per step) | Hold PAD BANK and turn E5 (1). With the hold shortcut off, turn E5 (0 presses). |
 | Set Hold from SOUND | Tab twice to ENV, Down three times, Left or Right (6 for the first step). | Hold PAD BANK, P10 ENV page (2). Release. Turn E1. |
 | Return to Pads | Esc (1) | Hold PAD BANK and press P1 Back (2). Release. |
+
+
+## Command panel pages
+
+With PAD BANK active, press LEFT or RIGHT to move one page. The keyboard arrows also move one page while the panel is open. Square brackets mark the current page.
+
+| Screen | From left to right | Route from the first action page |
+| --- | --- | --- |
+| Chop | Screens, Sample, Slice | RIGHT, then P6 to join left or P7 to join right (2 presses) |
+| Pads | Screens, Play, Edit | RIGHT, then a parameter page (2 presses) |
+| Pattern | Screens, Record, Steps | RIGHT, then P9 or P10 to change the grid (2 presses) |
+| Files, FX, Settings | Screens, screen actions | LEFT for Screens (1 press) |

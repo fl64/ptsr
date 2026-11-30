@@ -151,7 +151,10 @@ impl App {
         if action != "panel.cell" {
             return None;
         }
-        let label = self.panel.label(self.panel_view(), cell).unwrap_or("empty");
+        let label = self
+            .panel
+            .label(self.panel_action_view(), cell)
+            .unwrap_or("empty");
         Some(format!(
             "panel cell P{} {label}",
             tui::pads::device_number(usize::from(cell))
@@ -724,7 +727,7 @@ impl App {
                 return None;
             }
             // The control row's pad 4 is dim when nothing waits for a yes (134).
-            let view = self.panel_view();
+            let view = self.panel_action_view();
             let label = self.panel.label(view, cell).unwrap_or(if cell == 16 {
                 "-"
             } else {
