@@ -15,7 +15,7 @@ The panel SHALL show the 16 printed pad numbers. P1 SHALL identify the first exi
 
 ### Requirement: Panel views move with LEFT and RIGHT
 
-The panel SHALL show Screens and then the work pages for the current screen. The header SHALL show every available page in navigation order, with square brackets around the selected page. With the panel open, LEFT and RIGHT SHALL move by one adjacent page without wrapping. Browsing a page SHALL preserve the selected object, playback and any saved edit. A question SHALL take precedence over browsing. On the To pads operation panel, LEFT SHALL open Screens and preserve the plan. P1 or Esc in that menu SHALL return to To pads. Closing the command layer during placement SHALL reveal all 16 target pads.
+With the panel open, LEFT and RIGHT SHALL browse adjacent pages without wrapping. Screens SHALL come first. The header SHALL list every available page in order, with the current page in brackets. Browsing SHALL preserve the selected object, playback and saved edits. A question SHALL take priority. In To pads, LEFT SHALL open Screens and P1 or Esc SHALL return to the plan. Closing the command layer SHALL reveal all 16 target pads.
 
 #### Scenario: The panel opens on the screen actions
 - **WHEN** a player opens the command layer on Chop
@@ -122,7 +122,7 @@ To pads SHALL be one operation with two entry methods on Sample. P13 starts manu
 
 ### Requirement: A hold in target mode shows the mode commands
 
-During a PAD BANK hold with an item in hand, the panel SHALL show Cancel, Undo and Menu on P1, P2 and P3. Other cells SHALL stay empty. During slice placement, To pads SHALL show Cancel, Undo, Redo and Apply on P1 to P4. The methods SHALL use P13 and P14. LEFT SHALL open Screens without changing targets or the target bank. P1 or Esc SHALL close that menu before canceling the plan. Help and questions SHALL retain priority over the menu. With PAD BANK Off, the same rows SHALL apply after a reveal. A playing-layer hit SHALL hide the panel and select its target.
+During a PAD BANK hold with an item in hand, P1/P2/P3 SHALL show Cancel/Undo/Menu. Other cells SHALL be empty. To pads SHALL use its factory operation row. LEFT SHALL open Screens without changing targets or bank. P1 or Esc SHALL return to To pads. Help and questions SHALL take priority. With PAD BANK Off, the same controls SHALL follow a reveal. A playing-layer hit SHALL hide the panel and select its target.
 
 #### Scenario: A hold in target mode shows only the mode commands
 - **WHEN** an item is in hand and the owner holds PAD BANK
