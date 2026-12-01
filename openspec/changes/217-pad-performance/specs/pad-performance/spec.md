@@ -14,8 +14,14 @@ Ordinary playing SHALL retain its behavior when the mode is off.
 
 #### Scenario: Finish a temporary gesture
 - **WHEN** the owner releases the last held pad
-- **THEN** its performance ends and the temporary window resets
+- **THEN** its performance ends and the temporary window stays for the next hold
 - **AND** ordinary playing uses the unchanged original pad settings
+
+#### Scenario: Set the window before a hold
+- **WHEN** Repeat is active, no pad is held and the owner moves start or end
+- **THEN** the screen shows the new window at once
+- **AND** the next held pad uses that window
+- **AND** mode exit resets the window to the full region
 
 ### Requirement: Performance windows belong to each source
 
@@ -36,7 +42,9 @@ A new held pad SHALL join the current group controls.
 ### Requirement: FREE and grid have distinct timing
 
 FREE SHALL loop the selected window continuously.
-Grid methods SHALL start it once per selected boundary and SHALL NOT add free repeats between boundaries.
+On the grid, a press SHALL start the window at once. Later starts SHALL fall on the selected boundaries.
+A boundary less than half a division after the press SHALL make no start.
+Grid methods SHALL NOT add free repeats between starts.
 Offer 1/8, 1/16, 1/32, 1/16T and 1/32T, initially 1/16.
 Grid onsets SHALL stay within one audio frame of the musical grid.
 
@@ -44,9 +52,14 @@ Grid onsets SHALL stay within one audio frame of the musical grid.
 - **WHEN** transport is stopped and the owner holds a pad in FREE
 - **THEN** its window loops without starting A1 or the metronome
 
-#### Scenario: A grid hold ends before its first boundary
+#### Scenario: A grid press sounds at once
 - **WHEN** a grid press and release arrive between two boundaries
-- **THEN** that hold makes no sound
+- **THEN** that hold makes one start at the press and no other start
+
+#### Scenario: A press near a boundary makes no double hit
+- **WHEN** a grid press arrives less than half a division before a boundary
+- **THEN** that boundary makes no start
+- **AND** the next boundary starts the window
 
 #### Scenario: A short grid window waits for the next hit
 - **WHEN** a grid window ends before the next repeat boundary
@@ -96,7 +109,8 @@ Disconnect, stop, Panic and replacement SHALL clear affected holds safely.
 
 Shift+N and device pad 7 of Pad and Pattern SHALL toggle Repeat.
 Within Repeat, bank 1 knob 3 SHALL select start, knob 4 end and knob 7 the repeat method or rate.
-Ctrl+J/L SHALL change start, Alt+J/L end and Ctrl+Alt+Left/Right repeat.
+Ctrl+J/L SHALL change start, Alt+J/L end and Left/Right the repeat method, as on Chop for the bounds.
+Pads and Pattern SHALL show the window as a bar over the full region while Repeat is active.
 P1 SHALL read `repeat off`. Exit SHALL restore the ordinary roles.
 
 #### Scenario: Enter adjust and leave the performance

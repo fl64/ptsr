@@ -11,7 +11,7 @@ The instructions SHALL fit at 80x26 and 120x40 without moving the fixed help ban
 - **WHEN** separate keyboard and raw MIDI runs enter Repeat and adjust its controls at both supported sizes
 - **THEN** each view shows the effective controls, current group state and exit for that input
 - **AND** a missing keyboard release shows its limit without limiting a MIDI hold
-- **AND** keyboard input shows Shift+N, Ctrl+J/L, Alt+J/L and Ctrl+Alt+Left/Right
+- **AND** keyboard input shows Shift+N, Ctrl+J/L, Alt+J/L and Left/Right
 - **AND** SMC-PAD input shows bank 1 knobs 3 start, 4 end and 7 repeat
 - **AND** the command layer shows PAD BANK to play and P1 repeat off
 - **AND** the playing layer shows how to open the panel and leave Repeat

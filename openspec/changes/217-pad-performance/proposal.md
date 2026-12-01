@@ -10,8 +10,9 @@ The owner explicitly requested both methods in one mode.
 - Apply three controls to all held pads: knob 3 start, knob 4 end and knob 7 repeat.
 - Offer FREE and the grid rates 1/8, 1/16, 1/32, 1/16T and 1/32T.
 - In FREE, repeat the selected sample window continuously. Moving its end toward its start can produce a buzzing tone.
-- On the grid, start the selected window once per boundary without extra free repeats.
-- Show held pads, the window, repeat method and exit.
+- On the grid, start the selected window at the press, then once per boundary without extra free repeats.
+- Keep the window and the method between holds until mode exit.
+- Show held pads, the window as a bar, repeat method and exit.
 - End each hold independently and preserve the original pad settings and sample data.
 - Let existing audio recording capture the result. Pattern automation is separate work.
 - Supply offline WAV examples with sound, timing and click checks.
@@ -35,7 +36,7 @@ Level 2, about 15 minutes. Use a disposable project with three different drum so
 ### Keyboard
 
 1. Pads or Pattern → Shift+N → hold a pad → release it.
-2. Change repeat with Ctrl+Alt+Left or Ctrl+Alt+Right.
+2. Change repeat with Left or Right. A short press makes one hit at once.
 3. In FREE, hold two pads. Move start with Ctrl+J/L and end with Alt+J/L.
 4. Release one pad, then the other. Check the original sounds afterward.
 5. Play A1 beneath the performance. Record the result with output recording.
@@ -50,6 +51,9 @@ Level 2, about 15 minutes. Use a disposable project with three different drum so
 
 ### Renders
 
+Catalogue frames: `pads-repeat-grid`, `pads-repeat-free`, `pads-repeat-group`,
+`pads-repeat-panel`, `pads-repeat-pattern` and `pads-repeat-fallback`, each at 80x26 and 120x40.
+
 Listen to `renders/217-pad-performance.wav` for grid rolls, a shrinking FREE loop and a held group.
 Listen to `renders/217-pad-performance-record.wav` for the audio recording and its source comparison.
-These are planned files until the sound checks create them.
+These are local files from the offline sound checks.
