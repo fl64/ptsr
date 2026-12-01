@@ -148,8 +148,6 @@ pub const PARAMS: &[(&str, Param)] = &[
     ("pattern.bars", Param::PatternBars),
     ("pattern.quantize", Param::PatternQuantize),
     ("pattern.strength", Param::PatternStrength),
-    ("repeat.start", Param::RepeatStart),
-    ("repeat.end", Param::RepeatEnd),
     ("repeat.method", Param::RepeatMethod),
     ("slice.start", Param::SliceStart),
     ("slice.end", Param::SliceEnd),
@@ -201,8 +199,6 @@ pub enum Param {
     PatternBars,
     PatternQuantize,
     PatternStrength,
-    RepeatStart,
-    RepeatEnd,
     RepeatMethod,
     /// Chop screen: start and end of the selected slice.
     SliceStart,

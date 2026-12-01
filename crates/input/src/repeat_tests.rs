@@ -25,7 +25,7 @@ fn turn(profile: &Profile, mode: Mode, cc: u8) -> Option<Resolved> {
 }
 
 #[test]
-fn temporary_repeat_roles_preserve_screen_and_pattern_assignments() {
+fn the_temporary_rate_role_preserves_screen_and_pattern_assignments() {
     let mut profile = profile();
     profile.set_bindings(
         Scope::Screen(Screen::Pads),
@@ -41,23 +41,28 @@ fn temporary_repeat_roles_preserve_screen_and_pattern_assignments() {
         pattern_controls: true,
         ..Mode::default()
     };
-    for (cc, param, name) in [
-        (32, Param::RepeatStart, "e3"),
-        (33, Param::RepeatEnd, "e4"),
-        (36, Param::RepeatMethod, "e7"),
-    ] {
-        assert!(
-            matches!(turn(&profile, repeat, cc), Some(Resolved::Step { target: StepTarget::Param(found), steps: 1, .. }) if found == param)
-        );
-        assert_eq!(
-            profile.control_action_mode(Screen::Pads, repeat, name),
-            Some(match param {
-                Param::RepeatStart => "repeat.start",
-                Param::RepeatEnd => "repeat.end",
-                _ => "repeat.method",
+    assert!(matches!(
+        turn(&profile, repeat, 36),
+        Some(Resolved::Step {
+            target: StepTarget::Param(Param::RepeatMethod),
+            steps: 1,
+            ..
+        })
+    ));
+    assert_eq!(
+        profile.control_action_mode(Screen::Pads, repeat, "e7"),
+        Some("repeat.method")
+    );
+    assert!(
+        matches!(
+            turn(&profile, repeat, 32),
+            Some(Resolved::Step {
+                target: StepTarget::Param(Param::PatternBars),
+                ..
             })
-        );
-    }
+        ),
+        "knob 3 keeps its ordinary role in Roll"
+    );
     assert!(matches!(
         turn(&profile, Mode::default(), 32),
         Some(Resolved::Step {
@@ -81,12 +86,12 @@ fn temporary_repeat_roles_preserve_screen_and_pattern_assignments() {
     ));
     profile.set_bindings(
         Scope::Repeat,
-        [(Key::Cc(32), Binding::Press("repeat.end".into()))].into(),
+        [(Key::Cc(32), Binding::Press("repeat.method".into()))].into(),
     );
     assert!(matches!(
         turn(&profile, repeat, 32),
         Some(Resolved::Step {
-            target: StepTarget::Param(Param::RepeatEnd),
+            target: StepTarget::Param(Param::RepeatMethod),
             ..
         })
     ));
@@ -100,7 +105,7 @@ fn temporary_repeat_roles_preserve_screen_and_pattern_assignments() {
 }
 
 #[test]
-fn repeat_roles_leave_master_bank_two_and_overlay_priorities_intact() {
+fn the_rate_role_leaves_master_bank_two_and_overlay_priorities_intact() {
     let profile = profile();
     let repeat = Mode {
         repeat: true,
@@ -144,9 +149,7 @@ fn repeat_roles_leave_master_bank_two_and_overlay_priorities_intact() {
             assert!(!matches!(
                 turn(&profile, mode, cc),
                 Some(Resolved::Step {
-                    target: StepTarget::Param(
-                        Param::RepeatStart | Param::RepeatEnd | Param::RepeatMethod
-                    ),
+                    target: StepTarget::Param(Param::RepeatMethod),
                     ..
                 })
             ));
@@ -171,11 +174,11 @@ fn repeat_mode_survives_the_atomic_routing_snapshot() {
 }
 
 #[test]
-fn repeat_parameters_can_be_learned_on_an_unnamed_absolute_control() {
+fn the_rate_can_be_learned_on_an_unnamed_absolute_control() {
     let mut profile = Profile::default_for("other controller");
     profile.set_bindings(
         Scope::Repeat,
-        [(Key::Cc(71), Binding::Press("repeat.start".into()))].into(),
+        [(Key::Cc(71), Binding::Press("repeat.method".into()))].into(),
     );
     let msg = Msg::Cc {
         ch: 1,
@@ -183,7 +186,7 @@ fn repeat_parameters_can_be_learned_on_an_unnamed_absolute_control() {
         value: 64,
     };
     assert!(
-        matches!(profile.resolve_input_mode(Screen::Pads, Mode { repeat: true, ..Mode::default() }, false, msg).0, Some(Resolved::Param { param: Param::RepeatStart, value, .. }) if (value - 64.0 / 127.0).abs() < 1e-6)
+        matches!(profile.resolve_input_mode(Screen::Pads, Mode { repeat: true, ..Mode::default() }, false, msg).0, Some(Resolved::Param { param: Param::RepeatMethod, value, .. }) if (value - 64.0 / 127.0).abs() < 1e-6)
     );
     assert_eq!(
         profile

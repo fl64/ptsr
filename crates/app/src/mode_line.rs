@@ -87,9 +87,9 @@ impl App {
         let menu_back = || self.panel_target_return_hint();
         if self.performance_active() {
             let close = if smc {
-                self.panel_close_words(true, "PAD BANK · P1 repeat off")
+                self.panel_close_words(true, "PAD BANK · P1 roll off")
             } else {
-                "Esc repeat off".into()
+                "Esc roll off".into()
             };
             let step = if !smc && self.performance_fallback() {
                 "1 bar per key"
@@ -97,7 +97,7 @@ impl App {
                 "hold / release pads"
             };
             return Some(format!(
-                "REPEAT {} · {step} · {close}",
+                "ROLL {} · {step} · {close}",
                 self.performance_snapshot().settings.method.label()
             ));
         }

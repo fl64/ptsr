@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
-use engine::performance::{Method, Settings, Window};
+use engine::performance::{Method, Settings};
 use engine::rt::{Realtime, Stats};
 use engine::{Command, Engine, Retired, Sample};
 
@@ -58,18 +58,15 @@ fn press(id: u64, pad: usize, released: Arc<AtomicBool>) -> Command {
     }
 }
 
-fn settings(method: Method, end: f32, revision: u64) -> Command {
+fn settings(method: Method, revision: u64) -> Command {
     Command::PerformanceSettings {
         session: 217,
         revision,
-        settings: Settings {
-            method,
-            window: Window { start: 0.0, end },
-        },
+        settings: Settings { method },
     }
 }
 
-/// Scenario "A paused interface cannot hold a MIDI performance open".
+/// Scenario "A paused interface cannot hold a MIDI roll open".
 /// A full retirement queue cannot delay the source's release signal.
 #[test]
 fn release_remains_independent_of_ui_and_full_retirement() {
@@ -86,7 +83,7 @@ fn release_remains_independent_of_ui_and_full_retirement() {
     let weak = Arc::downgrade(&released);
     tx.push(Command::PerformanceSession { session: 217 })
         .unwrap();
-    tx.push(settings(Method::Free, 1.0, 1)).unwrap();
+    tx.push(settings(Method::ThirtySecondTriplet, 1)).unwrap();
     tx.push(press(1, 0, released.clone())).unwrap();
     for _ in 0..10 {
         process(&mut rt);
@@ -116,10 +113,10 @@ fn release_remains_independent_of_ui_and_full_retirement() {
     );
 }
 
-/// Scenario "Performance stays independent of redraws" at the bounded hold limit,
-/// with 32 voices, window edits, method changes and stop.
+/// Requirement "Roll stays independent of redraws" at the bounded hold limit,
+/// with 32 voices, rate changes and stop.
 #[test]
-fn bounded_holds_and_window_changes_do_not_allocate_or_free() {
+fn bounded_holds_and_rate_changes_do_not_allocate_or_free() {
     let (mut tx, rx) = rtrb::RingBuffer::new(512);
     let (garbage, mut trash) = rtrb::RingBuffer::new(1024);
     let mut e = Engine::with_sounds(48_000, vec![], vec![vec![0.001; 1200]]);
@@ -128,7 +125,7 @@ fn bounded_holds_and_window_changes_do_not_allocate_or_free() {
     let mut rt = Realtime::new(e, vec![rx], stats.clone(), 48_000);
     tx.push(Command::PerformanceSession { session: 217 })
         .unwrap();
-    tx.push(settings(Method::Free, 1.0, 1)).unwrap();
+    tx.push(settings(Method::ThirtySecondTriplet, 1)).unwrap();
     let holds: Vec<_> = (0..256)
         .map(|id| {
             let hold = Arc::new(AtomicBool::new(false));
@@ -145,12 +142,7 @@ fn bounded_holds_and_window_changes_do_not_allocate_or_free() {
     process(&mut rt);
     assert_eq!(stats.performance(0).unwrap().refused, 1);
     for (revision, method) in Method::ALL.into_iter().enumerate() {
-        tx.push(settings(
-            method,
-            0.01 * (revision + 1) as f32,
-            revision as u64 + 2,
-        ))
-        .unwrap();
+        tx.push(settings(method, revision as u64 + 2)).unwrap();
         for _ in 0..40 {
             process(&mut rt);
         }
@@ -254,7 +246,7 @@ fn project_guards_retain_rejected_sources_outside_the_callback() {
             .unwrap();
         let mut e = Engine::with_sounds(48_000, vec![], vec![vec![0.1; 1000]]);
         e.handle(0, Command::PerformanceSession { session: 217 });
-        e.handle(0, settings(Method::Free, 1.0, 1));
+        e.handle(0, settings(Method::ThirtySecondTriplet, 1));
         e.set_garbage(garbage);
         let stats = Arc::new(Stats::default());
         let mut rt = Realtime::with_project(e, vec![rx], stats.clone(), 48_000, project);
@@ -283,7 +275,7 @@ fn project_guards_retain_rejected_sources_outside_the_callback() {
     }
 }
 
-/// Scenario "Stop or replacement clears a performance" through the project epoch.
+/// Scenario "Stop or replacement clears a roll" through the project epoch.
 #[test]
 fn replacing_a_project_closes_held_sources_with_full_retirement() {
     use engine::rt::ProjectState;
@@ -295,7 +287,7 @@ fn replacing_a_project_closes_held_sources_with_full_retirement() {
     let released = Arc::new(AtomicBool::new(false));
     let mut e = Engine::with_sounds(48_000, vec![], vec![vec![0.1; 1000]]);
     e.handle(0, Command::PerformanceSession { session: 217 });
-    e.handle(0, settings(Method::Free, 1.0, 1));
+    e.handle(0, settings(Method::ThirtySecondTriplet, 1));
     e.handle(0, press(1, 0, released.clone()));
     e.set_garbage(garbage);
     let stats = Arc::new(Stats::default());

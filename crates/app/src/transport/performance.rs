@@ -1,4 +1,4 @@
-//! Temporary group controls and input ownership. Saved pads do not change here.
+//! Roll: the rate control and input ownership. Saved pads do not change here.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -8,10 +8,10 @@ use input::midi::Param;
 
 use crate::{Action, App, HeldPads, Instant, Keymap, Level, PADS_PER_BANK, Screen, event, midi};
 
-const TARGET: u64 = u64::MAX - 16;
-const MIN_WINDOW: f32 = 0.000_001;
+const TARGET: u64 = u64::MAX - 18;
 
 struct KeyHold {
+    abs: usize,
     released: Arc<AtomicBool>,
 }
 
@@ -24,6 +24,8 @@ pub(super) struct State {
     refused: u64,
     keyboard_releases: bool,
     keys: [Option<KeyHold>; PADS_PER_BANK],
+    /// Controller holds that light a pad until their release arrives.
+    lit: Vec<(usize, Arc<AtomicBool>)>,
     held: [u64; 2],
 }
 
@@ -38,6 +40,7 @@ impl Default for State {
             refused: 0,
             keyboard_releases: true,
             keys: std::array::from_fn(|_| None),
+            lit: Vec::new(),
             held: [0; 2],
         }
     }
@@ -119,29 +122,18 @@ impl App {
             || self.pad_in_hand.is_some()
             || self.browser.in_hand.is_some()
         {
-            self.performance_notice("Repeat blocked: leave the current mode first.");
-            return;
-        }
-        if self
-            .audio
-            .as_ref()
-            .is_some_and(|audio| audio.pattern_capture.finish_for_save().is_some())
-            || self
-                .pattern_record_state()
-                .is_some_and(|s| s.phase != engine::capture::Phase::Idle)
-        {
-            self.performance_notice("Repeat blocked: pattern recording is active.");
+            self.performance_notice("Roll blocked: leave the current mode first.");
             return;
         }
         let Some(audio) = self.audio_alive() else {
-            self.performance_notice("Repeat unavailable: audio is not ready.");
+            self.performance_notice("Roll unavailable: audio is not ready.");
             return;
         };
         let epoch = audio.project.epoch.load(SeqCst);
         let refused = audio.stats.performance(epoch).map_or(0, |s| s.refused);
         let session = next_id();
         if !self.try_send(engine::Command::PerformanceSession { session }) {
-            self.performance_notice("Repeat not started: wait for audio, then try again.");
+            self.performance_notice("Roll not started: wait for audio, then try again.");
             return;
         }
         let state = &mut self.transport.performance;
@@ -151,21 +143,31 @@ impl App {
         state.settings = Settings::default();
         state.accepted = false;
         state.refused = refused;
-        for target in TARGET - 2..=TARGET {
-            self.takeover.reset_target(target);
-        }
-        self.performance_notice("Repeat on: hold pads. Knobs 3 start, 4 end, 7 repeat.");
+        self.takeover.reset_target(TARGET);
+        self.performance_notice("Roll on: hold pads. Knob 7 or Left/Right sets the rate.");
     }
 
     pub(crate) fn end_performance(&mut self) {
         if self.transport.performance.session != 0 {
             self.send(engine::Command::PerformanceSession { session: 0 });
         }
+        self.close_performance();
+        self.performance_notice("roll off · original sounds stay");
+    }
+
+    /// Every hold ends with the mode, so no pad stays lit.
+    fn close_performance(&mut self) {
+        for hold in self.transport.performance.keys.iter().flatten() {
+            self.pads.release(hold.abs);
+        }
+        for (pad, _) in std::mem::take(&mut self.transport.performance.lit) {
+            self.pads.release(pad);
+        }
         self.transport.performance.close();
-        self.performance_notice("repeat off · original sounds stay");
     }
 
     pub(crate) fn finish_performance_feedback(&mut self) {
+        self.dim_released_controller_pads();
         let Some(audio) = self.audio.as_ref() else {
             return;
         };
@@ -175,7 +177,7 @@ impl App {
             return;
         }
         if state.epoch != epoch {
-            state.close();
+            self.close_performance();
             return;
         }
         let Some(snapshot) = audio.stats.performance(epoch) else {
@@ -183,8 +185,8 @@ impl App {
         };
         if snapshot.session != state.session {
             if state.accepted || snapshot.refused > state.refused {
-                state.close();
-                self.performance_notice("Repeat not started: pattern recording is active.");
+                self.close_performance();
+                self.performance_notice("Roll ended: audio did not accept it.");
             }
             return;
         }
@@ -193,6 +195,27 @@ impl App {
         state.refused = snapshot.refused;
         if snapshot.revision == state.revision {
             state.settings = snapshot.settings;
+        }
+    }
+
+    /// A controller release reaches the audio thread directly. The light follows it here.
+    fn dim_released_controller_pads(&mut self) {
+        let state = &mut self.transport.performance;
+        let (done, live): (Vec<_>, Vec<_>) = std::mem::take(&mut state.lit)
+            .into_iter()
+            .partition(|(_, released)| released.load(SeqCst));
+        state.lit = live;
+        for (pad, _) in done {
+            let state = &self.transport.performance;
+            let still = state.lit.iter().any(|(other, _)| *other == pad)
+                || state
+                    .keys
+                    .iter()
+                    .flatten()
+                    .any(|hold| hold.abs == pad && !hold.released.load(SeqCst));
+            if !still {
+                self.pads.release(pad);
+            }
         }
     }
 
@@ -212,30 +235,20 @@ impl App {
         }
     }
 
-    pub(crate) fn performance_step(&mut self, param: Param, steps: i32, fine: bool) {
+    pub(crate) fn performance_step(&mut self, param: Param, steps: i32) {
         if !self.performance_controls_available() {
             return;
         }
-        let mut settings = self.transport.performance.settings;
-        let amount = steps as f32 * if fine { 0.0001 } else { 0.001 };
-        match param {
-            Param::RepeatStart => {
-                settings.window.start =
-                    (settings.window.start + amount).clamp(0.0, settings.window.end - MIN_WINDOW)
-            }
-            Param::RepeatEnd => {
-                settings.window.end =
-                    (settings.window.end + amount).clamp(settings.window.start + MIN_WINDOW, 1.0)
-            }
-            Param::RepeatMethod => {
-                let at = Method::ALL
-                    .iter()
-                    .position(|&m| m == settings.method)
-                    .unwrap_or(2);
-                settings.method = Method::ALL[(at as i64 + i64::from(steps)).clamp(0, 5) as usize];
-            }
-            _ => return,
+        if param != Param::RepeatMethod {
+            return;
         }
+        let mut settings = self.transport.performance.settings;
+        let last = Method::ALL.len() as i64 - 1;
+        let at = Method::ALL
+            .iter()
+            .position(|&m| m == settings.method)
+            .unwrap_or(1);
+        settings.method = Method::ALL[(at as i64 + i64::from(steps)).clamp(0, last) as usize];
         self.send_performance_settings(settings);
     }
 
@@ -250,34 +263,22 @@ impl App {
         if !self.performance_controls_available() || !value.is_finite() {
             return;
         }
+        if param != Param::RepeatMethod {
+            return;
+        }
         let mut settings = self.transport.performance.settings;
-        let (target, current) = match param {
-            Param::RepeatStart => (TARGET, settings.window.start),
-            Param::RepeatEnd => (TARGET - 1, settings.window.end),
-            Param::RepeatMethod => (TARGET - 2, settings.method as u8 as f32 / 5.0),
-            _ => return,
-        };
+        let last = (Method::ALL.len() - 1) as f32;
+        let current = settings.method as u8 as f32 / last;
         let value = if takeover {
-            self.takeover.apply(port, control, target, value, current)
+            self.takeover.apply(port, control, TARGET, value, current)
         } else {
             Ok(value)
         };
         let Ok(value) = value else {
-            self.performance_notice("Repeat: move the knob toward the current value.");
+            self.performance_notice("Roll: move the knob toward the current rate.");
             return;
         };
-        match param {
-            Param::RepeatStart => {
-                settings.window.start = value.clamp(0.0, settings.window.end - MIN_WINDOW)
-            }
-            Param::RepeatEnd => {
-                settings.window.end = value.clamp(settings.window.start + MIN_WINDOW, 1.0)
-            }
-            Param::RepeatMethod => {
-                settings.method = Method::ALL[(value.clamp(0.0, 1.0) * 5.0).round() as usize]
-            }
-            _ => return,
-        }
+        settings.method = Method::ALL[(value.clamp(0.0, 1.0) * last).round() as usize];
         self.send_performance_settings(settings);
     }
 
@@ -302,8 +303,12 @@ impl App {
             one_bar: !self.transport.performance.keyboard_releases,
         };
         if self.try_send(command) {
-            self.transport.performance.keys[pad] = Some(KeyHold { released });
+            self.transport.performance.keys[pad] = Some(KeyHold { abs, released });
             self.pads.hit(abs);
+            // Without key releases nothing would turn the light off.
+            if !self.transport.performance.keyboard_releases {
+                self.pads.release(abs);
+            }
             self.meters.hit(Instant::now());
             self.splash = false;
         }
@@ -330,6 +335,7 @@ impl App {
             return false;
         };
         hold.released.store(true, SeqCst);
+        self.pads.release(hold.abs);
         held.filter(Action::PadRelease { pad });
         true
     }
@@ -360,11 +366,12 @@ impl App {
                 id: next_id(),
                 pad,
                 velocity,
-                released,
+                released: released.clone(),
                 one_bar: false,
             }) {
                 return;
             }
+            self.transport.performance.lit.push((pad, released));
         }
         if sound != midi::PadSound::DirectRejected {
             self.pads.hit(pad);

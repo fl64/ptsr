@@ -1,32 +1,32 @@
-//! Held-pad sound and ownership through the production audio engine (217).
+//! Roll: held pads repeat as ordinary hits through the production audio engine (217).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
+use engine::capture::Kind;
 use engine::checks::{first_non_finite, max_step, onsets, peak};
 use engine::pad_shape::Shape;
-use engine::performance::{Method, Settings, Window};
+use engine::performance::{Method, Settings};
 use engine::{Command, Engine, Region, Sample};
 
 const SR: u32 = 48_000;
 const SESSION: u64 = 217;
-const FADE: usize = 240;
 
 fn engine(bpm: f64, method: Method) -> Engine {
     let mut e = Engine::with_sounds(SR, vec![], vec![vec![]]);
     e.handle(0, Command::SetTempo { bpm });
     e.handle(0, Command::PerformanceSession { session: SESSION });
-    settings(&mut e, method, Window::default());
+    settings(&mut e, method);
     e
 }
 
-fn settings(e: &mut Engine, method: Method, window: Window) {
+fn settings(e: &mut Engine, method: Method) {
     e.handle(
         0,
         Command::PerformanceSettings {
             session: SESSION,
             revision: e.performance().revision + 1,
-            settings: Settings { method, window },
+            settings: Settings { method },
         },
     );
 }
@@ -37,6 +37,19 @@ fn sound(e: &mut Engine, pad: usize, data: Vec<f32>) {
         Command::SetPadSound {
             pad,
             sound: Some(Arc::new(Sample::mono(data))),
+        },
+    );
+}
+
+fn pan(e: &mut Engine, pad: usize, pan: i8) {
+    e.handle(
+        0,
+        Command::SetPadShape {
+            pad,
+            shape: Shape {
+                pan,
+                ..Shape::default()
+            },
         },
     );
 }
@@ -81,94 +94,67 @@ fn tone(frames: usize, hz: f32, level: f32) -> Vec<f32> {
         .collect()
 }
 
-/// Scenarios "A short grid window waits for the next hit" and
-/// "A grid press sounds at once".
+fn period(method: Method, bpm: f64) -> f64 {
+    method.ticks() * 60.0 * f64::from(SR) / (bpm * 960.0)
+}
+
+fn pulse() -> Vec<f32> {
+    vec![0.2; 32]
+}
+
+fn assert_near(got: &[usize], expected: &[usize], context: &str) {
+    assert_eq!(
+        got.len(),
+        expected.len(),
+        "{context}: {got:?} != {expected:?}"
+    );
+    for (got, expected) in got.iter().zip(expected) {
+        assert!(
+            got.abs_diff(*expected) <= 1,
+            "{context}: {got} != {expected}"
+        );
+    }
+}
+
+/// Scenarios "A grid press sounds at once" and "Roll without transport".
 #[test]
 fn grid_onsets_and_short_holds_are_independent_of_callback_size() {
     for bpm in [40.0, 120.0, 172.0, 300.0] {
-        for method in Method::ALL.into_iter().filter(|m| *m != Method::Free) {
-            let period = method.ticks().unwrap() * 60.0 * f64::from(SR) / (bpm * 960.0);
+        for method in Method::ALL {
+            let period = period(method, bpm);
             for blocks in [&[1][..], &[128], &[1024], &[3, 127, 1, 991, 47, 1024]] {
                 let mut e = engine(bpm, method);
-                sound(&mut e, 0, vec![0.2; 32]);
+                sound(&mut e, 0, pulse());
                 let release_at = (period * 3.4).round() as usize;
                 press(&mut e, 17, 1, 0, false);
                 e.handle(release_at, Command::PerformanceRelease { id: 1 });
                 let audio = draw(&mut e, release_at + 1024, blocks).0;
-                let got = onsets(&audio, 1e-6, 32);
                 let expected: Vec<_> = std::iter::once(17)
                     .chain((1..=3).map(|i| (period * f64::from(i)).round() as usize))
                     .collect();
-                assert_eq!(
-                    got.len(),
-                    expected.len(),
-                    "{bpm}/{method:?}/{blocks:?}: {got:?}"
-                );
-                for (got, expected) in got.into_iter().zip(expected) {
-                    assert!(
-                        got.abs_diff(expected) <= 1,
-                        "{bpm}/{method:?}: {got} != {expected}"
-                    );
-                }
+                let context = format!("{bpm}/{method:?}/{blocks:?}");
+                assert_near(&onsets(&audio, 1e-6, 32), &expected, &context);
+                assert!(!e.transport().playing, "a roll never starts A1");
+                assert_eq!(e.transport().ticks, 0.0);
                 let mut short = engine(bpm, method);
-                sound(&mut short, 0, vec![0.2; 32]);
+                sound(&mut short, 0, pulse());
                 press(&mut short, 17, 1, 0, false);
                 short.handle(91, Command::PerformanceRelease { id: 1 });
                 let audio = draw(&mut short, period.ceil() as usize + 64, blocks).0;
-                assert_eq!(onsets(&audio, 1e-6, 32), vec![17], "{bpm}/{method:?}");
+                assert_eq!(onsets(&audio, 1e-6, 32), vec![17], "{context}");
             }
         }
     }
 }
 
-/// Scenarios "FREE loops without transport" and
-/// "A one-shot decay cannot stop a held FREE loop".
-#[test]
-fn free_sustains_a_one_shot_until_its_release() {
-    let mut e = engine(172.0, Method::Free);
-    sound(&mut e, 0, tone(2400, 220.0, 0.2));
-    e.handle(
-        0,
-        Command::SetPadShape {
-            pad: 0,
-            shape: Shape {
-                hold_ms: 10,
-                ..Shape::default()
-            },
-        },
-    );
-    e.handle(
-        0,
-        Command::SetPadEnvelope {
-            pad: 0,
-            attack_ms: 0,
-            decay_ms: 10,
-            release_ms: 0,
-        },
-    );
-    let released = press(&mut e, 0, 1, 0, false);
-    let audio = draw(&mut e, 24_000, &[128]).0;
-    for section in audio[2400..].chunks(2400) {
-        assert!(peak(section) > 0.15);
-    }
-    assert!(!e.transport().playing);
-    assert_eq!(e.transport().ticks, 0.0);
-    released.store(true, SeqCst);
-    let tail = draw(&mut e, 1024, &[128]).0;
-    assert_eq!(peak(&tail[FADE..]), 0.0);
-    assert!(max_step(&audio) < 0.02);
-    assert!(max_step(&tail) < 0.02);
-    assert!(!e.performance().contains(0));
-}
-
 /// Scenario "A press near a boundary makes no double hit".
 #[test]
 fn a_press_near_a_boundary_skips_that_boundary() {
-    for method in Method::ALL.into_iter().filter(|m| *m != Method::Free) {
-        let period = method.ticks().unwrap() * 60.0 * f64::from(SR) / (172.0 * 960.0);
+    for method in Method::ALL {
+        let period = period(method, 172.0);
         for (at, skipped) in [(0.4, false), (0.75, true)] {
             let mut e = engine(172.0, method);
-            sound(&mut e, 0, vec![0.2; 32]);
+            sound(&mut e, 0, pulse());
             let press_at = (period * at).round() as usize;
             press(&mut e, press_at, 1, 0, false);
             let release_at = (period * 2.5).round() as usize;
@@ -178,85 +164,54 @@ fn a_press_near_a_boundary_skips_that_boundary() {
             let expected: Vec<_> = std::iter::once(press_at)
                 .chain(grid.into_iter().map(|i| (period * i).round() as usize))
                 .collect();
-            let got = onsets(&audio, 1e-6, 32);
-            assert_eq!(got.len(), expected.len(), "{method:?}/{at}: {got:?}");
-            for (got, expected) in got.into_iter().zip(expected) {
-                assert!(
-                    got.abs_diff(expected) <= 1,
-                    "{method:?}/{at}: {got} != {expected}"
-                );
-            }
+            assert_near(
+                &onsets(&audio, 1e-6, 32),
+                &expected,
+                &format!("{method:?}/{at}"),
+            );
         }
     }
-}
-
-/// Scenario "Set the window before a hold".
-#[test]
-fn a_window_set_before_a_hold_applies_to_the_next_hold() {
-    let mut e = engine(172.0, Method::Free);
-    let mut data = vec![0.8; 4800];
-    data[1200..3600].fill(0.1);
-    sound(&mut e, 0, data);
-    let window = Window {
-        start: 0.25,
-        end: 0.75,
-    };
-    settings(&mut e, Method::Free, window);
-    assert_eq!(e.performance().settings.window, window);
-    let held = press(&mut e, 0, 1, 0, false);
-    let audio = draw(&mut e, 4096, &[128]).0;
-    // The entry fade lasts 20 ms. No sample reads the louder part outside the window.
-    assert!(audio.iter().all(|&s| s <= 0.1 + 1e-6));
-    assert!(audio[1024..].iter().all(|&s| (s - 0.1).abs() < 1e-6));
-    held.store(true, SeqCst);
-    draw(&mut e, 1024, &[128]);
-    assert_eq!(e.performance().settings.window, window);
 }
 
 /// Scenario "Independent sources retain their holds".
 #[test]
 fn independent_sources_and_stale_releases_keep_the_remaining_hold() {
-    let mut e = engine(172.0, Method::Free);
-    sound(&mut e, 0, vec![0.1; 600]);
+    let period = period(Method::Sixteenth, 172.0).round() as usize;
+    let mut e = engine(172.0, Method::Sixteenth);
+    sound(&mut e, 0, pulse());
     let a = press(&mut e, 0, 10, 0, false);
     let b = press(&mut e, 0, 11, 0, false);
-    draw(&mut e, 2048, &[128]);
+    draw(&mut e, period * 2 + 64, &[128]);
     a.store(true, SeqCst);
-    assert!(
-        draw(&mut e, 2048, &[128])
-            .0
-            .iter()
-            .all(|&s| (s - 0.1).abs() < 1e-6)
+    let one = draw(&mut e, period * 2, &[128]).0;
+    assert_eq!(
+        onsets(&one, 1e-6, 32).len(),
+        2,
+        "the other hold keeps rolling"
     );
     b.store(true, SeqCst);
-    draw(&mut e, 1024, &[128]);
+    let none = draw(&mut e, period * 2, &[128]).0;
+    assert_eq!(peak(&none), 0.0);
     press(&mut e, 0, 12, 0, false);
     e.handle(0, Command::PerformanceRelease { id: 10 });
     e.handle(0, Command::PerformanceRelease { id: 11 });
-    assert!(peak(&draw(&mut e, 2048, &[128]).0) > 0.09);
+    let newer = onsets(&draw(&mut e, period * 2, &[128]).0, 1e-6, 32);
+    assert!(
+        newer.len() >= 2,
+        "stale releases leave the newer hold: {newer:?}"
+    );
     assert!(e.performance().contains(0));
 }
 
-/// Scenarios "Hold several pads as a group", "Group windows use each sound's duration"
-/// and "Finish a temporary gesture".
+/// Scenarios "Hold several pads as a group" and "Finish a temporary gesture".
 #[test]
-fn grouped_windows_and_releases_preserve_original_regions() {
+fn grouped_rolls_release_each_pad_and_keep_the_rate() {
+    let period = period(Method::Eighth, 172.0).round() as usize;
     let configured = || {
-        let mut e = engine(172.0, Method::Free);
-        for (pad, length) in [2400, 4800, 9600].into_iter().enumerate() {
-            let mut data = vec![0.8; length];
-            data[length / 4..length * 3 / 4].fill(0.05 * (pad + 1) as f32);
-            sound(&mut e, pad, data);
-            e.handle(
-                0,
-                Command::SetPadRegion {
-                    pad,
-                    region: Region {
-                        start: length / 4,
-                        end: length * 3 / 4,
-                    },
-                },
-            );
+        let mut e = engine(172.0, Method::Eighth);
+        for (pad, level) in [(0, 0.1), (1, 0.2), (2, 0.3)] {
+            sound(&mut e, pad, vec![level; 32]);
+            pan(&mut e, pad, if pad == 1 { 100 } else { -100 });
         }
         e
     };
@@ -264,40 +219,23 @@ fn grouped_windows_and_releases_preserve_original_regions() {
     let holds: Vec<_> = (0..3)
         .map(|pad| press(&mut e, 0, pad as u64 + 1, pad, false))
         .collect();
-    draw(&mut e, 2048, &[128]);
-    settings(
-        &mut e,
-        Method::Free,
-        Window {
-            start: 0.25,
-            end: 0.75,
-        },
-    );
-    let group = draw(&mut e, 2048, &[128]).0;
-    assert!((group[1024] - 0.3).abs() < 1e-6);
+    let group = draw(&mut e, period * 2 + 64, &[128]);
+    assert_eq!(onsets(&group.0, 1e-6, 32).len(), 3);
+    assert_eq!(onsets(&group.1, 1e-6, 32).len(), 3);
     holds[1].store(true, SeqCst);
-    let two = draw(&mut e, 2048, &[128]).0;
-    assert!((two[1024] - 0.2).abs() < 1e-6);
+    let two = draw(&mut e, period * 2, &[128]);
+    assert_eq!(peak(&two.1), 0.0, "the released pad stops at once");
     assert_eq!(
-        e.performance().settings.window,
-        Window {
-            start: 0.25,
-            end: 0.75
-        }
+        onsets(&two.0, 1e-6, 32).len(),
+        2,
+        "the other pads keep rolling"
     );
-    for hold in holds {
+    for hold in &holds {
         hold.store(true, SeqCst);
     }
-    assert_eq!(peak(&draw(&mut e, 1024, &[128]).0[FADE..]), 0.0);
-    assert_eq!(
-        e.performance().settings.window,
-        Window {
-            start: 0.25,
-            end: 0.75
-        }
-    );
+    assert_eq!(peak(&draw(&mut e, period * 2, &[128]).0), 0.0);
+    assert_eq!(e.performance().settings.method, Method::Eighth);
     e.handle(0, Command::PerformanceSession { session: 0 });
-    assert_eq!(e.performance().settings.window, Window::default());
     let mut control = configured();
     control.handle(0, Command::PerformanceSession { session: 0 });
     for pad in 0..3 {
@@ -310,21 +248,19 @@ fn grouped_windows_and_releases_preserve_original_regions() {
 /// Scenario "A keyboard without releases ends its gesture".
 #[test]
 fn one_bar_fallback_does_not_limit_a_midi_hold() {
+    let bar = 96_000;
     for one_bar in [false, true] {
-        let mut e = engine(120.0, Method::Free);
-        sound(&mut e, 0, vec![0.1; 100]);
+        let mut e = engine(120.0, Method::Sixteenth);
+        sound(&mut e, 0, pulse());
         let released = press(&mut e, 0, 1, 0, one_bar);
-        let audio = draw(&mut e, 96_000 + 1024, &[3, 127, 991]).0;
-        assert!(audio[95_999] > 0.09);
-        assert_eq!(
-            peak(&audio[96_000 + FADE..]),
-            if one_bar { 0.0 } else { 0.1 }
-        );
+        let audio = draw(&mut e, bar + 12_000, &[3, 127, 991]).0;
+        let hits = onsets(&audio, 1e-6, 32);
+        assert_eq!(hits.len(), if one_bar { 16 } else { 18 }, "{hits:?}");
         assert_eq!(released.load(SeqCst), one_bar);
     }
 }
 
-/// Scenario "Stop or replacement clears a performance".
+/// Scenario "Stop or replacement clears a roll".
 #[test]
 fn stop_panic_replacement_and_session_changes_reject_old_holds() {
     for command in [
@@ -338,12 +274,12 @@ fn stop_panic_replacement_and_session_changes_reject_old_holds() {
             session: SESSION + 1,
         },
     ] {
-        let mut e = engine(172.0, Method::Free);
+        let mut e = engine(172.0, Method::Sixteenth);
         sound(&mut e, 0, vec![0.1; 100]);
         let released = press(&mut e, 0, 1, 0, false);
         draw(&mut e, 2048, &[128]);
         e.handle(0, command);
-        let tail = draw(&mut e, 4096, &[128]).0;
+        let tail = draw(&mut e, 12_000, &[128]).0;
         assert_eq!(peak(&tail[1024..]), 0.0);
         assert!(!e.performance().contains(0));
         e.handle(
@@ -358,105 +294,49 @@ fn stop_panic_replacement_and_session_changes_reject_old_holds() {
             },
         );
         assert_eq!(
-            peak(&draw(&mut e, 4096, &[128]).0),
+            peak(&draw(&mut e, 12_000, &[128]).0),
             0.0,
             "a late duplicate cannot restart the cancelled source"
         );
     }
 }
 
-/// Scenario "Refuse incompatible pattern recording".
+/// Scenario "Record a roll into A1".
 #[test]
-fn pattern_capture_and_performance_preserve_the_active_operation() {
-    let mut repeat = engine(172.0, Method::Free);
-    let pattern = Arc::new(
-        engine::pattern::RawPattern::new(1, engine::pattern::Grid::Off, 0, vec![])
-            .unwrap()
-            .compile(),
-    );
-    let _repeat_events = repeat.enable_capture();
-    repeat.handle(
+fn a_pattern_pass_records_each_roll_hit_as_an_ordinary_hit() {
+    let mut e = engine(120.0, Method::Sixteenth);
+    sound(&mut e, 0, pulse());
+    let mut events = e.enable_capture();
+    e.handle(
         0,
         Command::SetPattern {
-            pattern: Some(pattern.clone()),
+            pattern: Some(Arc::new(
+                engine::pattern::RawPattern::new(1, engine::pattern::Grid::Off, 0, vec![])
+                    .unwrap()
+                    .compile(),
+            )),
         },
     );
-    repeat.handle(0, Command::PatternRecordStart { pass: 1 });
-    assert_eq!(repeat.recording().phase, engine::capture::Phase::Idle);
-    assert_eq!(repeat.performance().session, SESSION);
-    let mut capture = Engine::with_sounds(SR, vec![], vec![vec![]]);
-    let _capture_events = capture.enable_capture();
-    capture.handle(
-        0,
-        Command::SetPattern {
-            pattern: Some(pattern),
-        },
-    );
-    capture.handle(0, Command::PatternRecordStart { pass: 1 });
-    assert_ne!(capture.recording().phase, engine::capture::Phase::Idle);
-    capture.handle(0, Command::PerformanceSession { session: SESSION });
-    assert_eq!(capture.performance().session, 0);
-    assert_eq!(capture.recording().pass, 1);
-}
-
-/// Scenario "Group windows use each sound's duration".
-#[test]
-fn group_windows_use_each_sources_period() {
-    let mut e = engine(172.0, Method::Free);
-    for (pad, length) in [2400, 4800].into_iter().enumerate() {
-        sound(
-            &mut e,
-            pad,
-            (0..length)
-                .map(|i| 0.05 + 0.1 * i as f32 / length as f32)
-                .collect(),
-        );
-        e.handle(
-            0,
-            Command::SetPadRegion {
-                pad,
-                region: Region {
-                    start: length / 4,
-                    end: 3 * length / 4,
-                },
-            },
-        );
-        e.handle(
-            0,
-            Command::SetPadShape {
-                pad,
-                shape: Shape {
-                    pan: if pad == 0 { -100 } else { 100 },
-                    ..Shape::default()
-                },
-            },
-        );
-        press(&mut e, 0, pad as u64 + 1, pad, false);
-    }
-    draw(&mut e, 128, &[128]);
-    settings(
-        &mut e,
-        Method::Free,
-        Window {
-            start: 0.25,
-            end: 0.75,
-        },
-    );
-    let (left, right) = draw(&mut e, 24_000, &[3, 127, 991]);
-    for (channel, period) in [(&left, 600), (&right, 1200)] {
-        let part = &channel[12_000..18_000];
-        let min = part.iter().copied().fold(f32::INFINITY, f32::min);
-        assert!(
-            peak(part) - min > 0.02,
-            "the signal must retain its changing source"
-        );
-        for i in 12_000..18_000 {
-            assert!(
-                (channel[i] - channel[i + period]).abs() < 1e-5,
-                "period {period}, frame {i}"
-            );
+    e.handle(0, Command::TransportPlay);
+    e.handle(0, Command::PatternRecordStart { pass: 1 });
+    assert_eq!(e.recording().phase, engine::capture::Phase::Recording);
+    assert_eq!(e.performance().session, SESSION, "Roll stays on");
+    let period = period(Method::Sixteenth, 120.0).round() as usize;
+    press(&mut e, 0, 1, 0, false);
+    e.handle(period * 3 + 100, Command::PerformanceRelease { id: 1 });
+    let audio = draw(&mut e, period * 4, &[128]).0;
+    assert_eq!(onsets(&audio, 1e-6, 32).len(), 4);
+    let mut ticks = vec![];
+    let mut released = false;
+    while let Ok(event) = events.pop() {
+        match event.kind {
+            Kind::Onset { pad: 0, tick, .. } => ticks.push(tick),
+            Kind::Release { pad: 0 } => released = true,
+            _ => {}
         }
     }
+    assert_eq!(ticks, vec![0, 240, 480, 720]);
+    assert!(released, "the roll end closes the recorded hit");
 }
 
 /// Scenario "Release returns a pad to its running pattern".
@@ -464,19 +344,10 @@ fn group_windows_use_each_sources_period() {
 fn held_priority_preserves_other_pattern_hits_and_returns_at_the_next_hit() {
     use engine::pattern::{Grid, Hit, RawPattern};
     let configured = || {
-        let mut e = engine(120.0, Method::Free);
+        let mut e = engine(120.0, Method::Eighth);
         for pad in 0..2 {
-            sound(&mut e, pad, vec![0.1; 600]);
-            e.handle(
-                0,
-                Command::SetPadShape {
-                    pad,
-                    shape: Shape {
-                        pan: if pad == 0 { -100 } else { 100 },
-                        ..Shape::default()
-                    },
-                },
-            );
+            sound(&mut e, pad, pulse());
+            pan(&mut e, pad, if pad == 0 { -100 } else { 100 });
         }
         let rows = [0, 240, 480, 720]
             .into_iter()
@@ -501,26 +372,21 @@ fn held_priority_preserves_other_pattern_hits_and_returns_at_the_next_hit() {
     let held = draw(&mut e, 10_000, &[128]);
     let ordinary = draw(&mut control, 10_000, &[128]);
     assert_eq!(held.1, ordinary.1, "the other pattern pad is unchanged");
-    assert!(
-        held.0[2000..]
-            .iter()
-            .all(|v| (*v - 0.1 * 2f32.sqrt()).abs() < 1e-6)
+    assert_eq!(onsets(&ordinary.0, 1e-6, 32), vec![2000, 8000]);
+    assert_eq!(
+        onsets(&held.0, 1e-6, 32),
+        vec![0, 8000],
+        "the roll replaces the pattern hits of the held pad"
     );
     released.store(true, SeqCst);
     let tail = draw(&mut e, 7000, &[128]);
     let ordinary = draw(&mut control, 7000, &[128]);
-    assert_eq!(tail.1, ordinary.1);
-    assert_eq!(peak(&tail.0[FADE..4000]), 0.0);
-    assert_eq!(&tail.0[4000..], &ordinary.0[4000..]);
+    assert_eq!(tail, ordinary, "the next pattern hit plays again");
     assert_eq!(e.transport().ticks, control.transport().ticks);
 }
 
-/// Scenario "Shorten a held FREE loop". The render contains rolls, then a continuous
-/// window sweep into a short tonal loop. Generated sources need no external sample.
-#[test]
-fn render_rolls_and_a_smooth_free_window_sweep() {
-    let mut e = engine(172.0, Method::Sixteenth);
-    let drum: Vec<_> = (0..12_000)
+fn drum() -> Vec<f32> {
+    (0..12_000)
         .map(|i| {
             let t = i as f32 / SR as f32;
             let attack = (t / 0.002).min(1.0);
@@ -529,95 +395,59 @@ fn render_rolls_and_a_smooth_free_window_sweep() {
                 * ((std::f32::consts::TAU * (90.0 * t + 6.0 * (1.0 - (-t * 40.0).exp()))).sin()
                     * 0.25)
         })
-        .collect();
-    sound(&mut e, 0, drum);
-    let mut audio = draw(&mut e, 4800, &[128]);
-    let roll = press(&mut e, 0, 1, 0, false);
-    let part = draw(&mut e, 72_000, &[128]);
+        .collect()
+}
+
+fn extend(audio: &mut (Vec<f32>, Vec<f32>), part: (Vec<f32>, Vec<f32>)) {
     audio.0.extend(part.0);
     audio.1.extend(part.1);
-    roll.store(true, SeqCst);
-    let part = draw(&mut e, 4800, &[128]);
-    audio.0.extend(part.0);
-    audio.1.extend(part.1);
-    settings(&mut e, Method::Free, Window::default());
-    let free = press(&mut e, 0, 2, 0, false);
-    let part = draw(&mut e, 24_000, &[128]);
-    audio.0.extend(part.0);
-    audio.1.extend(part.1);
-    for i in 0..400 {
-        let end = 0.004 + 0.996 * (1.0 - (i + 1) as f32 / 400.0).powi(3);
-        settings(&mut e, Method::Free, Window { start: 0.0, end });
-        let part = draw(&mut e, 480, &[128]);
-        audio.0.extend(part.0);
-        audio.1.extend(part.1);
-    }
-    let part = draw(&mut e, 24_000, &[128]);
-    assert!(peak(&part.0) > 0.01, "the short loop must still sound");
-    audio.0.extend(part.0);
-    audio.1.extend(part.1);
-    free.store(true, SeqCst);
-    let part = draw(&mut e, 4800, &[128]);
-    assert_eq!(peak(&part.0[FADE..]), 0.0);
-    audio.0.extend(part.0);
-    audio.1.extend(part.1);
+}
+
+/// Owner render: each rate at 172 BPM, then three held pads released one at a time.
+/// Generated sources need no external sample.
+#[test]
+fn render_each_rate_and_a_held_group() {
+    let mut e = engine(172.0, Method::Eighth);
+    sound(&mut e, 0, drum());
     sound(&mut e, 1, tone(7200, 110.0, 0.08));
     sound(&mut e, 2, tone(4800, 330.0, 0.08));
+    let mut audio = draw(&mut e, 4800, &[128]);
+    for (index, method) in Method::ALL.into_iter().enumerate() {
+        settings(&mut e, method);
+        let roll = press(&mut e, 0, index as u64 + 1, 0, false);
+        let part = draw(&mut e, 48_000, &[128]);
+        assert!(peak(&part.0) > 0.1, "{method:?}");
+        extend(&mut audio, part);
+        roll.store(true, SeqCst);
+        extend(&mut audio, draw(&mut e, 24_000, &[128]));
+    }
+    settings(&mut e, Method::Sixteenth);
     let group: Vec<_> = (0..3)
         .map(|pad| press(&mut e, 0, pad as u64 + 10, pad, false))
         .collect();
-    settings(
-        &mut e,
-        Method::Free,
-        Window {
-            start: 0.02,
-            end: 0.2,
-        },
-    );
-    for (index, hold) in group.into_iter().enumerate() {
-        settings(
-            &mut e,
-            Method::Free,
-            Window {
-                start: 0.02,
-                end: 0.2 - index as f32 * 0.06,
-            },
-        );
+    for hold in group {
         let part = draw(&mut e, 24_000, &[128]);
         assert!(peak(&part.0) > 0.01);
-        audio.0.extend(part.0);
-        audio.1.extend(part.1);
+        extend(&mut audio, part);
         hold.store(true, SeqCst);
     }
-    let part = draw(&mut e, 4800, &[128]);
-    assert_eq!(peak(&part.0[FADE..]), 0.0);
-    audio.0.extend(part.0);
-    audio.1.extend(part.1);
+    extend(&mut audio, draw(&mut e, 24_000, &[128]));
     for channel in [&audio.0, &audio.1] {
         assert_eq!(first_non_finite(channel), None);
         assert!(peak(channel) < 0.5);
-        let (frame, pair) = channel
-            .windows(2)
-            .enumerate()
-            .max_by(|(_, a), (_, b)| (a[1] - a[0]).abs().total_cmp(&(b[1] - b[0]).abs()))
-            .unwrap();
-        assert!(
-            max_step(channel) < 0.025,
-            "step {} at {frame}: {pair:?}",
-            max_step(channel)
-        );
+        assert!(max_step(channel) < 0.025, "step {}", max_step(channel));
     }
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../renders/217-pad-performance.wav");
     engine::offline::write_wav(&path, SR, &audio.0, &audio.1).unwrap();
 }
 
-/// Scenario "Record performance audio". The master tap must contain the same live
-/// performance as the output when the monitor click is off.
+/// Scenario "Record roll audio". The master tap must contain the same live roll as the
+/// output when the monitor click is off.
 #[test]
-fn render_performance_audio_from_the_master_capture_tap() {
-    let mut e = engine(172.0, Method::Free);
-    sound(&mut e, 0, tone(2400, 190.0, 0.15));
+fn render_roll_audio_from_the_master_capture_tap() {
+    let mut e = engine(172.0, Method::Eighth);
+    sound(&mut e, 0, drum());
     let released = press(&mut e, 0, 1, 0, false);
     let mut output = (vec![], vec![]);
     let mut captured = (vec![], vec![]);
@@ -625,15 +455,8 @@ fn render_performance_audio_from_the_master_capture_tap() {
         if block == 500 {
             released.store(true, SeqCst);
         }
-        if block % 20 == 0 && block < 500 {
-            settings(
-                &mut e,
-                Method::Free,
-                Window {
-                    start: 0.0,
-                    end: 1.0 - 0.95 * block as f32 / 500.0,
-                },
-            );
+        if block % 100 == 0 && block < 500 {
+            settings(&mut e, Method::ALL[block / 100]);
         }
         let (mut l, mut r) = ([0.0; 128], [0.0; 128]);
         e.process_with_master(&mut l, &mut r, |_, left, right| {
@@ -644,18 +467,11 @@ fn render_performance_audio_from_the_master_capture_tap() {
         output.1.extend(r);
     }
     assert_eq!(output, captured);
-    assert!(peak(&captured.0[48_000..60_000]) > 0.1);
-    assert_eq!(peak(&captured.0[65_000..]), 0.0);
+    assert!(peak(&captured.0[..64_000]) > 0.1);
     assert_eq!(first_non_finite(&captured.0), None);
-    let (frame, pair) = captured
-        .0
-        .windows(2)
-        .enumerate()
-        .max_by(|(_, a), (_, b)| (a[1] - a[0]).abs().total_cmp(&(b[1] - b[0]).abs()))
-        .unwrap();
     assert!(
         max_step(&captured.0) < 0.025,
-        "step {} at {frame}: {pair:?}",
+        "step {}",
         max_step(&captured.0)
     );
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -678,23 +494,17 @@ fn method_and_tempo_changes_keep_the_pattern_clock_and_single_onsets() {
         },
     );
     e.handle(0, Command::TransportPlay);
-    sound(&mut e, 0, vec![0.2; 32]);
+    sound(&mut e, 0, pulse());
     press(&mut e, 0, 1, 0, false);
     assert_eq!(onsets(&draw(&mut e, 2048, &[128]).0, 1e-6, 32), vec![0]);
     let before = e.transport().ticks;
-    settings(&mut e, Method::Eighth, Window::default());
+    settings(&mut e, Method::Eighth);
     assert_eq!(e.transport().ticks, before);
     let next = draw(&mut e, 12_000 - 2048 + 64, &[3, 127, 991]).0;
     assert_eq!(onsets(&next, 1e-6, 32), vec![12_000 - 2048]);
-    settings(&mut e, Method::Free, Window::default());
-    let free = draw(&mut e, 2048, &[128]).0;
-    assert!(free[1024..].iter().all(|&s| (s - 0.2).abs() < 1e-6));
-    settings(&mut e, Method::SixteenthTriplet, Window::default());
+    settings(&mut e, Method::SixteenthTriplet);
     let next = draw(&mut e, 4000, &[128]).0;
-    assert_eq!(
-        onsets(&next[FADE..], 1e-6, 32),
-        vec![16_000 - 14_112 - FADE]
-    );
+    assert_eq!(onsets(&next, 1e-6, 32), vec![16_000 - 12_064]);
     let ticks = e.transport().ticks;
     e.handle(0, Command::SetTempo { bpm: 172.0 });
     assert_eq!(e.transport().ticks, ticks);
@@ -707,44 +517,9 @@ fn method_and_tempo_changes_keep_the_pattern_clock_and_single_onsets() {
     assert!(got[0].abs_diff(expected) <= 1, "{got:?} != {expected}");
 }
 
-/// Scenario "Shorten a held FREE loop" at one-frame windows and pitched read rates.
+/// A roll hit is an ordinary hit: the same region, envelope and sound controls.
 #[test]
-fn free_windows_stay_finite_at_the_source_edges_and_pitch_limits() {
-    for pitch in [-24, 0, 24] {
-        for length in [1, 2, 47, 48, 479, 480, 481] {
-            let mut e = engine(300.0, Method::Free);
-            sound(&mut e, 0, vec![0.1; 1024]);
-            e.handle(
-                0,
-                Command::SetPadPitch {
-                    pad: 0,
-                    semitones: pitch,
-                },
-            );
-            let released = press(&mut e, 0, 1, 0, false);
-            draw(&mut e, 2048, &[128]);
-            settings(
-                &mut e,
-                Method::Free,
-                Window {
-                    start: (1024 - length) as f32 / 1024.0,
-                    end: 1.0,
-                },
-            );
-            let audio = draw(&mut e, 4096, &[3, 127, 991]).0;
-            assert!(
-                audio.iter().all(|&s| (s - 0.1).abs() < 1e-6),
-                "{length}/{pitch}"
-            );
-            released.store(true, SeqCst);
-            assert_eq!(peak(&draw(&mut e, 1024, &[128]).0[FADE..]), 0.0);
-        }
-    }
-}
-
-/// A grid hit uses the ordinary pad envelope and sound controls within its window.
-#[test]
-fn grid_window_matches_an_ordinary_pad_with_the_same_region_and_controls() {
+fn a_roll_hit_matches_an_ordinary_pad_hit() {
     for hold_ms in [0, 20] {
         let configured = || {
             let mut e = engine(120.0, Method::Sixteenth);
@@ -783,17 +558,12 @@ fn grid_window_matches_an_ordinary_pad_with_the_same_region_and_controls() {
             }
             e
         };
+        let region = Region {
+            start: 1000,
+            end: 9000,
+        };
         let mut ordinary = configured();
-        ordinary.handle(
-            0,
-            Command::SetPadRegion {
-                pad: 0,
-                region: Region {
-                    start: 3400,
-                    end: 6600,
-                },
-            },
-        );
+        ordinary.handle(0, Command::SetPadRegion { pad: 0, region });
         ordinary.handle(
             0,
             Command::PadPress {
@@ -802,25 +572,8 @@ fn grid_window_matches_an_ordinary_pad_with_the_same_region_and_controls() {
             },
         );
         let mut repeated = configured();
-        repeated.handle(
-            0,
-            Command::SetPadRegion {
-                pad: 0,
-                region: Region {
-                    start: 1000,
-                    end: 9000,
-                },
-            },
-        );
+        repeated.handle(0, Command::SetPadRegion { pad: 0, region });
         press(&mut repeated, 0, 1, 0, false);
-        settings(
-            &mut repeated,
-            Method::Sixteenth,
-            Window {
-                start: 0.3,
-                end: 0.7,
-            },
-        );
         let actual = draw(&mut repeated, 4000, &[128]);
         let expected = draw(&mut ordinary, 4000, &[128]);
         for (actual, expected) in actual

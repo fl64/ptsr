@@ -138,7 +138,6 @@ enum Mode {
     PanelImageOn,
     PanelImageOff,
     RepeatGrid,
-    RepeatFree,
     RepeatGroup,
     RepeatPanel,
     RepeatPattern,
@@ -273,7 +272,6 @@ impl Mode {
         Self::PanelImageOn,
         Self::PanelImageOff,
         Self::RepeatGrid,
-        Self::RepeatFree,
         Self::RepeatGroup,
         Self::RepeatPanel,
         Self::RepeatPattern,
@@ -283,7 +281,6 @@ impl Mode {
     fn name(self) -> &'static str {
         match self {
             Self::RepeatGrid => "repeat-grid",
-            Self::RepeatFree => "repeat-free",
             Self::RepeatGroup => "repeat-group",
             Self::RepeatPanel => "repeat-panel",
             Self::RepeatPattern => "repeat-pattern",
@@ -419,7 +416,6 @@ impl Mode {
     fn applies(self, screen: Screen) -> bool {
         match self {
             Self::RepeatGrid
-            | Self::RepeatFree
             | Self::RepeatGroup
             | Self::RepeatPanel
             | Self::RepeatPattern
@@ -654,7 +650,6 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pattern-erase-pads",
                         "panel-edit",
                         "repeat-grid",
-                        "repeat-free",
                         "repeat-group",
                         "repeat-panel",
                         "repeat-pattern",
@@ -853,7 +848,6 @@ fn fixture(case: Case, now: Instant) -> App {
     }
     match case.mode {
         Mode::RepeatGrid
-        | Mode::RepeatFree
         | Mode::RepeatGroup
         | Mode::RepeatPanel
         | Mode::RepeatPattern
@@ -1805,13 +1799,12 @@ fn check_frame(case: Case, buffer: &Buffer) {
     };
     match case.mode {
         Mode::RepeatGrid
-        | Mode::RepeatFree
         | Mode::RepeatGroup
         | Mode::RepeatPanel
         | Mode::RepeatPattern
         | Mode::RepeatFallback => {
-            require("REPEAT");
-            require("repeat off");
+            require("ROLL");
+            require("roll off");
             if case.mode == Mode::RepeatFallback {
                 require("1 bar");
             }
@@ -3024,7 +3017,6 @@ L="none"
                     | Mode::PatternStepSounds
                     | Mode::PatternStepFinePage
                     | Mode::RepeatGrid
-                    | Mode::RepeatFree
                     | Mode::RepeatGroup
                     | Mode::RepeatPanel
                     | Mode::RepeatPattern

@@ -3380,8 +3380,8 @@ fn ctrl_text(a: Action) -> String {
         Action::ChopRegionClear => "region all".into(),
         Action::ChopCutsClear => "no cuts".into(),
         Action::ChopTrimSilence => "trim silence".into(),
-        Action::SliceBound { end: false, .. } | Action::RepeatStart { .. } => "left bound".into(),
-        Action::SliceBound { end: true, .. } | Action::RepeatEnd { .. } => "right bound".into(),
+        Action::SliceBound { end: false, .. } => "left bound".into(),
+        Action::SliceBound { end: true, .. } => "right bound".into(),
         Action::MarkerDelete => "delete left".into(),
         Action::SliceEndDelete => "delete right".into(),
         Action::ChopLoopToggle => "loop".into(),
@@ -14886,8 +14886,9 @@ Enter = "browser.hold"
         );
     }
 
-    /// Scenario "Shipped modified chords have one role": Ctrl/Alt keep their meaning.
-    /// Fine tempo and Repeat bounds use Shift. Plain and Shift pads keep their sound.
+    /// 83a keyboard "Shipped modified chords have one role": every Ctrl/Alt chord of the
+    /// shipped map keeps one role across screens and edit layers, except Alt arrows;
+    /// no Ctrl+Shift+letter command, no plain/Shift pad command.
     #[test]
     fn shipped_modified_chords_have_one_role() {
         let (keymap, _) = input::Keymap::from_toml(super::DEFAULT_KEYMAP).unwrap();
@@ -14915,7 +14916,7 @@ Enter = "browser.hold"
                     .or_insert(role);
             }
         }
-        // Fine steps have explicit keys. The pad block has no plain command.
+        // no Ctrl+Shift+letter on the shipped map, no command on the pad block
         let pad = "1234QWERASDFZXCV";
         for screen in [
             input::Screen::Pads,
@@ -14923,18 +14924,10 @@ Enter = "browser.hold"
             input::Screen::Settings,
         ] {
             for (k, a) in keymap.bindings(screen) {
-                let fine_step = (matches!(a, Action::TempoStep { fine: true, .. })
-                    && matches!(k.as_str(), "Ctrl+Shift+↑" | "Ctrl+Shift+↓"))
-                    || (matches!(
-                        a,
-                        Action::RepeatStart { fine: true, .. }
-                            | Action::RepeatEnd { fine: true, .. }
-                    ) && matches!(
-                        k.as_str(),
-                        "Ctrl+Shift+J" | "Ctrl+Shift+L" | "Alt+Shift+J" | "Alt+Shift+L"
-                    ));
+                let fine_tempo = matches!(a, Action::TempoStep { fine: true, .. })
+                    && matches!(k.as_str(), "Ctrl+Shift+↑" | "Ctrl+Shift+↓");
                 assert!(
-                    fine_step || (!k.starts_with("Ctrl+Shift+") && !k.starts_with("Alt+Shift+")),
+                    fine_tempo || (!k.starts_with("Ctrl+Shift+") && !k.starts_with("Alt+Shift+")),
                     "no double-modifier letter command: {k}"
                 );
                 if k.chars().count() == 1 && pad.contains(k.as_str()) {

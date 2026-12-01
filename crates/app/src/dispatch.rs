@@ -415,9 +415,9 @@ impl App {
                     self.run(Action::PageNext);
                 }
             }
-            // Repeat has no pad value to edit: the value keys select the method (217).
+            // Roll has no pad value to edit: the value keys select the rate (217).
             Action::EditValue { up, .. } if self.performance_active() => {
-                self.performance_step(Param::RepeatMethod, if up { 1 } else { -1 }, false)
+                self.performance_step(Param::RepeatMethod, if up { 1 } else { -1 })
             }
             Action::EditValue { up, .. }
                 if self.pattern_view.overview && self.pattern_panel.is_none() =>
@@ -442,12 +442,11 @@ impl App {
             Action::PatternOverviewEmptyToggle => {}
             Action::PadsStripToggle | Action::PadsSourcePin => self.apply_source_action(action),
             Action::PatternClear => self.ask_clear_pattern(),
-            Action::PatternRecord if self.performance_active() => self.performance_notice("Pattern recording blocked: Repeat is active. Use output recording, or leave Repeat first."),
             Action::PatternRecord => self.toggle_pattern_record(),
             Action::RepeatToggle => self.toggle_performance(),
-            Action::RepeatStart { up, fine } => self.performance_step(Param::RepeatStart, if up { 1 } else { -1 }, fine),
-            Action::RepeatEnd { up, fine } => self.performance_step(Param::RepeatEnd, if up { 1 } else { -1 }, fine),
-            Action::RepeatMethod(step) => self.performance_step(Param::RepeatMethod, i32::from(step), false),
+            Action::RepeatMethod(step) => {
+                self.performance_step(Param::RepeatMethod, i32::from(step))
+            }
             Action::PatternErase => self.toggle_pattern_erase(),
             Action::PatternUndo if self.transport_input_blocked() => {}
             Action::PatternUndo => self.undo_pattern(),
@@ -2326,12 +2325,16 @@ impl App {
                 self.pads.release(abs);
             }
             midi::Event::UiPadRelease {
-                abs: _captured_abs,
+                abs: captured_abs,
                 id,
             } => {
                 self.pattern_view
                     .midi_presses
                     .retain(|(_, press)| *press != id);
+                // A Roll hold has no UI entry: only its light ends here.
+                if self.performance_active() && !self.midi_ui_held.contains_key(&id) {
+                    self.pads.release(captured_abs);
+                }
                 if let Some(pads) = self.midi_ui_held.remove(&id) {
                     for hold in pads {
                         if !hold.deferred || self.audio_held[hold.abs].is_some() {
@@ -2398,7 +2401,7 @@ impl App {
             midi::Event::Param {
                 port,
                 control,
-                param: param @ (Param::RepeatStart | Param::RepeatEnd | Param::RepeatMethod),
+                param: param @ Param::RepeatMethod,
                 value,
                 takeover,
             } => {
@@ -2882,8 +2885,6 @@ impl App {
                     | Param::PatternBars
                     | Param::PatternQuantize
                     | Param::PatternStrength
-                    | Param::RepeatStart
-                    | Param::RepeatEnd
                     | Param::RepeatMethod
                     | Param::PadEffect(_) => return,
                 };
@@ -2974,8 +2975,6 @@ impl App {
                         | Param::PatternBars
                         | Param::PatternQuantize
                         | Param::PatternStrength
-                        | Param::RepeatStart
-                        | Param::RepeatEnd
                         | Param::RepeatMethod
                         | Param::PadEffect(_),
                     ) => {}
@@ -3023,8 +3022,6 @@ impl App {
                             | Param::PatternBars
                             | Param::PatternQuantize
                             | Param::PatternStrength
-                            | Param::RepeatStart
-                            | Param::RepeatEnd
                             | Param::RepeatMethod
                             | Param::PadEffect(_) => {}
                         }
@@ -3208,11 +3205,8 @@ impl App {
         if steps == 0 || self.ask.is_some() {
             return;
         }
-        if let StepTarget::Param(
-            param @ (Param::RepeatStart | Param::RepeatEnd | Param::RepeatMethod),
-        ) = target
-        {
-            self.performance_step(param, steps, fine);
+        if let StepTarget::Param(param @ Param::RepeatMethod) = target {
+            self.performance_step(param, steps);
             return;
         }
         // Under Help only knob 1 (recipes) and master act on the SMC-PAD (179).

@@ -228,7 +228,7 @@ impl Stats {
                 && if voice.sequenced {
                     voice.audible
                 } else {
-                    voice.pos > voice.pos0 || voice.performance.is_some()
+                    voice.pos > voice.pos0
                 }
             {
                 slot.sound.store(Arc::as_ptr(sound) as usize, SeqCst);

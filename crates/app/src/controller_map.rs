@@ -434,7 +434,7 @@ impl App {
             ("Paths", "Folder", "folder")
         } else if self.performance_active() {
             (
-                "Repeat",
+                "Roll",
                 "Bank",
                 if self.pattern_knobs() { "step" } else { "pad" },
             )
@@ -504,9 +504,7 @@ impl App {
                 position => (position, true),
             },
             Some("master.volume") => ("master", true),
-            Some("repeat.start") => ("start", self.performance_active()),
-            Some("repeat.end") => ("end", self.performance_active()),
-            Some("repeat.method") => ("repeat", self.performance_active()),
+            Some("repeat.method") => ("rate", self.performance_active()),
             // The Pattern screen names each knob with one plain word (177).
             Some("pattern.row") => ("row", true),
             Some("pattern.view") => ("grid", true),

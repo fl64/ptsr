@@ -547,7 +547,7 @@ fn every_state_cell_shows_one_of_its_states() {
     let table: &[(&str, &[&str])] = &[
         ("play range", &["to end", "to cut", "slice"]),
         ("loop", on_off),
-        ("repeat", on_off),
+        ("roll", on_off),
         ("hear as pad", on_off),
         ("pitch gate", on_off),
         ("pin wave", on_off),

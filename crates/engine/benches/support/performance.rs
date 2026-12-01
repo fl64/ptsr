@@ -1,10 +1,10 @@
-//! Thirty-two held voices with moving windows and the fastest grid method.
+//! Thirty-two held pads that roll at the fastest rate while the rate changes.
 
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
-use engine::performance::{Method, Settings, Window};
+use engine::performance::{Method, Settings};
 use engine::rt::{Realtime, Stats};
 use engine::{Command, Engine, MAX_VOICES};
 
@@ -17,13 +17,9 @@ pub fn run(
     setup: impl Fn(&mut dyn FnMut(Command)),
 ) -> io::Result<bool> {
     let mut exceeded = false;
-    for (method, label) in [
-        (Method::Free, "32 held FREE voices and window sweep"),
-        (
-            Method::ThirtySecondTriplet,
-            "32 held grid voices and window sweep",
-        ),
-    ] {
+    {
+        let method = Method::ThirtySecondTriplet;
+        let label = "32 held pads roll at 1/32T and change rate";
         let sound = (0..12_000)
             .map(|i| (i as f32 * 0.03).sin() * 0.001)
             .collect();
@@ -40,10 +36,7 @@ pub fn run(
             Command::PerformanceSettings {
                 session: 217,
                 revision: 1,
-                settings: Settings {
-                    method,
-                    window: Window::default(),
-                },
+                settings: Settings { method },
             },
         );
         let holds: Vec<_> = (0..MAX_VOICES)
@@ -70,16 +63,15 @@ pub fn run(
         let (mut left, mut right) = ([0.0; 128], [0.0; 128]);
         let mut samples = Vec::with_capacity(blocks);
         for block in 0..blocks {
-            let phase = (block % 256) as f32 / 255.0;
-            let start = 0.2 * phase;
-            let end = start + 0.002 + 0.08 * (1.0 - phase);
+            let method = if block % 512 < 256 {
+                method
+            } else {
+                Method::ThirtySecond
+            };
             tx.push(Command::PerformanceSettings {
                 session: 217,
                 revision: block as u64 + 2,
-                settings: Settings {
-                    method,
-                    window: Window { start, end },
-                },
+                settings: Settings { method },
             })
             .unwrap();
             samples

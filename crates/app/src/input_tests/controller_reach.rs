@@ -285,20 +285,15 @@ fn every_current_keyboard_action_has_a_controller_route() {
                     profile.control_action_context(Screen::Pads, false, true, "e4")
                         == Some("transport.tempo")
                 }
-                Action::RepeatStart { .. } | Action::RepeatEnd { .. } | Action::RepeatMethod(_) => {
-                    let (control, role) = match action {
-                        Action::RepeatStart { .. } => ("e3", "repeat.start"),
-                        Action::RepeatEnd { .. } => ("e4", "repeat.end"),
-                        _ => ("e7", "repeat.method"),
-                    };
+                Action::RepeatMethod(_) => {
                     profile.control_action_mode(
                         screen,
                         input::Mode {
                             repeat: true,
                             ..Default::default()
                         },
-                        control,
-                    ) == Some(role)
+                        "e7",
+                    ) == Some("repeat.method")
                 }
                 Action::ThresholdStep(_)
                 | Action::ChopHits
@@ -5035,14 +5030,14 @@ fn mode_cases() -> Vec<ModeCase> {
     vec![
         (
             "Repeat on Pads",
-            |d| labelled_cell(d, panel::View::Pads, "repeat"),
+            |d| labelled_cell(d, panel::View::Pads, "roll"),
             |d| d.app.performance_active(),
         ),
         (
             "Repeat on Pattern",
             |d| {
                 screens_cell(d, "pattern");
-                labelled_cell(d, panel::View::Pattern, "repeat");
+                labelled_cell(d, panel::View::Pattern, "roll");
             },
             |d| d.app.performance_active(),
         ),

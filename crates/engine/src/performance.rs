@@ -1,10 +1,6 @@
-//! Temporary held-pad playback. Input identities and storage stay bounded.
+//! Roll: held pads repeat as ordinary hits on the tempo grid. Storage stays bounded.
 
-mod voice;
-
-pub(crate) use voice::Playback;
-
-use crate::{Engine, PADS, Region};
+use crate::{Engine, PADS};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
 
@@ -24,7 +20,6 @@ pub fn next_id() -> u64 {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Method {
-    Free,
     Eighth,
     #[default]
     Sixteenth,
@@ -34,8 +29,7 @@ pub enum Method {
 }
 
 impl Method {
-    pub const ALL: [Self; 6] = [
-        Self::Free,
+    pub const ALL: [Self; 5] = [
         Self::Eighth,
         Self::Sixteenth,
         Self::SixteenthTriplet,
@@ -45,7 +39,6 @@ impl Method {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Free => "FREE",
             Self::Eighth => "1/8",
             Self::Sixteenth => "1/16",
             Self::SixteenthTriplet => "1/16T",
@@ -54,63 +47,20 @@ impl Method {
         }
     }
 
-    pub fn ticks(self) -> Option<f64> {
+    pub fn ticks(self) -> f64 {
         match self {
-            Self::Free => None,
-            Self::Eighth => Some(480.0),
-            Self::Sixteenth => Some(240.0),
-            Self::SixteenthTriplet => Some(160.0),
-            Self::ThirtySecond => Some(120.0),
-            Self::ThirtySecondTriplet => Some(80.0),
+            Self::Eighth => 480.0,
+            Self::Sixteenth => 240.0,
+            Self::SixteenthTriplet => 160.0,
+            Self::ThirtySecond => 120.0,
+            Self::ThirtySecondTriplet => 80.0,
         }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Window {
-    pub start: f32,
-    pub end: f32,
-}
-
-impl Default for Window {
-    fn default() -> Self {
-        Self {
-            start: 0.0,
-            end: 1.0,
-        }
-    }
-}
-
-impl Window {
-    pub fn valid(self) -> bool {
-        self.start.is_finite()
-            && self.end.is_finite()
-            && self.start >= 0.0
-            && self.start < self.end
-            && self.end <= 1.0
-    }
-
-    pub fn region(self, source: Region, frames: usize) -> Option<Region> {
-        if !self.valid() {
-            return None;
-        }
-        let end = source.end.min(frames);
-        let start = source.start.min(end);
-        let length = end.checked_sub(start).filter(|&n| n > 0)?;
-        let a = start + (f64::from(self.start) * length as f64).floor() as usize;
-        let a = a.min(end - 1);
-        let b = start + (f64::from(self.end) * length as f64).ceil() as usize;
-        Some(Region {
-            start: a,
-            end: b.clamp(a + 1, end),
-        })
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Settings {
     pub method: Method,
-    pub window: Window,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -152,7 +102,7 @@ pub(crate) struct Press {
 struct Run {
     active: bool,
     velocity: f32,
-    next: Option<f64>,
+    next: f64,
     last_frame: Option<u64>,
 }
 
@@ -220,10 +170,6 @@ impl State {
             refused: self.refused,
         }
     }
-
-    pub(crate) fn window(&self) -> Window {
-        self.settings.window
-    }
 }
 
 fn boundary(ticks: f64, spacing: f64, step: f64, include: bool) -> f64 {
@@ -253,17 +199,12 @@ impl Engine {
 
     fn performance_accepts(&self, session: u64, id: u64, pad: usize, velocity: f32) -> bool {
         self.performance.accepts(session, id, pad, velocity)
-            && self.recording().phase == crate::capture::Phase::Idle
             && self.pads[pad].sound.as_ref().is_some_and(|s| {
                 s.len().min(self.pads[pad].region.end) > self.pads[pad].region.start
             })
     }
 
     pub(crate) fn performance_session(&mut self, session: u64) {
-        if session != 0 && self.recording().phase != crate::capture::Phase::Idle {
-            self.performance.refused = self.performance.refused.saturating_add(1);
-            return;
-        }
         self.performance_cancel(None);
         self.performance.session = session;
         self.performance.revision = 0;
@@ -271,7 +212,7 @@ impl Engine {
     }
 
     pub(crate) fn performance_settings(&mut self, session: u64, revision: u64, settings: Settings) {
-        if session == 0 || session != self.performance.session || !settings.window.valid() {
+        if session == 0 || session != self.performance.session {
             return;
         }
         let changed = self.performance.settings.method != settings.method;
@@ -281,20 +222,7 @@ impl Engine {
             let ticks = self.performance_clock();
             let step = self.tick_step();
             for run in &mut self.performance.runs {
-                run.next = settings
-                    .method
-                    .ticks()
-                    .map(|spacing| boundary(ticks, spacing, step, false));
-            }
-            for voice in &mut self.voices {
-                if voice.performance.is_some() && voice.sound.is_some() {
-                    voice.shorten_fade(self.fade_len);
-                }
-            }
-            if settings.method == Method::Free {
-                for run in &mut self.performance.runs {
-                    run.active = false;
-                }
+                run.next = boundary(ticks, settings.method.ticks(), step, false);
             }
         }
     }
@@ -349,9 +277,9 @@ impl Engine {
                 hold.released.store(true, SeqCst);
             }
         }
-        for (index, run) in self.performance.runs.iter_mut().enumerate() {
-            if pad.is_none_or(|pad| pad == index) {
-                *run = Run::default();
+        for index in 0..PADS {
+            if pad.is_none_or(|pad| pad == index) && self.performance.runs[index].active {
+                self.performance_end(index);
             }
         }
         self.performance_fade(pad);
@@ -359,9 +287,19 @@ impl Engine {
 
     fn performance_fade(&mut self, pad: Option<usize>) {
         for voice in &mut self.voices {
-            if voice.performance.is_some() && pad.is_none_or(|pad| voice.pad == Some(pad)) {
+            if voice.rolled && voice.sound.is_some() && pad.is_none_or(|pad| voice.pad == Some(pad))
+            {
                 voice.shorten_fade(self.fade_len);
             }
+        }
+    }
+
+    /// The roll of a pad ends: a recorded gate closes, and a gate pad stops as on release.
+    fn performance_end(&mut self, pad: usize) {
+        self.performance.runs[pad] = Run::default();
+        self.capture.release(pad, self.transport.state.ticks);
+        if self.pads[pad].mode == crate::PadMode::Gate {
+            self.performance_fade(Some(pad));
         }
     }
 
@@ -398,43 +336,24 @@ impl Engine {
         }
     }
 
+    /// One roll hit is an ordinary pad hit, and a pattern pass records it as one.
     fn performance_voice(&mut self, pad: usize, velocity: f32) {
         if !self.can_start_voice() {
             self.performance.refused = self.performance.refused.saturating_add(1);
             return;
         }
-        let Some(sound) = self.pads[pad].sound.as_ref() else {
-            return;
-        };
-        let source = self.pads[pad].region;
-        let settings = self.performance.settings;
-        let Some(region) = settings.window.region(source, sound.len()) else {
-            return;
-        };
-        let Some(slot) = self.trigger_pad(pad, 0, velocity) else {
-            return;
-        };
-        let voice = &mut self.voices[slot];
-        voice.performance = Some(Playback::new(
-            source,
-            region,
-            settings.method == Method::Free,
-            self.sample_rate,
-        ));
-        voice.pos = region.start;
-        voice.pos0 = region.start;
-        voice.end = region.end;
-        voice.seam_frames = self.fade_len;
-        if settings.method == Method::Free {
-            voice.timed = None;
-            voice.attack = 0.0;
-            voice.decay = 0.0;
-            voice.env = 0.0;
-        } else {
-            voice.env = voice.timed.map_or_else(
-                || super::initial_env(voice.attack, voice.decay, region.end - region.start),
-                |envelope| envelope.gain(0),
+        if !self.capture.erasing() {
+            let step = self.tick_step();
+            self.capture.onset(
+                pad,
+                velocity,
+                self.pads[pad].mode,
+                self.transport.state.ticks,
+                step,
             );
+        }
+        if let Some(slot) = self.trigger_pad(pad, 0, velocity) {
+            self.voices[slot].rolled = true;
         }
     }
 
@@ -455,15 +374,14 @@ impl Engine {
         if self.performance.following != self.transport.state.playing {
             self.performance.following = self.transport.state.playing;
             for run in &mut self.performance.runs {
-                run.next = spacing.map(|s| boundary(ticks, s, step, true));
+                run.next = boundary(ticks, spacing, step, true);
             }
         }
         for (pad, velocity) in active.into_iter().enumerate() {
             let before = self.performance.runs[pad].active;
             let Some(velocity) = velocity else {
                 if before {
-                    self.performance.runs[pad] = Run::default();
-                    self.performance_fade(Some(pad));
+                    self.performance_end(pad);
                 }
                 continue;
             };
@@ -473,30 +391,26 @@ impl Engine {
                 self.performance.runs[pad] = Run {
                     active: true,
                     velocity,
-                    next: spacing.map(|s| {
-                        let next = boundary(ticks, s, step, true);
-                        if next - ticks < s * 0.5 {
-                            next + s
+                    next: {
+                        let next = boundary(ticks, spacing, step, true);
+                        if next - ticks < spacing * 0.5 {
+                            next + spacing
                         } else {
                             next
                         }
-                    }),
+                    },
                     last_frame: Some(self.performance.frames),
                 };
                 self.performance_voice(pad, velocity);
                 continue;
             }
             let run = self.performance.runs[pad];
-            let due = spacing.is_some()
-                && run
-                    .next
-                    .is_some_and(|next| next <= ticks + step * 0.5 + 1e-9);
-            if due {
+            if run.next <= ticks + step * 0.5 + 1e-9 {
                 if run.last_frame != Some(self.performance.frames) {
                     self.performance_voice(pad, run.velocity);
                     self.performance.runs[pad].last_frame = Some(self.performance.frames);
                 }
-                self.performance.runs[pad].next = spacing.map(|s| run.next.unwrap_or(ticks) + s);
+                self.performance.runs[pad].next = run.next + spacing;
             }
         }
     }
@@ -524,10 +438,8 @@ impl Engine {
         }
         let ticks = self.performance_clock();
         for run in &self.performance.runs {
-            if run.active
-                && let Some(next) = run.next
-            {
-                let frames = ((next - ticks - 1e-9) / self.tick_step() - 0.5)
+            if run.active {
+                let frames = ((run.next - ticks - 1e-9) / self.tick_step() - 0.5)
                     .ceil()
                     .max(1.0) as usize;
                 span = span.min(frames);
@@ -544,8 +456,6 @@ pub(crate) struct Published {
     session: AtomicU64,
     revision: AtomicU64,
     method: AtomicU32,
-    start: AtomicU32,
-    end: AtomicU32,
     held: [AtomicU64; 2],
     refused: AtomicU64,
 }
@@ -557,9 +467,6 @@ impl Published {
         self.session.store(state.session, SeqCst);
         self.revision.store(state.revision, SeqCst);
         self.method.store(state.settings.method as u32, SeqCst);
-        self.start
-            .store(state.settings.window.start.to_bits(), SeqCst);
-        self.end.store(state.settings.window.end.to_bits(), SeqCst);
         for (field, value) in self.held.iter().zip(state.held) {
             field.store(value, SeqCst);
         }
@@ -578,13 +485,7 @@ impl Published {
         let state = Snapshot {
             session: self.session.load(SeqCst),
             revision: self.revision.load(SeqCst),
-            settings: Settings {
-                method,
-                window: Window {
-                    start: f32::from_bits(self.start.load(SeqCst)),
-                    end: f32::from_bits(self.end.load(SeqCst)),
-                },
-            },
+            settings: Settings { method },
             held: self.held.each_ref().map(|field| field.load(SeqCst)),
             refused: self.refused.load(SeqCst),
         };

@@ -14,7 +14,7 @@ impl WorkMode {
             Self::Mark => "mark off",
             Self::Place => "place off",
             Self::Erase => "erase off",
-            Self::Repeat => "repeat off",
+            Self::Repeat => "roll off",
         }
     }
 

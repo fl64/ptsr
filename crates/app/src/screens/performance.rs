@@ -41,7 +41,7 @@ pub(super) fn add(app: &mut App, mode: Mode, now: Instant) {
     app.toggle_performance();
     assert!(app.performance_active());
     if mode != Mode::RepeatGrid && mode != Mode::RepeatFallback {
-        app.performance_step(input::midi::Param::RepeatMethod, -2, false);
+        app.performance_step(input::midi::Param::RepeatMethod, 2);
     }
     if mode == Mode::RepeatFallback {
         let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();

@@ -1,4 +1,4 @@
-//! Repeat through recorded keys, raw MIDI, real profiles and the audio callback.
+//! Roll through recorded keys, raw MIDI, real profiles and the audio callback.
 
 use super::*;
 use engine::checks::peak;
@@ -32,22 +32,25 @@ fn prepared() -> Drive {
     drive
 }
 
-fn start_free(drive: &mut Drive) {
+fn start_roll(drive: &mut Drive) {
     drive.tap(KeyCode::Char('n'), M::SHIFT);
     assert!(drive.app.performance_active());
-    drive.tap(KeyCode::Left, M::NONE);
-    drive.tap(KeyCode::Left, M::NONE);
     settle(drive);
     assert_eq!(
         drive.app.performance_snapshot().settings.method,
-        Method::Free
+        Method::Sixteenth
     );
 }
 
-/// Scenarios "Enter adjust and leave the performance", "Saved owner roles survive the performance"
-/// and "Repeat knobs restore the owner map": keyboard and raw SMC knobs.
+/// The last roll hit plays out as an ordinary hit. After it no sound remains.
+fn assert_silent_after_the_last_hit(drive: &mut Drive) {
+    assert_eq!(peak(&drive.render_blocks(48).0[4096..]), 0.0);
+}
+
+/// Scenarios "Enter adjust and leave the roll", "Saved owner roles survive the roll"
+/// and "Roll knob restores the owner map": keyboard and raw SMC knobs.
 #[test]
-fn keyboard_entry_and_raw_knobs_drive_the_real_held_sound() {
+fn keyboard_entry_and_raw_knobs_drive_the_real_roll() {
     let mut drive = prepared();
     learn::assign(
         &mut drive.app.learned,
@@ -60,25 +63,31 @@ fn keyboard_entry_and_raw_knobs_drive_the_real_held_sound() {
     drive.midi().recorded_fence();
     let saved = drive.app.learned.clone();
     let original = drive.app.pads.snapshot(0);
-    start_free(&mut drive);
+    start_roll(&mut drive);
     drive.key(KeyCode::Char('1'), M::SHIFT, KeyEventKind::Press);
     settle(&mut drive);
     assert!(drive.app.performance_snapshot().contains(0));
     assert!(peak(&drive.render_blocks(30).0) > 0.04);
-    drive.bytes(SMC, &[0xb0, 32, 65]);
-    drive.bytes(SMC, &[0xb0, 33, 63]);
-    drive.frame();
-    settle(&mut drive);
-    let window = drive.app.performance_snapshot().settings.window;
-    assert!((window.start - 0.001).abs() < 1e-6);
-    assert!((window.end - 0.999).abs() < 1e-6);
-    drive.bytes(SMC, &[0xb0, 36, 65]);
-    drive.frame();
-    settle(&mut drive);
-    assert_eq!(
-        drive.app.performance_snapshot().settings.method,
-        Method::Eighth
-    );
+    for (key, method) in [
+        (KeyCode::Left, Method::Eighth),
+        (KeyCode::Left, Method::Eighth),
+        (KeyCode::Right, Method::Sixteenth),
+    ] {
+        drive.tap(key, M::NONE);
+        settle(&mut drive);
+        assert_eq!(drive.app.performance_snapshot().settings.method, method);
+    }
+    for method in [
+        Method::SixteenthTriplet,
+        Method::ThirtySecond,
+        Method::ThirtySecondTriplet,
+        Method::ThirtySecondTriplet,
+    ] {
+        drive.bytes(SMC, &[0xb0, 36, 65]);
+        drive.frame();
+        settle(&mut drive);
+        assert_eq!(drive.app.performance_snapshot().settings.method, method);
+    }
     drive.tap(KeyCode::Esc, M::NONE);
     settle(&mut drive);
     assert!(!drive.app.performance_active());
@@ -95,7 +104,7 @@ fn keyboard_entry_and_raw_knobs_drive_the_real_held_sound() {
 #[test]
 fn bank_changes_and_help_preserve_the_original_keyboard_release() {
     let mut drive = prepared();
-    start_free(&mut drive);
+    start_roll(&mut drive);
     drive.key(KeyCode::Char('1'), M::SHIFT, KeyEventKind::Press);
     settle(&mut drive);
     drive.app.apply(Action::BankNext);
@@ -104,22 +113,23 @@ fn bank_changes_and_help_preserve_the_original_keyboard_release() {
     drive.key(KeyCode::Char('1'), M::CONTROL, KeyEventKind::Release);
     settle(&mut drive);
     assert!(drive.app.help_open);
-    assert_eq!(peak(&drive.render_blocks(8).0), 0.0);
+    assert_silent_after_the_last_hit(&mut drive);
+    assert!(!drive.app.pads.held[0], "the released pad goes dark");
     assert!(!drive.app.performance_snapshot().contains(0));
     assert!(!drive.app.performance_snapshot().contains(16));
 }
 
-/// Scenario "A paused interface cannot hold a MIDI performance open".
+/// Scenario "A paused interface cannot hold a MIDI roll open".
 #[test]
 fn direct_midi_releases_without_interface_frames_or_keyboard_interference() {
     let mut drive = prepared();
-    start_free(&mut drive);
+    start_roll(&mut drive);
     drive.bytes(SMC, &[0x99, 48, 127]);
     drive.midi().recorded_fence();
     assert!(peak(&drive.render_blocks(40).0) > 0.04);
     drive.bytes(SMC, &[0x89, 48, 0]);
     drive.midi().recorded_fence();
-    assert_eq!(peak(&drive.render_blocks(8).0[512..]), 0.0);
+    assert_silent_after_the_last_hit(&mut drive);
     drive.frame();
     drive.key(KeyCode::Char('1'), M::SHIFT, KeyEventKind::Press);
     settle(&mut drive);
@@ -129,37 +139,110 @@ fn direct_midi_releases_without_interface_frames_or_keyboard_interference() {
     drive.bytes(SMC, &[0x89, 48, 0]);
     drive.midi().recorded_fence();
     assert!(
-        peak(&drive.render_blocks(8).0) > 0.04,
+        peak(&drive.render_blocks(60).0) > 0.04,
         "keyboard retains its separate hold"
     );
+    assert!(drive.app.performance_snapshot().contains(0));
     drive.key(KeyCode::Char('1'), M::NONE, KeyEventKind::Release);
     settle(&mut drive);
-    assert_eq!(peak(&drive.render_blocks(8).0), 0.0);
+    assert_silent_after_the_last_hit(&mut drive);
 }
 
-/// Scenario "Refuse incompatible pattern recording" through the production action.
+/// Scenario "Record a roll into A1": Roll first, then the pattern pass, through the
+/// production keys and the audio capture.
 #[test]
-fn pattern_recording_refuses_repeat_without_changing_the_project() {
+fn a_pattern_pass_records_the_roll_as_ordinary_hits() {
+    use super::patterns::app_capture_frames;
     let mut drive = prepared();
-    start_free(&mut drive);
-    let before = drive.app.pads.pattern.clone();
-    drive.app.apply(Action::PatternRecord);
-    assert!(drive.last_notice().text.contains("Repeat is active"));
-    assert!(drive.app.performance_active());
-    assert_eq!(drive.app.pads.pattern, before);
-    assert!(
-        !drive
-            .app
-            .sent
-            .iter()
-            .any(|cmd| matches!(cmd, Command::PatternRecordStart { .. }))
+    start_roll(&mut drive);
+    drive.tap(KeyCode::Char('r'), M::CONTROL);
+    app_capture_frames(&mut drive, 96_000);
+    settle(&mut drive);
+    assert!(drive.app.performance_active(), "Roll stays on");
+    assert_eq!(
+        drive.app.pattern_record_state().unwrap().phase,
+        engine::capture::Phase::Recording
     );
+    drive.key(KeyCode::Char('1'), M::SHIFT, KeyEventKind::Press);
+    settle(&mut drive);
+    app_capture_frames(&mut drive, 18_000);
+    drive.key(KeyCode::Char('1'), M::SHIFT, KeyEventKind::Release);
+    settle(&mut drive);
+    app_capture_frames(&mut drive, 1024);
+    drive.tap(KeyCode::Char('r'), M::CONTROL);
+    for _ in 0..4 {
+        app_capture_frames(&mut drive, 128);
+        settle(&mut drive);
+    }
+    let hits = &drive.app.pads.pattern.as_ref().unwrap().hits;
+    assert!(hits.len() >= 3, "{hits:?}");
+    assert!(hits.iter().all(|hit| hit[1] == 0), "{hits:?}");
+    let ticks: Vec<_> = hits.iter().map(|hit| hit[0]).collect();
+    for pair in ticks.windows(2) {
+        assert_eq!(pair[1] - pair[0], 240, "1/16 apart: {ticks:?}");
+    }
 }
 
-/// Scenario "The Repeat panel keeps the live gesture visible".
+/// Scenario "Record a roll into A1": a running pattern pass accepts Roll entry.
+#[test]
+fn an_active_pattern_pass_accepts_roll_entry() {
+    let mut drive = prepared();
+    drive.tap(KeyCode::Char('r'), M::CONTROL);
+    settle(&mut drive);
+    let before = drive.app.pattern_record_state().unwrap();
+    assert_ne!(before.phase, engine::capture::Phase::Idle);
+    drive.tap(KeyCode::Char('n'), M::SHIFT);
+    settle(&mut drive);
+    assert!(drive.app.performance_active());
+    assert_eq!(drive.app.pattern_record_state().unwrap().pass, before.pass);
+}
+
+/// Scenario "A released pad goes dark": keyboard and raw MIDI holds of three pads.
+#[test]
+fn released_roll_pads_go_dark() {
+    for controller in [false, true] {
+        let mut drive = prepared();
+        start_roll(&mut drive);
+        let keys = ['1', '2', '3'];
+        for (index, key) in keys.into_iter().enumerate() {
+            if controller {
+                drive.bytes(SMC, &[0x99, 48 + index as u8, 127]);
+            } else {
+                drive.key(KeyCode::Char(key), M::SHIFT, KeyEventKind::Press);
+            }
+        }
+        drive.midi().recorded_fence();
+        drive.frame();
+        settle(&mut drive);
+        for pad in 0..3 {
+            assert!(drive.app.pads.held[pad], "pad {pad} lights while held");
+        }
+        for (index, key) in keys.into_iter().enumerate() {
+            if controller {
+                drive.bytes(SMC, &[0x89, 48 + index as u8, 0]);
+            } else {
+                drive.key(KeyCode::Char(key), M::SHIFT, KeyEventKind::Release);
+            }
+        }
+        drive.midi().recorded_fence();
+        drive.frame();
+        settle(&mut drive);
+        drive.app.pads.hit_at.fill(None);
+        assert!(
+            drive.app.pads.held.iter().all(|held| !held),
+            "controller {controller}"
+        );
+        let app = &mut drive.app;
+        let view = pads_view(&mut app.pads, None, None, Vec::new(), None, app.rate);
+        let view = app.mark_pads(view);
+        assert!(view.pads.iter().all(|pad| !pad.flash && !pad.marked));
+    }
+}
+
+/// Scenario "The Roll panel keeps the live gesture visible".
 /// The real controller enters and leaves from both applicable pages.
 #[test]
-fn repeat_cell_and_p1_keep_both_screens_and_the_running_clock() {
+fn roll_cell_and_p1_keep_both_screens_and_the_running_clock() {
     for overview in [false, true] {
         let mut drive = prepared();
         drive.app.pattern_view.overview = overview;
@@ -170,27 +253,21 @@ fn repeat_cell_and_p1_keep_both_screens_and_the_running_clock() {
         } else {
             panel::View::Pads
         };
-        labelled_cell(&mut drive, view, "repeat");
+        labelled_cell(&mut drive, view, "roll");
         settle(&mut drive);
         assert!(drive.app.performance_active());
         hold(&mut drive, true);
         let panel = drive.app.panel_snapshot().unwrap();
-        assert_eq!(panel.labels[10].as_deref(), Some("repeat"));
+        assert_eq!(panel.labels[10].as_deref(), Some("roll"));
         assert_eq!(panel.states[10].as_deref(), Some("on"));
-        assert_eq!(panel.labels[12].as_deref(), Some("repeat off"));
-        assert!(
-            panel
-                .pad_rows
-                .as_ref()
-                .unwrap()
-                .caption
-                .contains("PAD BANK")
-        );
+        assert_eq!(panel.labels[12].as_deref(), Some("roll off"));
+        let caption = &panel.pad_rows.as_ref().unwrap().caption;
+        assert_eq!(caption, "ROLL 1/16 · PAD BANK: pads");
         hold(&mut drive, false);
         drive.tap(KeyCode::F(1), M::NONE);
         assert_eq!(exit_by_hold(&mut drive).as_deref(), Some("close"));
         assert!(drive.app.performance_active());
-        assert_eq!(exit_by_hold(&mut drive).as_deref(), Some("repeat off"));
+        assert_eq!(exit_by_hold(&mut drive).as_deref(), Some("roll off"));
         settle(&mut drive);
         assert!(!drive.app.performance_active());
         assert_eq!(drive.app.pattern_view.overview, overview);
@@ -198,55 +275,45 @@ fn repeat_cell_and_p1_keep_both_screens_and_the_running_clock() {
     }
 }
 
-/// Scenario "Repeat hints follow keyboard and controller input".
+/// Scenario "Roll hints follow keyboard and controller input".
 #[test]
-fn repeat_hints_and_values_fit_both_sizes_after_each_input() {
+fn roll_hints_and_values_fit_both_sizes_after_each_input() {
     let mut drive = prepared();
-    start_free(&mut drive);
+    start_roll(&mut drive);
     drive.key(KeyCode::Char('1'), M::SHIFT, KeyEventKind::Press);
     settle(&mut drive);
     for controller in [false, true] {
         if controller {
-            drive.bytes(SMC, &[0xb0, 32, 65]);
+            drive.bytes(SMC, &[0xb0, 36, 65]);
             drive.frame();
-            settle(&mut drive);
         } else {
-            drive.tap(KeyCode::Char('l'), M::CONTROL);
-            settle(&mut drive);
+            drive.tap(KeyCode::Right, M::NONE);
         }
+        settle(&mut drive);
+        let rate = drive.app.performance_snapshot().settings.method.label();
         for (width, height) in [(80, 26), (120, 40)] {
             drive.app.help_overlay.size = (width, height);
             let rows = mode_lines::strip_rows(&mut drive, width, height).join("\n");
-            assert!(
-                rows.contains("REPEAT") || rows.contains("RPT FREE"),
-                "{rows}"
-            );
-            assert!(rows.contains("[==========]"), "{rows}");
-            if width == 120 {
-                assert!(rows.contains("100.00%"), "{rows}");
-            }
+            assert!(rows.contains(&format!("ROLL {rate}")), "{rows}");
+            assert!(!rows.contains("00%"), "no window numbers: {rows}");
             assert!(rows.contains("held drum"), "{rows}");
-            assert!(rows.contains("repeat off"), "{rows}");
+            assert!(rows.contains("roll off"), "{rows}");
             if controller {
-                assert!(
-                    rows.contains("start") && rows.contains("end") && rows.contains("repeat"),
-                    "{rows}"
-                );
+                assert!(rows.contains("rate"), "{rows}");
                 assert!(rows.contains("PAD BANK"), "{rows}");
             } else {
-                assert!(rows.contains("Ctrl+J") && rows.contains("Alt+J"), "{rows}");
                 assert!(rows.contains("←/→"), "{rows}");
             }
         }
     }
 }
 
-/// Scenario "Repeat controls retain their source ownership".
+/// Scenario "Roll controls retain their source ownership".
 #[test]
 fn two_raw_sources_keep_their_original_pads_beneath_help_and_a_question() {
     for question in [false, true] {
         let mut drive = prepared();
-        start_free(&mut drive);
+        start_roll(&mut drive);
         drive.bytes(SMC, &[0x99, 48, 127]);
         drive.bytes(PAD_PORT, &[0x90, 37, 127]);
         drive.midi().recorded_fence();
@@ -273,35 +340,15 @@ fn two_raw_sources_keep_their_original_pads_beneath_help_and_a_question() {
         assert_eq!(drive.app.help_open, !question);
         drive.bytes(PAD_PORT, &[0x80, 37, 0]);
         drive.midi().recorded_fence();
-        assert_eq!(peak(&drive.render_blocks(8).0[512..]), 0.0);
+        assert_silent_after_the_last_hit(&mut drive);
     }
-}
-
-/// Scenario "Refuse incompatible pattern recording": the reverse entry order.
-#[test]
-fn an_active_pattern_pass_refuses_repeat_entry() {
-    let mut drive = prepared();
-    drive.tap(KeyCode::Char('r'), M::CONTROL);
-    settle(&mut drive);
-    let before = drive.app.pattern_record_state().unwrap();
-    assert_ne!(before.phase, engine::capture::Phase::Idle);
-    drive.tap(KeyCode::Char('n'), M::SHIFT);
-    settle(&mut drive);
-    assert!(!drive.app.performance_active());
-    assert!(
-        drive
-            .last_notice()
-            .text
-            .contains("pattern recording is active")
-    );
-    assert_eq!(drive.app.pattern_record_state().unwrap().pass, before.pass);
 }
 
 /// Scenario "A keyboard without releases ends its gesture": real legacy key events.
 #[test]
 fn keyboard_fallback_shows_its_limit_and_accepts_the_next_gesture() {
     let mut drive = prepared();
-    start_free(&mut drive);
+    start_roll(&mut drive);
     for _ in 0..2 {
         assert!(!drive.app.keyboard_event(
             &drive.keymap,
@@ -313,6 +360,10 @@ fn keyboard_fallback_shows_its_limit_and_accepts_the_next_gesture() {
         ));
         settle(&mut drive);
         assert!(drive.app.performance_snapshot().contains(0));
+        assert!(
+            !drive.app.pads.held[0],
+            "no release could turn this light off"
+        );
         for (width, height) in [(80, 26), (120, 40)] {
             let rows = mode_lines::strip_rows(&mut drive, width, height).join("\n");
             assert!(rows.contains("KB 1 bar"), "{rows}");
@@ -320,11 +371,11 @@ fn keyboard_fallback_shows_its_limit_and_accepts_the_next_gesture() {
         drive.render_blocks(2000);
         settle(&mut drive);
         assert!(!drive.app.performance_snapshot().contains(0));
-        assert_eq!(peak(&drive.render_blocks(8).0), 0.0);
+        assert_silent_after_the_last_hit(&mut drive);
     }
 }
 
-/// Scenario "Enter adjust and leave the performance": the documented button counts.
+/// Scenario "Enter adjust and leave the roll": the documented button counts.
 #[test]
 fn the_grid_route_uses_two_keyboard_or_four_controller_commands() {
     for controller in [false, true] {
@@ -335,7 +386,7 @@ fn the_grid_route_uses_two_keyboard_or_four_controller_commands() {
             presses += 1;
             assert_eq!(
                 drive.app.panel_snapshot().unwrap().labels[10].as_deref(),
-                Some("repeat")
+                Some("roll")
             );
             cell(&mut drive, 58);
             presses += 1;
@@ -366,7 +417,7 @@ fn the_grid_route_uses_two_keyboard_or_four_controller_commands() {
             presses += 1;
             assert_eq!(
                 drive.app.panel_snapshot().unwrap().labels[12].as_deref(),
-                Some("repeat off")
+                Some("roll off")
             );
             cell(&mut drive, 52);
             presses += 1;
@@ -377,7 +428,7 @@ fn the_grid_route_uses_two_keyboard_or_four_controller_commands() {
         }
         settle(&mut drive);
         assert!(!drive.app.performance_active());
-        assert_eq!(peak(&drive.render_blocks(8).0), 0.0);
+        assert_silent_after_the_last_hit(&mut drive);
         assert_eq!(presses, if controller { 4 } else { 2 });
     }
 }

@@ -438,7 +438,7 @@ mod screen_tests {
                 "A1 CONTROLS",
                 midi::Scope::Pattern,
             ),
-            (Group::Repeat, "repeat", "REPEAT", midi::Scope::Repeat),
+            (Group::Repeat, "repeat", "ROLL", midi::Scope::Repeat),
         ];
         assert_eq!(Group::ALL, expected.map(|(group, ..)| group));
         for (group, key, title, scope) in expected {
@@ -627,14 +627,6 @@ pub enum Action {
     },
     MetronomeToggle,
     RepeatToggle,
-    RepeatStart {
-        up: bool,
-        fine: bool,
-    },
-    RepeatEnd {
-        up: bool,
-        fine: bool,
-    },
     RepeatMethod(i8),
     /// Take the selected pad in hand; the next pad hit swaps the two.
     PadTake,
@@ -846,38 +838,6 @@ impl Action {
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "repeat.toggle" => Self::RepeatToggle,
-            "repeat.start_left" => Self::RepeatStart {
-                up: false,
-                fine: false,
-            },
-            "repeat.start_right" => Self::RepeatStart {
-                up: true,
-                fine: false,
-            },
-            "repeat.start_left_fine" => Self::RepeatStart {
-                up: false,
-                fine: true,
-            },
-            "repeat.start_right_fine" => Self::RepeatStart {
-                up: true,
-                fine: true,
-            },
-            "repeat.end_left" => Self::RepeatEnd {
-                up: false,
-                fine: false,
-            },
-            "repeat.end_right" => Self::RepeatEnd {
-                up: true,
-                fine: false,
-            },
-            "repeat.end_left_fine" => Self::RepeatEnd {
-                up: false,
-                fine: true,
-            },
-            "repeat.end_right_fine" => Self::RepeatEnd {
-                up: true,
-                fine: true,
-            },
             "repeat.prev" => Self::RepeatMethod(-1),
             "repeat.next" => Self::RepeatMethod(1),
             "bank.next" => Self::BankNext,
@@ -1151,7 +1111,7 @@ impl Group {
             Group::Pads => Screen::Pads.title(),
             Group::PadsEdit => "PADS · EDIT",
             Group::Pattern => "A1 CONTROLS",
-            Group::Repeat => "REPEAT",
+            Group::Repeat => "ROLL",
             Group::Settings => Screen::Settings.title(),
             Group::Files => Screen::Files.title(),
             Group::Chop => Screen::Chop.title(),
@@ -1214,19 +1174,10 @@ impl ActionInfo {
 /// the program does not have.
 pub fn short_label(action: &str) -> &'static str {
     match action {
-        "repeat.toggle" | "repeat.method" => "repeat",
-        "repeat.start" => "start",
-        "repeat.end" => "end",
-        "repeat.start_left" => "start<",
-        "repeat.start_right" => "start>",
-        "repeat.start_left_fine" => "st<.1",
-        "repeat.start_right_fine" => "st>.1",
-        "repeat.end_left" => "end<",
-        "repeat.end_right" => "end>",
-        "repeat.end_left_fine" => "end<.1",
-        "repeat.end_right_fine" => "end>.1",
-        "repeat.prev" => "rpt<",
-        "repeat.next" => "rpt>",
+        "repeat.toggle" => "roll",
+        "repeat.method" => "rate",
+        "repeat.prev" => "rate<",
+        "repeat.next" => "rate>",
         "transport.toggle" => "play",
         "play.context" => "play",
         "stop.context" => "stop",
@@ -1950,7 +1901,7 @@ pub const ACTIONS: &[ActionInfo] = &[
     },
     ActionInfo {
         name: "repeat.toggle",
-        label: "repeat on or off",
+        label: "roll on or off",
         group: Group::Global,
         knob: false,
     },
@@ -2891,80 +2842,20 @@ pub const ACTIONS: &[ActionInfo] = &[
         knob: true,
     },
     ActionInfo {
-        name: "repeat.start",
-        label: "repeat start",
-        group: Group::Repeat,
-        knob: true,
-    },
-    ActionInfo {
-        name: "repeat.end",
-        label: "repeat end",
-        group: Group::Repeat,
-        knob: true,
-    },
-    ActionInfo {
         name: "repeat.method",
-        label: "repeat method",
+        label: "roll rate",
         group: Group::Repeat,
         knob: true,
-    },
-    ActionInfo {
-        name: "repeat.start_left",
-        label: "earlier repeat start",
-        group: Group::Repeat,
-        knob: false,
-    },
-    ActionInfo {
-        name: "repeat.start_right",
-        label: "later repeat start",
-        group: Group::Repeat,
-        knob: false,
-    },
-    ActionInfo {
-        name: "repeat.start_left_fine",
-        label: "fine earlier repeat start",
-        group: Group::Repeat,
-        knob: false,
-    },
-    ActionInfo {
-        name: "repeat.start_right_fine",
-        label: "fine later repeat start",
-        group: Group::Repeat,
-        knob: false,
-    },
-    ActionInfo {
-        name: "repeat.end_left",
-        label: "earlier repeat end",
-        group: Group::Repeat,
-        knob: false,
-    },
-    ActionInfo {
-        name: "repeat.end_right",
-        label: "later repeat end",
-        group: Group::Repeat,
-        knob: false,
-    },
-    ActionInfo {
-        name: "repeat.end_left_fine",
-        label: "fine earlier repeat end",
-        group: Group::Repeat,
-        knob: false,
-    },
-    ActionInfo {
-        name: "repeat.end_right_fine",
-        label: "fine later repeat end",
-        group: Group::Repeat,
-        knob: false,
     },
     ActionInfo {
         name: "repeat.prev",
-        label: "slower repeat or FREE",
+        label: "slower roll",
         group: Group::Repeat,
         knob: false,
     },
     ActionInfo {
         name: "repeat.next",
-        label: "faster repeat",
+        label: "faster roll",
         group: Group::Repeat,
         knob: false,
     },

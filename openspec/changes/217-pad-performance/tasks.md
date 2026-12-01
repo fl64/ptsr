@@ -36,9 +36,9 @@
 ## 5. Rework to Roll
 
 - [x] 5.1 Record the owner decision and rewrite the specification for Roll with one control.
-- [ ] 5.2 Remove FREE loops and the window from the audio thread. Each grid hit is an ordinary pad hit.
-- [ ] 5.2a Record roll hits into an A1 pass as ordinary hits.
-- [ ] 5.3 Replace the start and end controls with the single rate control. Rename the visible words to `roll`.
-- [ ] 5.4 Keep the pad grid at its ordinary size and look. Find and fix the pads that stay lit after the release, with a test.
-- [ ] 5.5 Update the renders, the catalogue frames, the guides and the owner checks.
+- [x] 5.2 Remove FREE loops and the window from the audio thread. Each grid hit is an ordinary pad hit.
+- [x] 5.2a Record roll hits into an A1 pass as ordinary hits.
+- [x] 5.3 Replace the start and end controls with the single rate control. Rename the visible words to `roll`.
+- [x] 5.4 Keep the pad grid at its ordinary size and look. Find and fix the pads that stay lit after the release, with a test.
+- [x] 5.5 Update the renders, the catalogue frames, the guides and the owner checks.
 - [ ] 5.6 Run the required checks and update PR #101.

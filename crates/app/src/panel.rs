@@ -951,7 +951,7 @@ mod tests {
             "swap pads",
             "mark pads",
             "mark all 16",
-            "repeat",
+            "roll",
             "clear pad",
             "tone",
             "sound",

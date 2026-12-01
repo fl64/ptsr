@@ -14,7 +14,7 @@ cells = [
   { cell = 8, label = "swap pads", action = "pad.take" },
   { cell = 9, label = "mark pads", action = "pad.mark_toggle" },
   { cell = 10, label = "mark all 16", action = "pad.mark_bank" },
-  { cell = 11, label = "repeat", action = "repeat.toggle" },
+  { cell = 11, label = "roll", action = "repeat.toggle" },
   { cell = 12, label = "clear pad", action = "pad.clear" },
 ]
 
@@ -62,7 +62,7 @@ cells = [
   { cell = 7, label = "empty rows", action = "pattern.overview_empty_toggle" },
   { cell = 9, label = "place hits", action = "pattern.step_edit" },
   { cell = 10, label = "erase hits", action = "pattern.erase" },
-  { cell = 11, label = "repeat", action = "repeat.toggle" },
+  { cell = 11, label = "roll", action = "repeat.toggle" },
   { cell = 12, label = "clear pattern", action = "pattern.clear" },
 ]
 

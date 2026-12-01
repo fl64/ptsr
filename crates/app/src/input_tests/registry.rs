@@ -755,7 +755,7 @@ fn midi_list_keeps_screen_groups_and_their_order() {
         ("chop_edit", "CHOP · EDIT", Scope::Edit(Screen::Chop)),
         ("fx", "FX", Scope::Screen(Screen::Fx)),
         ("pattern", "A1 CONTROLS", Scope::Pattern),
-        ("repeat", "REPEAT", Scope::Repeat),
+        ("repeat", "ROLL", Scope::Repeat),
     ];
     for source in [Source::Keyboard, Source::Button] {
         for (screen, key, number, group) in [
