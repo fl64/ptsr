@@ -9,6 +9,7 @@ mod master;
 pub mod offline;
 pub mod pad_shape;
 pub mod pattern;
+pub mod performance;
 pub mod rt;
 mod sequencer;
 pub mod transport;
@@ -17,7 +18,7 @@ use pad_shape::{Pan, Shape, TimedEnvelope};
 use sequencer::Sequencer;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 
 /// How many voices sound at once. Memory for them is allocated up front.
 pub const MAX_VOICES: usize = 32;
@@ -102,6 +103,25 @@ impl Default for Region {
 /// What the engine does on command from other threads or from a render scenario.
 #[derive(Clone, Debug)]
 pub enum Command {
+    PerformanceSession {
+        session: u64,
+    },
+    PerformanceSettings {
+        session: u64,
+        revision: u64,
+        settings: performance::Settings,
+    },
+    PerformancePress {
+        session: u64,
+        id: u64,
+        pad: usize,
+        velocity: f32,
+        released: Arc<AtomicBool>,
+        one_bar: bool,
+    },
+    PerformanceRelease {
+        id: u64,
+    },
     SetTempo {
         bpm: f64,
     },
@@ -349,6 +369,7 @@ struct Pad {
 
 #[derive(Default)]
 struct Voice {
+    performance: Option<performance::Playback>,
     /// `None` means the slot is free. The voice owns a reference, so replacing the pad's
     /// sample does not cut it.
     sound: Option<Arc<Sample>>,
@@ -420,6 +441,13 @@ pub enum Retired {
     Sample(Arc<Sample>),
     Pattern(Arc<pattern::Pattern>),
     EraseHold(Arc<capture::EraseHold>),
+    PerformanceHold(Arc<AtomicBool>),
+}
+
+impl From<Arc<AtomicBool>> for Retired {
+    fn from(value: Arc<AtomicBool>) -> Self {
+        Self::PerformanceHold(value)
+    }
 }
 
 impl From<Arc<Sample>> for Retired {
@@ -449,6 +477,7 @@ struct HeldErasureInput {
 }
 
 pub struct Engine {
+    performance: performance::State,
     voices: [Voice; SLOTS],
     pads: Box<[Pad; PADS]>,
     click: Arc<Sample>,
@@ -544,6 +573,7 @@ impl Engine {
         let last = sounds.last().cloned().unwrap_or_default();
         sounds.resize(PADS, last);
         Self {
+            performance: performance::State::default(),
             voices: std::array::from_fn(|_| Voice::default()),
             pads: Box::new(std::array::from_fn(|i| Pad {
                 sound: Some(sounds[i].clone()),
@@ -687,6 +717,16 @@ impl Engine {
     /// Whether the garbage queue can accept the references released by a command.
     pub fn can_handle(&self, cmd: &Command) -> bool {
         let needed = match cmd {
+            Command::PerformancePress {
+                session,
+                id,
+                pad,
+                velocity,
+                released,
+                ..
+            } => {
+                return self.performance_can_press(*session, *id, *pad, *velocity, released);
+            }
             Command::PatternPadPress { pass, pad, .. } => {
                 if *pad >= PADS || *pass == 0 || *pass != self.recording().pass {
                     1
@@ -737,6 +777,7 @@ impl Engine {
                 | Command::PatternRestoreAfterExit { .. }
                 | Command::PatternPadPress { .. }
                 | Command::PatternPadRelease { .. }
+                | Command::PerformancePress { .. }
                 | Command::SwapPatternPads {
                     pattern: Some(_),
                     ..
@@ -760,6 +801,7 @@ impl Engine {
 
     /// Begin a project transition without releasing samples on the audio thread.
     pub fn switch_project(&mut self) {
+        self.performance_session(0);
         self.capture.reset(self.recording().epoch);
         self.count_in.stop();
         self.transport = transport::Clock::default();
@@ -878,6 +920,7 @@ impl Engine {
                 hold.reject();
                 retire(&mut self.garbage, hold);
             }
+            Command::PerformancePress { released, .. } => retire(&mut self.garbage, released),
             _ => {}
         }
     }
@@ -928,6 +971,31 @@ impl Engine {
     pub fn handle(&mut self, offset: usize, cmd: Command) {
         self.capture.set_step(self.tick_step());
         match cmd {
+            Command::PerformanceSession { session } => self.performance_session(session),
+            Command::PerformanceSettings {
+                session,
+                revision,
+                settings,
+            } => self.performance_settings(session, revision, settings),
+            Command::PerformancePress {
+                session,
+                id,
+                pad,
+                velocity,
+                released,
+                one_bar,
+            } => self.performance_press(
+                offset,
+                performance::Press {
+                    session,
+                    id,
+                    pad,
+                    velocity,
+                    released,
+                    one_bar,
+                },
+            ),
+            Command::PerformanceRelease { id } => self.performance_release(offset, id),
             Command::SetTempo { bpm } => {
                 if let Some(bpm) = transport::tempo(bpm) {
                     self.transport.state.bpm = bpm;
@@ -946,6 +1014,7 @@ impl Engine {
                 self.transport.play();
             }
             Command::TransportStop | Command::Panic => {
+                self.performance_cancel(None);
                 self.context_paused = false;
                 self.close_erasure(self.recording().pass);
                 self.capture.stop(self.transport.state.ticks);
@@ -961,6 +1030,7 @@ impl Engine {
                 self.capture.cancel_count_in();
                 self.count_in.stop();
                 if self.transport.state.playing {
+                    self.performance_cancel(None);
                     self.close_erasure(self.recording().pass);
                     self.capture.stop(self.transport.state.ticks);
                     self.stop_pattern();
@@ -985,6 +1055,7 @@ impl Engine {
                 self.context_paused = false;
             }
             Command::TransportStopContext => {
+                self.performance_cancel(None);
                 if self.transport.state.playing {
                     self.close_erasure(self.recording().pass);
                     self.capture.stop(self.transport.state.ticks);
@@ -1000,6 +1071,9 @@ impl Engine {
                 }
             }
             Command::PatternRecordStart { pass } => {
+                if self.performance.session != 0 {
+                    return;
+                }
                 let transport = self.transport();
                 let accepted = self.capture.start(
                     pass,
@@ -1208,13 +1282,17 @@ impl Engine {
                 self.slots[slot].set_return(gain);
             }
             Command::SetPadSound { pad, sound } if pad < PADS => {
+                self.performance_cancel(Some(pad));
                 self.pads[pad].region = Region::WHOLE;
                 if let Some(old) = std::mem::replace(&mut self.pads[pad].sound, sound) {
                     retire(&mut self.garbage, old);
                 }
             }
             Command::SetPadSound { sound: Some(s), .. } => retire(&mut self.garbage, s),
-            Command::SetPadRegion { pad, region } if pad < PADS => self.pads[pad].region = region,
+            Command::SetPadRegion { pad, region } if pad < PADS => {
+                self.performance_cancel(Some(pad));
+                self.pads[pad].region = region;
+            }
             Command::SetMasterGain { gain } => self.master = gain.max(0.0),
             Command::SetMetronomeGain { gain } => {
                 if gain.is_finite() {
@@ -1222,6 +1300,8 @@ impl Engine {
                 }
             }
             Command::SwapPads { a, b } if a < PADS && b < PADS => {
+                self.performance_cancel(Some(a));
+                self.performance_cancel(Some(b));
                 self.fade_pad(a);
                 self.fade_pad(b);
                 self.pads.swap(a, b);
@@ -1256,6 +1336,7 @@ impl Engine {
             Command::PreviewLoop { region } => self.preview_loop = region,
             Command::PreviewAs { pad } => self.preview_as = pad.filter(|&p| p < PADS),
             Command::HushPads => {
+                self.performance_cancel(None);
                 let fade = self.fade_len;
                 for v in self.voices.iter_mut() {
                     if v.sound.is_some() && v.pad.is_some() && !v.preview && v.fade.is_none() {
@@ -1413,6 +1494,7 @@ impl Engine {
         let pan_now = pad_state.map_or([1.0; 2], |p| p.pan.gains(sound.right.is_some()));
         let velocity = self.shape_velocity(pad, velocity);
         self.voices[slot] = Voice {
+            performance: None,
             sound: Some(sound),
             pad,
             pos,
@@ -1472,6 +1554,7 @@ impl Engine {
         mut master: impl FnMut(usize, &[f32], &[f32]),
     ) {
         self.poll_erasure_releases();
+        self.performance_poll();
         if !self.switch_reset {
             self.advance_tail_clear();
         }
@@ -1513,6 +1596,7 @@ impl Engine {
         end: usize,
     ) {
         let n = left.len();
+        let performance_window = self.performance.window();
         let bus = &mut self.bus[..n];
         let env_step = self.env_step;
         for v in self.voices.iter_mut() {
@@ -1524,6 +1608,16 @@ impl Engine {
                 continue;
             }
             let (l, r) = (&sound.left, sound.right.as_ref().unwrap_or(&sound.left));
+            if let Some(playback) = &mut v.performance {
+                playback.update(performance_window, sound.len());
+                v.pos = playback.position();
+                v.pos0 = playback.region().start;
+                v.end = playback.region().end;
+            }
+            let free_performance = v
+                .performance
+                .as_ref()
+                .is_some_and(performance::Playback::free);
             // a preview playing as a pad takes its volume and filter (50)
             let src = v.pad.or(v.as_pad);
             let pan = src.map_or([1.0; 2], |p| self.pads[p].pan.gains(sound.right.is_some()));
@@ -1555,7 +1649,7 @@ impl Engine {
                 None
             };
             // only a slice that stops before the sample end needs its own fade-out
-            let mut tail = if v.end < l.len() || looping.is_some() {
+            let mut tail = if !free_performance && (v.end < l.len() || looping.is_some()) {
                 v.end
             } else {
                 usize::MAX
@@ -1575,7 +1669,9 @@ impl Engine {
                     tail = r.end;
                 }
                 let mut g = v.velocity * (g0 + (g1 - g0) * i as f32 / n as f32);
-                if let Some(timed) = v.timed {
+                if free_performance {
+                    v.env += (1.0 - v.env).clamp(-env_step, env_step);
+                } else if let Some(timed) = v.timed {
                     if looping.is_none() && timed.finished(v.age) && v.env_correction == 0.0 {
                         v.fade = Some(0);
                         break;
@@ -1614,9 +1710,15 @@ impl Engine {
                     r.get(v.pos).copied().unwrap_or(0.0),
                     r.get(p1).copied().unwrap_or(0.0),
                 );
-                let [mut sl, mut sr_] =
-                    v.filter
-                        .tick(&target, [s0 + (s1 - s0) * f, t0 + (t1 - t0) * f], glide, sr);
+                let input = if let Some(playback) = &mut v.performance {
+                    let Some(input) = playback.sample(sound) else {
+                        break;
+                    };
+                    input
+                } else {
+                    [s0 + (s1 - s0) * f, t0 + (t1 - t0) * f]
+                };
+                let [mut sl, mut sr_] = v.filter.tick(&target, input, glide, sr);
                 let t = i as f32 / n as f32;
                 // the sound gain comes before the drive, as if the file were louder (138)
                 let k = k0 + (k1 - k0) * t;
@@ -1663,10 +1765,15 @@ impl Engine {
                     }
                     v.rate_now
                 };
-                v.frac += rate;
-                let whole = v.frac as usize;
-                v.frac -= whole as f32;
-                v.pos += whole;
+                if let Some(playback) = &mut v.performance {
+                    playback.advance(rate);
+                    v.pos = playback.position();
+                } else {
+                    v.frac += rate;
+                    let whole = v.frac as usize;
+                    v.frac -= whole as f32;
+                    v.pos += whole;
+                }
                 i += 1;
             }
             v.delay = 0;
@@ -1715,8 +1822,10 @@ impl Engine {
         let mut at = 0;
         while at < n {
             self.begin_after_count_in();
+            self.performance_due();
             self.pattern_due();
             let mut span = self.pattern_span(n - at);
+            span = span.min(self.performance_span(n - at));
             if self.capture.counting() {
                 span = span.min(self.count_in.frames_until(
                     4.0 * transport::TICKS_PER_QUARTER,
@@ -1725,6 +1834,7 @@ impl Engine {
             }
             let end = at + span;
             self.mix_span(left, right, cue, at, end);
+            self.performance.advance(span, self.tick_step());
             at = end;
         }
         self.begin_after_count_in();
