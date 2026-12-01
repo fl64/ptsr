@@ -85,6 +85,27 @@ impl App {
             });
         }
         let menu_back = || self.panel_target_return_hint();
+        if self.performance_active() {
+            // Roll is a play toggle: P7 ends it, P1 keeps the screens view.
+            let close = if !smc {
+                "Esc roll off"
+            } else if self.smc_panel_hold_available() {
+                "PAD BANK + 7 roll off"
+            } else if self.panel.visible() {
+                "PAD BANK: pads · P7 roll off"
+            } else {
+                "PAD BANK · P7 roll off"
+            };
+            let step = if !smc && self.performance_fallback() {
+                "1 bar per key"
+            } else {
+                "hold / release pads"
+            };
+            return Some(format!(
+                "ROLL {} · {step} · {close}",
+                self.performance_snapshot().settings.method.label()
+            ));
+        }
         if self.screen == input::Screen::Chop
             && let (Some(plan), Some(chop)) = (&self.plan, &self.chop)
         {
@@ -225,6 +246,9 @@ impl App {
         let label = self.panel_exit_label();
         if self.smc_panel_hold_available() {
             format!("PAD BANK + 1 {label}")
+        } else if self.panel.visible() && self.panel_work_mode().is_some() {
+            // The framed cells cover the pads: name the way back to them.
+            format!("PAD BANK: pads · P1 {label}")
         } else if self.panel.visible() {
             format!("P1 {label}")
         } else {

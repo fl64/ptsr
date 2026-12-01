@@ -259,6 +259,7 @@ impl App {
             slice: self.chop.as_ref().map_or(0, |c| c.selected),
         };
         let target = match param {
+            Param::RepeatMethod => return None,
             Param::MasterVolume => Target::Master,
             Param::Tempo => Target::Tempo,
             param @ (Param::PatternBars | Param::PatternQuantize | Param::PatternStrength) => {

@@ -202,7 +202,7 @@ fn pattern_work_mode_exits_keep_the_hits() {
                 panel.labels[12].as_deref(),
                 Some(if erase { "erase off" } else { "place off" })
             );
-            assert!(panel.pad_rows.as_ref().unwrap().work_mode);
+            assert!(panel.pad_rows.is_none(), "the mode keeps the framed cells");
             assert!(panel.dim[11]);
             if !erase {
                 assert!(panel.dim[9]);
@@ -338,9 +338,9 @@ fn queued_absolute_auto_amount_preserves_help_questions_and_targets() {
     }
 }
 
-/// Scenario "The pads stay in view during a work mode".
+/// Scenario "A work mode keeps the panel cells".
 #[test]
-fn work_mode_draws_the_bank_and_exit_at_both_sizes_after_either_input() {
+fn work_mode_keeps_the_framed_cells_at_both_sizes_after_either_input() {
     for (width, height) in [(80, 26), (120, 40)] {
         for keyboard in [false, true] {
             let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, sound());
@@ -365,19 +365,17 @@ fn work_mode_draws_the_bank_and_exit_at_both_sizes_after_either_input() {
             let rows =
                 super::mode_lines::strip_rows_at(&mut drive, width, height, Instant::now(), panel)
                     .join("\n");
-            for label in [
-                "source",
-                "snare",
-                "PAD BANK",
-                "mark off",
-                "mark pads",
-                "clear 2",
-            ] {
+            let route = if keyboard { "Esc" } else { "PAD BANK" };
+            for label in ["mark", "clear", "┌1─", route] {
                 assert!(
                     rows.contains(label),
                     "{width}x{height}, keyboard {keyboard}: {label}\n{rows}"
                 );
             }
+            assert!(
+                !rows.contains("PAD BANK: pads"),
+                "no text strip replaces the cells\n{rows}"
+            );
         }
     }
 }
@@ -560,7 +558,7 @@ fn action_pages_do_not_repeat_the_factory_knobs_or_button_taps() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 52);
+    assert_eq!(checked, 54);
 }
 
 /// Scenario "The old hit threshold role waits for review".

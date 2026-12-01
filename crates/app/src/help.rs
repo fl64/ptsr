@@ -5,6 +5,15 @@ use super::{NUDGE_FINE_MS, NUDGE_MS};
 
 pub(super) fn describe(a: Action) -> String {
     match a {
+        Action::RepeatToggle => {
+            "Roll: hold pads for grid rolls. Release ends it. Sounds stay unchanged.".into()
+        }
+        Action::RepeatMethod(step) => if step < 0 {
+            "Roll: slower rate"
+        } else {
+            "Roll: faster rate"
+        }
+        .into(),
         Action::PadPress { .. } | Action::PadRelease { .. } => "play pad".into(),
         Action::RecordMic(_) => "record the microphone: hold".into(),
         Action::RecordOutputToggle => "record the output: on / off".into(),

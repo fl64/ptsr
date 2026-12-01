@@ -636,7 +636,7 @@ impl App {
             },
             target: true,
             flash: self.panel_flash(),
-            pad_rows: Some(self.panel_pad_rows(false)),
+            pad_rows: Some(self.panel_pad_rows()),
             knob_page: None,
             dim: std::array::from_fn(|index| match index {
                 13 => self.grey(self.panel_view(), Action::Undo).is_some(),
@@ -845,7 +845,7 @@ impl App {
                 page_count: self.panel.last_page(view) + 1,
                 target: false,
                 flash: self.panel_flash(),
-                pad_rows: self.panel_work_mode().map(|_| self.panel_pad_rows(true)),
+                pad_rows: None,
                 knob_page: (view == View::PadEdit).then(|| self.pads.page().0),
                 dim: std::array::from_fn(|index| {
                     action_at(index).is_some_and(|action| self.grey(view, action).is_some())
@@ -951,6 +951,7 @@ mod tests {
             "swap pads",
             "mark pads",
             "mark all 16",
+            "roll",
             "clear pad",
             "tone",
             "sound",

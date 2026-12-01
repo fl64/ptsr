@@ -3,6 +3,8 @@
 //! 48 kHz. Target: at most 50 % of the block budget.
 //! Run: `cargo bench -p engine`.
 
+#[path = "support/performance.rs"]
+mod performance;
 mod support;
 
 use std::io;
@@ -139,13 +141,14 @@ fn main() -> io::Result<()> {
     let (pattern_p99, dropped) = bench_pattern(budget, &mut trace, blocks)?;
     let (tails_mean, tails_p99) = bench_tails(budget, &mut trace, blocks)?;
     let recording_exceeded = bench_recording(budget, &mut trace, blocks)?;
+    let performance_exceeded = performance::run(budget, &mut trace, blocks, |send| setup(send))?;
     let directory =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/bench-diagnostics");
     let (path, exceeded) = trace.finish(&directory, pct(p99), switch_p99)?;
     println!("Local callback trace: {}", path.display());
     if std::env::var_os("PTSR_BENCH_REPORT_ONLY").is_some() {
         println!(
-            "CI report only: steady p99 {p99:.2} %, switch p99 {switch_p99:.2} %, dense pattern p99 {pattern_p99:.2} %, dropped hits {dropped}, tails mean {tails_mean:.2} %, recording/erasure limit exceeded {recording_exceeded}"
+            "CI report only: steady p99 {p99:.2} %, switch p99 {switch_p99:.2} %, dense pattern p99 {pattern_p99:.2} %, dropped hits {dropped}, tails mean {tails_mean:.2} %, recording/erasure limit exceeded {recording_exceeded}, performance limit exceeded {performance_exceeded}"
         );
         return Ok(());
     }
@@ -164,6 +167,10 @@ fn main() -> io::Result<()> {
     }
     if recording_exceeded {
         eprintln!("EXCEEDED: active recording or erasure maximum is over 50 % of the budget");
+        std::process::exit(1);
+    }
+    if performance_exceeded {
+        eprintln!("EXCEEDED: held performance maximum is over 50 % of the budget");
         std::process::exit(1);
     }
     Ok(())

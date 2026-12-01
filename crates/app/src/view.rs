@@ -1,5 +1,7 @@
 //! Screen data prepared from application state.
 
+mod performance;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
@@ -168,6 +170,7 @@ impl RecordingKey {
 
 #[derive(PartialEq, Eq)]
 struct BadgeKey {
+    repeat: Option<(String, String)>,
     screen: Screen,
     mode: input::Mode,
     assignment: Option<(usize, usize)>,
@@ -191,6 +194,9 @@ impl BadgeKey {
         };
         let mode = self.mode;
         let mut pad_modes = Vec::new();
+        if let Some((normal, compact)) = &self.repeat {
+            pad_modes.push(Badge::new(PadMode, normal, compact));
+        }
         if mode.screen_learn || mode.midi_learn {
             pad_modes.push(Badge::new(PadMode, "LEARN", "LEARN"));
         }
@@ -1280,6 +1286,7 @@ impl App {
             relative.bar_beat()
         });
         BadgeKey {
+            repeat: self.performance_badge(),
             recording: recording.and_then(|s| RecordingKey::new(self, s)),
             pattern,
             transport: (
@@ -1327,7 +1334,8 @@ impl App {
                 || mode.copy_in_hand
                 || mode.swap_in_hand
                 || mode.screen_learn
-                || mode.midi_learn,
+                || mode.midi_learn
+                || mode.repeat,
             ..Default::default()
         };
         if mode.screen_learn {
@@ -1435,6 +1443,12 @@ impl App {
     }
 
     pub(super) fn hide_keyboard_help(&self) -> bool {
+        if self.performance_active()
+            && !self.focus().mode.screen_learn
+            && !self.focus().mode.midi_learn
+        {
+            return false;
+        }
         self.screen_learn.is_some()
             || matches!(self.ask, Some(super::Ask::ClearPattern { .. }))
             || (self.input_sources.last_is_smc()
@@ -1459,6 +1473,9 @@ impl App {
     ) -> Vec<tui::HelpGroup> {
         use engine::capture::Phase;
         use input::Action;
+        if self.performance_active() && self.ask.is_none() {
+            return self.performance_help_groups(keymap);
+        }
         if matches!(self.ask, Some(super::Ask::ClearPattern { .. })) {
             return Vec::new();
         }
@@ -1874,6 +1891,13 @@ impl App {
     ) -> tui::Pads {
         v.feedback = self.pad_feedback();
         self.erase_pad_marks(&mut v, recording);
+        if self.performance_active() {
+            // A held roll shows the hit flash. Yellow fill stays for marked pads (STYLE.md).
+            let held = self.performance_snapshot();
+            for (index, pad) in v.pads.iter_mut().enumerate() {
+                pad.flash |= held.contains(self.pads.bank * PADS_PER_BANK + index);
+            }
+        }
         if let Some(audio) = &self.audio {
             use std::sync::atomic::Ordering::Acquire;
             let epoch = audio.project.epoch.load(Acquire);

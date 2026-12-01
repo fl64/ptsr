@@ -1634,14 +1634,7 @@ fn main() -> std::io::Result<()> {
             pattern_recording,
             kitty,
         );
-        let groups = match (&app.project_picker, mods.get()) {
-            _ if app.hide_keyboard_help() => Vec::new(),
-            (Some(p), _) => picker_help(p.naming.is_some()),
-            (None, Some(m)) => modifier_groups(&keymap, app.screen, m, app.ui.hide_pads),
-            (None, None) if app.pattern_view.overview => as_combos(groups),
-            (None, None) if kitty => without_modifiers(groups),
-            (None, None) => as_combos(groups),
-        };
+        let groups = app.filter_help_groups(&keymap, groups, kitty, mods.get());
         let messages = app.message_history();
         let learn_lines = app.learning_view(&keymap);
         let question = app.question_view(&keymap);

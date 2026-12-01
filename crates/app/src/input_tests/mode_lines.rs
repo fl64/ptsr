@@ -70,8 +70,18 @@ pub(super) fn strip_rows_at(
         no_releases: false,
         project: None,
     };
+    let groups = if app.performance_active() {
+        app.filter_help_groups(
+            &drive.keymap,
+            app.performance_help_groups(&drive.keymap),
+            true,
+            drive.mods.get(),
+        )
+    } else {
+        Vec::new()
+    };
     let help = tui::Help {
-        groups: &[],
+        groups: &groups,
         hint: None,
         full: None,
         question: None,

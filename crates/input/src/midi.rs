@@ -148,6 +148,7 @@ pub const PARAMS: &[(&str, Param)] = &[
     ("pattern.bars", Param::PatternBars),
     ("pattern.quantize", Param::PatternQuantize),
     ("pattern.strength", Param::PatternStrength),
+    ("repeat.method", Param::RepeatMethod),
     ("slice.start", Param::SliceStart),
     ("slice.end", Param::SliceEnd),
     ("chop.zoom", Param::Zoom),
@@ -198,6 +199,7 @@ pub enum Param {
     PatternBars,
     PatternQuantize,
     PatternStrength,
+    RepeatMethod,
     /// Chop screen: start and end of the selected slice.
     SliceStart,
     SliceEnd,
@@ -393,6 +395,7 @@ pub enum Scope {
     Screen(Screen),
     Edit(Screen),
     Pattern,
+    Repeat,
 }
 
 /// A plain binding acts on press. A gesture waits for release or the hold threshold.
@@ -452,6 +455,7 @@ pub struct Profile {
     screens: HashMap<Option<Screen>, HashMap<String, Binding>>,
     /// `[screens.pattern]`: encoder roles while A1 controls are open.
     pattern: HashMap<String, Binding>,
+    repeat: HashMap<String, Binding>,
     /// `[edit]`: control -> action while an edit mode is open, over the screens and learned.
     edit: HashMap<String, Binding>,
     /// Learned on the MIDI tab (user config); override `screens`, the edit groups (28)
@@ -585,6 +589,7 @@ impl Profile {
             ccs: HashMap::new(),
             screens: HashMap::new(),
             pattern: HashMap::new(),
+            repeat: HashMap::new(),
             edit: HashMap::new(),
             learned: HashMap::new(),
             seeded: false,
@@ -771,6 +776,7 @@ impl Profile {
 
         let mut screens = HashMap::new();
         let mut pattern = HashMap::new();
+        let mut repeat = HashMap::new();
         let mut warnings = Vec::new();
         for (key, section) in t
             .get("screens")
@@ -779,7 +785,7 @@ impl Profile {
             .flatten()
         {
             let screen = match key.as_str() {
-                "global" | "pattern" => None,
+                "global" | "pattern" | "repeat" => None,
                 key => match Screen::from_key(key) {
                     Some(screen) => Some(screen),
                     None => continue,
@@ -804,6 +810,8 @@ impl Profile {
                 .collect();
             if key == "pattern" {
                 pattern = map;
+            } else if key == "repeat" {
+                repeat = map;
             } else {
                 screens.insert(screen, map);
             }
@@ -836,6 +844,7 @@ impl Profile {
             ccs,
             screens,
             pattern,
+            repeat,
             edit,
             learned: HashMap::new(),
             seeded: false,
@@ -891,6 +900,23 @@ impl Profile {
         pattern_controls: bool,
         control: &str,
     ) -> Option<&'static str> {
+        self.control_action_mode(
+            screen,
+            Mode {
+                edit,
+                pattern_controls,
+                ..Mode::default()
+            },
+            control,
+        )
+    }
+
+    pub fn control_action_mode(
+        &self,
+        screen: Screen,
+        mode: Mode,
+        control: &str,
+    ) -> Option<&'static str> {
         let ch = self.channel.unwrap_or(1);
         let key = self.key_of(control).or_else(|| {
             let pad = control
@@ -909,11 +935,6 @@ impl Profile {
                 velocity: 127,
             },
             Key::Cc(cc) => Msg::Cc { ch, cc, value: 127 },
-        };
-        let mode = Mode {
-            edit,
-            pattern_controls,
-            ..Mode::default()
         };
         match self.resolve_input_mode(screen, mode, false, msg).0? {
             Resolved::Param { param, .. } => PARAMS
@@ -971,6 +992,11 @@ impl Profile {
         for (control, action) in &self.pattern {
             if let Some(key) = self.key_of(control) {
                 out.push((Scope::Pattern, key, action.clone()));
+            }
+        }
+        for (control, action) in &self.repeat {
+            if let Some(key) = self.key_of(control) {
+                out.push((Scope::Repeat, key, action.clone()));
             }
         }
         for (control, action) in &self.edit {
@@ -1215,6 +1241,7 @@ impl Profile {
             // the edit groups are served by the profile's `[edit]` layer (28)
             Scope::Edit(_) => find(&self.edit),
             Scope::Pattern => find(&self.pattern),
+            Scope::Repeat => find(&self.repeat),
             Scope::Screen(s) => self
                 .screens
                 .get(&Some(s))
@@ -1370,6 +1397,25 @@ impl Profile {
             Msg::NoteOn { note, .. } | Msg::NoteOff { note, .. } => self.notes.get(&note),
             Msg::Cc { cc, .. } => self.ccs.get(&cc),
         };
+        if mode.repeat
+            && screen == Screen::Pads
+            && !modal
+            && !mode.text
+            && !mode.picker
+            && !mode.screen_learn
+            && !mode.midi_learn
+            && let Some(binding) = self
+                .learned
+                .get(&Scope::Repeat)
+                .and_then(|map| map.get(&msg.key()))
+                .or_else(|| match control {
+                    Some(Control::Knob { name, .. }) => self.repeat.get(name),
+                    _ => None,
+                })
+        {
+            *activity = self.activity(msg, Some(binding.primary()));
+            return binding_resolved(binding, msg, value, on, encoding);
+        }
         if mode.pattern_controls
             && !modal
             && !mode.text

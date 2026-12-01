@@ -3225,7 +3225,7 @@ These physical, terminal and listening checks remain open.
 - [ ] `Pad` → [P6] Mark all 16 → [P9] Play mode → [P1] Mark off.
   Check that marks clear, the values stay and P2 Undo restores the previous values.
 - [ ] [P5] Mark pads → [PAD BANK] → hit three pads → [PAD BANK].
-  Check the marks above the cells. Press P10 Pitch gate, then P1 Mark off. Check both PAD BANK presses.
+  Check the marks in the pad grid. Press P10 Pitch gate, then P1 Mark off. Check both PAD BANK presses.
 - [ ] [P11] Copy pad → hit P14 without changing layers.
   Answer P1 No for an occupied target. Repeat and answer P4 Yes. Check a single copy and silent target selection.
 - [ ] Repeat Copy and Swap with targets 5 to 16. Use LEFT or RIGHT to change the target bank.
@@ -3259,3 +3259,41 @@ Run `task screens`. Compare these local frames with the base:
 `pads-panel-edit-*`, `pads-panel-mark-*`, `pads-panel-place-*`, `pads-panel-erase-*`,
 `chop-panel-to-pads-*` and `chop-panel-manual-*`.
 The on/off variants cover kitty graphics enabled and disabled. Physical composition remains an owner check.
+
+## 217: Roll
+
+Folder: `changes/archive/2026-12-01-217-pad-performance`
+Recommended scope: level 2, about 10 minutes. Use a disposable project with three different drum sounds.
+The physical SMC-PAD, terminal composition and listening checks remain open.
+
+### Keyboard
+
+- [ ] Pads → Shift+N → «ROLL 1/16 · hold pads». The pad grid keeps its size, and every pad frame is yellow.
+- [ ] Hold a pad: it shows the white hit flash, not a yellow fill.
+- [ ] Tap a pad briefly. One hit sounds at once. Hold it: the hits follow the grid without a double hit.
+- [ ] Release the pad. The roll stops and the pad goes dark.
+- [ ] Hold a pad and press Right twice. The title shows 1/32 and the roll is faster. Left goes back.
+- [ ] Hold three pads, release one at a time. Each released pad stops and goes dark. The others continue.
+- [ ] Esc → «roll off». Tap a pad: the original sound, cuts and bank stay unchanged.
+- [ ] Pattern → Shift+N → Ctrl+R → wait for the count-in → hold a hi-hat → release → Ctrl+R.
+  The pattern shows the roll hits on the grid. Play A1 without Roll: the hits play back.
+- [ ] Play A1 → hold a pattern pad in Roll → release it. Other pattern pads and the clock keep their timing.
+- [ ] In a terminal without key releases, check `KB 1 bar` and the one-bar end. MIDI holds remain independent.
+
+### SMC-PAD
+
+- [ ] Pad or Pattern → PAD BANK → P7 roll → playing layer → hold a pad.
+  The knob strip shows knob 7 rate. Turn it through all rates.
+- [ ] Hold three pads → release one at a time. No pad stays lit.
+- [ ] Open the panel in Roll, Mark pads, Place hits and Erase hits. Each shows the framed cells in their usual rows. Inactive cells are grey.
+- [ ] RECORD → hold a pad in Roll → RECORD. The A1 pass contains the roll hits.
+- [ ] Help over Roll → P1 Close → P7 roll. Help closes first, then Roll ends. A1 keeps playing.
+- [ ] Roll on → PAD BANK → P1 Screens → Pattern. Roll stays on with its rate. Then Screens → Chop: «roll off».
+- [ ] Roll on → P5 mark pads: the cell is grey and the notice names P7.
+- [ ] Check entry and exit with preset 3 and with Hold panel. Outside Roll, knob 7 has its saved role.
+
+### Sound and screen references
+
+- [ ] Listen to local `renders/217-pad-performance.wav`: a drum at each rate, then three held pads released one at a time.
+- [ ] Listen to local `renders/217-pad-performance-record.wav`: a roll that changes rate, from the master capture tap.
+- [ ] Compare the local `pads-repeat-{grid,group,panel,pattern,fallback}-*` ANSI frames with the terminal at 80x26 and 120x40.

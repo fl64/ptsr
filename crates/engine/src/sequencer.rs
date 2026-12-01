@@ -342,6 +342,9 @@ impl crate::Engine {
             }
             self.sequencer.advance();
             let Some(hit) = hit else { continue };
+            if self.performance.owns(hit.pad()) {
+                continue;
+            }
             let p = &self.pads[hit.pad()];
             if (p.mode == crate::PadMode::Gate && hit.gate_ticks() == 0)
                 || p.sound

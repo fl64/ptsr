@@ -52,8 +52,9 @@ Panic uses two STOP presses while the panel is open.
 A copy, swap, file, recorded take or To pads operation shows target pads above the controls.
 Command-layer pads 5 to 16 place the item without sound. LEFT and RIGHT change the target bank.
 Pads 1 to 4 need the playing layer. P1 on the open panel cancels the pending operation.
-Mark pads, Place hits and Erase hits keep their action page, with the bank above the cells.
-Their P1 labels are Mark off, Place off and Erase off. Their edits stay after exit.
+Mark pads, Place hits, Erase hits and Roll keep the framed cells of their action page.
+The pad grid shows their marks, steps or held pads when the panel closes.
+Their P1 labels are Mark off, Place off and Erase off. Roll ends on P7. Their edits stay after exit.
 
 A question uses P1 for No and P4 for Yes, on the first press from either layer.
 PLAY and STOP do not answer questions. PLAY starts or continues A1 on Pads, Pattern, FX and Settings.
@@ -179,6 +180,12 @@ These examples do not prove real kitty composition, controller operation or list
 3. Press `Shift` and a pad together. The hit has full velocity.
 4. Press `Space` on the pads screen. The transport starts or stops. Use
    `Alt+M` to turn the metronome on or off.
+5. `[217]` On Pads or Pattern, press `Shift+N` for Roll. Hold one or several pads.
+   Each pad plays at once, then repeats on the tempo grid. Use `Left/Right` to select the rate.
+   SMC-PAD uses P7 Roll, then playing pads and bank 1 knob 7 for the rate.
+   Release ends the roll. Roll stays on between Pads and Pattern.
+   `Esc` or panel P7 Roll restores the ordinary controls.
+   An A1 recording pass records each roll hit as an ordinary hit.
 
 ## Name a pad
 

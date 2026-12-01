@@ -156,11 +156,16 @@ pub enum Event {
 #[derive(Default)]
 pub struct Shared {
     focus: AtomicU32,
+    performance: AtomicU64,
     acknowledged: AtomicU64,
     pad_bank_setting: AtomicU64,
 }
 
 impl Shared {
+    pub(crate) fn publish_performance(&self, session: u64) {
+        self.performance
+            .store(session, std::sync::atomic::Ordering::Release);
+    }
     fn set_pad_bank_shortcut(&self, enabled: bool) {
         // The UI is the only writer. Each change invalidates replies in flight.
         let setting = self.pad_bank_setting.load(Relaxed);
@@ -835,6 +840,10 @@ impl Midi {
     /// Publishes the state after one UI event, even when its old-project body was discarded.
     pub fn consumed(&self, focus: Focus, sequence: u64) {
         self.shared.consumed(focus, sequence);
+    }
+
+    pub(crate) fn publish_performance(&self, session: u64) {
+        self.shared.publish_performance(session);
     }
 
     /// Replaces the learned assignments of `profile` in `group` in the MIDI thread.
@@ -1679,6 +1688,55 @@ fn dispatch(
             }
             Some(Resolved::Action(Action::PadPress { pad, velocity })) => {
                 let abs = focus.bank * PADS_PER_BANK + pad;
+                if focus.mode.repeat {
+                    if repeated {
+                        continue;
+                    }
+                    let id = engine::performance::next_id();
+                    let released = Arc::new(AtomicBool::new(false));
+                    let command = ProjectCommand {
+                        epoch: stamp.epoch,
+                        ready_at_send: stamp.ready,
+                        command: ProjectMessage::Command(Command::PerformancePress {
+                            session: shared.performance.load(Acquire),
+                            id,
+                            pad: abs,
+                            velocity,
+                            released: released.clone(),
+                            one_bar: false,
+                        }),
+                    };
+                    let accepted = stamp.ready
+                        && pending.is_empty()
+                        && commands
+                            .as_mut()
+                            .is_some_and(|queue| queue.push(command).is_ok());
+                    if accepted {
+                        ui_pressed
+                            .entry((port, channel, msg.key()))
+                            .or_default()
+                            .push(UiHold {
+                                abs,
+                                epoch: stamp.epoch,
+                                id,
+                                released,
+                            });
+                    }
+                    ui.send(
+                        Event::PadHit {
+                            abs,
+                            velocity,
+                            ui_press: None,
+                            sound: if accepted {
+                                PadSound::DirectAccepted
+                            } else {
+                                PadSound::DirectRejected
+                            },
+                        },
+                        Some(stamp),
+                    );
+                    continue;
+                }
                 let mut accepted = false;
                 if stamp.ready && pending.is_empty() {
                     let command = ProjectCommand {
@@ -2168,6 +2226,7 @@ mod tests {
                 smc_recovery_entry: false,
                 smc_recovery_question: true,
                 smc_editor: false,
+                repeat: false,
             },
         };
         let shared = Arc::new(Shared::default());

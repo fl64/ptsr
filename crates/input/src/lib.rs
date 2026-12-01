@@ -1,6 +1,8 @@
 //! Keyboard to logical actions. Pure logic: tested on recorded events without a terminal.
 
 pub mod midi;
+#[cfg(test)]
+mod repeat_tests;
 
 use std::collections::HashMap;
 
@@ -171,6 +173,7 @@ pub struct Mode {
     pub smc_recovery_entry: bool,
     pub smc_recovery_question: bool,
     pub smc_editor: bool,
+    pub repeat: bool,
 }
 
 impl Mode {
@@ -193,6 +196,7 @@ impl Mode {
             self.smc_recovery_entry,
             self.smc_recovery_question,
             self.smc_editor,
+            self.repeat,
         ]
         .into_iter()
         .enumerate()
@@ -218,6 +222,7 @@ impl Mode {
             smc_recovery_entry: bits & (1 << 14) != 0,
             smc_recovery_question: bits & (1 << 15) != 0,
             smc_editor: bits & (1 << 16) != 0,
+            repeat: bits & (1 << 17) != 0,
         }
     }
 }
@@ -252,7 +257,7 @@ impl Focus {
 
     /// Unpacks a snapshot, rejecting unknown screens, banks and reserved bits.
     pub fn unpack(bits: u32) -> Option<Self> {
-        if bits >> 24 != 0 {
+        if bits >> 25 != 0 {
             return None;
         }
         let screen = Screen::from_code(bits & 7)?;
@@ -433,6 +438,7 @@ mod screen_tests {
                 "A1 CONTROLS",
                 midi::Scope::Pattern,
             ),
+            (Group::Repeat, "repeat", "ROLL", midi::Scope::Repeat),
         ];
         assert_eq!(Group::ALL, expected.map(|(group, ..)| group));
         for (group, key, title, scope) in expected {
@@ -521,7 +527,7 @@ mod focus_tests {
             .pack(),
             None
         );
-        for bit in 24..32 {
+        for bit in 25..32 {
             assert_eq!(Focus::unpack(1 << bit), None);
         }
         assert_eq!(Focus::unpack(u32::MAX), None);
@@ -620,6 +626,8 @@ pub enum Action {
         fine: bool,
     },
     MetronomeToggle,
+    RepeatToggle,
+    RepeatMethod(i8),
     /// Take the selected pad in hand; the next pad hit swaps the two.
     PadTake,
     /// Take a copy of the selected loaded pad (83a); the next pad hit places it.
@@ -829,6 +837,9 @@ impl Action {
     /// Action name from `keymap.toml`. Actions of future screens (`chop.*`, `browser.*`) give `None`.
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name {
+            "repeat.toggle" => Self::RepeatToggle,
+            "repeat.prev" => Self::RepeatMethod(-1),
+            "repeat.next" => Self::RepeatMethod(1),
             "bank.next" => Self::BankNext,
             "bank.prev" => Self::BankPrev,
             "master.volume_down" => Self::MasterVolume(-1),
@@ -1073,6 +1084,7 @@ pub enum Group {
     ChopEdit,
     Fx,
     Pattern,
+    Repeat,
 }
 
 impl Group {
@@ -1083,6 +1095,7 @@ impl Group {
             Group::Pads => Screen::Pads.key(),
             Group::PadsEdit => "pads_edit",
             Group::Pattern => "pattern",
+            Group::Repeat => "repeat",
             Group::Settings => Screen::Settings.key(),
             Group::Files => Screen::Files.key(),
             Group::Chop => Screen::Chop.key(),
@@ -1098,6 +1111,7 @@ impl Group {
             Group::Pads => Screen::Pads.title(),
             Group::PadsEdit => "PADS · EDIT",
             Group::Pattern => "A1 CONTROLS",
+            Group::Repeat => "ROLL",
             Group::Settings => Screen::Settings.title(),
             Group::Files => Screen::Files.title(),
             Group::Chop => Screen::Chop.title(),
@@ -1113,6 +1127,7 @@ impl Group {
             Group::Pads => midi::Scope::Screen(Screen::Pads),
             Group::PadsEdit => midi::Scope::Edit(Screen::Pads),
             Group::Pattern => midi::Scope::Pattern,
+            Group::Repeat => midi::Scope::Repeat,
             Group::Settings => midi::Scope::Screen(Screen::Settings),
             Group::Files => midi::Scope::Screen(Screen::Files),
             Group::Chop => midi::Scope::Screen(Screen::Chop),
@@ -1121,7 +1136,7 @@ impl Group {
         }
     }
 
-    pub const ALL: [Group; 9] = [
+    pub const ALL: [Group; 10] = [
         Group::Global,
         Group::Pads,
         Group::PadsEdit,
@@ -1131,6 +1146,7 @@ impl Group {
         Group::ChopEdit,
         Group::Fx,
         Group::Pattern,
+        Group::Repeat,
     ];
 
     pub fn from_key(key: &str) -> Option<Self> {
@@ -1158,6 +1174,10 @@ impl ActionInfo {
 /// the program does not have.
 pub fn short_label(action: &str) -> &'static str {
     match action {
+        "repeat.toggle" => "roll",
+        "repeat.method" => "rate",
+        "repeat.prev" => "rate<",
+        "repeat.next" => "rate>",
         "transport.toggle" => "play",
         "play.context" => "play",
         "stop.context" => "stop",
@@ -1876,6 +1896,12 @@ pub const ACTIONS: &[ActionInfo] = &[
     ActionInfo {
         name: "edit.value_inc_fine",
         label: "value up fine",
+        group: Group::Global,
+        knob: false,
+    },
+    ActionInfo {
+        name: "repeat.toggle",
+        label: "roll on or off",
         group: Group::Global,
         knob: false,
     },
@@ -2814,6 +2840,24 @@ pub const ACTIONS: &[ActionInfo] = &[
         label: "pattern strength",
         group: Group::Pattern,
         knob: true,
+    },
+    ActionInfo {
+        name: "repeat.method",
+        label: "roll rate",
+        group: Group::Repeat,
+        knob: true,
+    },
+    ActionInfo {
+        name: "repeat.prev",
+        label: "slower roll",
+        group: Group::Repeat,
+        knob: false,
+    },
+    ActionInfo {
+        name: "repeat.next",
+        label: "faster roll",
+        group: Group::Repeat,
+        knob: false,
     },
 ];
 

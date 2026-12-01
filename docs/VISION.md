@@ -389,6 +389,14 @@ The sound moves without hands on the knobs, and one hand moves many parameters a
 - **Snapshots and morph:** a snapshot keeps the values of the pads, the effects and the macros. There are 8 snapshot slots per project. A knob morphs smoothly between two snapshots; a pad jumps to a snapshot on the next beat. Snapshots never change samples, slices or patterns.
 - All modulation is smoothed. No change makes a click. The sequencer can record macro and morph moves as automation.
 
+**Roll (active change 217):** the owner selected a temporary mode with one control.
+Hold one or several pads. Each pad plays at once, then repeats on the tempo grid.
+Knob 7 or Left/Right selects 1/8, 1/16, 1/32, 1/16T or 1/32T.
+Releases end the roll. Original samples, cuts and pad settings stay unchanged.
+An A1 recording pass records each roll hit as an ordinary hit.
+A stutter loop with a moving window is a possible separate effect.
+This feature is planned, not shipped. See [the Roll plan](plans/PAD-PERFORMANCE.md).
+
 ## 16b. Sample workflows: tempo, breaks, bass and mix
 
 The owner needs these sample workflows in addition to the existing goals.
@@ -480,7 +488,7 @@ These command-layer pads place the item without sound. LEFT and RIGHT change the
 Pads 1 to 4 need the playing layer. To pads places all slices from one hit.
 P4 By hand opens a manual plan, and P4 Apply accepts it. There is no Menu cell.
 
-Mark pads, Place hits and Erase hits keep their action page and show the bank above the cells.
+Mark pads, Place hits, Erase hits and Roll keep the framed cells of their action page.
 Their active cell is white with on. Unavailable cells are grey and name the way out.
 Ending a work mode keeps its edits.
 

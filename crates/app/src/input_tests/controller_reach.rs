@@ -53,6 +53,9 @@ mod layout_215;
 #[path = "layout_216.rs"]
 mod layout_216;
 
+#[path = "pad_performance.rs"]
+mod pad_performance;
+
 const SMC: &str = "SINCO SMC-PAD-Master 28:1";
 
 /// A verified SMC-PAD with the PAD BANK shortcut off: second-bank hits reach the panel.
@@ -282,6 +285,16 @@ fn every_current_keyboard_action_has_a_controller_route() {
                     profile.control_action_context(Screen::Pads, false, true, "e4")
                         == Some("transport.tempo")
                 }
+                Action::RepeatMethod(_) => {
+                    profile.control_action_mode(
+                        screen,
+                        input::Mode {
+                            repeat: true,
+                            ..Default::default()
+                        },
+                        "e7",
+                    ) == Some("repeat.method")
+                }
                 Action::ThresholdStep(_)
                 | Action::ChopHits
                 | Action::ChopHitsBack
@@ -507,6 +520,9 @@ fn every_current_controller_action_has_a_keyboard_route() {
             "chop.zoom" => has("chop.zoom_in") && has("chop.zoom_out"),
             "slice.start" => has("slice.start_left") && has("slice.start_right"),
             "slice.end" => has("slice.end_left") && has("slice.end_right"),
+            "repeat.start" => has("repeat.start_left") && has("repeat.start_right"),
+            "repeat.end" => has("repeat.end_left") && has("repeat.end_right"),
+            "repeat.method" => has("edit.value_dec") && has("edit.value_inc"),
             "chop.region_start_pos" => has("chop.region_start"),
             "chop.region_end_pos" => has("chop.region_end"),
             "edit.page" => has("edit.page_prev") && has("edit.page_next"),
@@ -2824,7 +2840,7 @@ fn reach_result(drive: &Drive, frame: &Frame) -> (Seen, String, Vec<String>) {
 }
 
 /// Scenario "Every current controller action has a keyboard route" (controller-reach).
-/// The matrix compares 56 action cells (57 with the 176 pads mode cell) through production keyboard and MIDI input, so it is slow.
+/// The matrix compares 54 action cells through production keyboard and MIDI input, so it is slow.
 /// Scenario "Pattern cells match the keyboard" (command-panel).
 #[test]
 fn shipped_panel_cells_match_keyboard_results_in_each_view() {
@@ -2965,7 +2981,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
             }
         }
     }
-    assert_eq!(checked + special, 52);
+    assert_eq!(checked + special, 54);
 
     for view in ALL_VIEWS {
         let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
@@ -4278,7 +4294,7 @@ fn the_panel_shows_only_while_pad_bank_is_held() {
 }
 
 /// Every shipped action cell gives the same result through a PAD BANK hold (131)
-/// as through the second-bank route. The matrix drives 60 cells, so it is slow.
+/// as through the second-bank route. The matrix drives 54 cells, so it is slow.
 #[test]
 fn shipped_panel_cells_act_the_same_during_a_hold() {
     let config = panel::Config::parse(
@@ -4314,7 +4330,7 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 52);
+    assert_eq!(checked, 54);
 }
 
 /// Scenario "A hold takes LEFT and RIGHT over saved roles" (controller-reach).
@@ -5012,6 +5028,7 @@ type ModeCase = (&'static str, fn(&mut Drive), fn(&Drive) -> bool);
 
 fn mode_cases() -> Vec<ModeCase> {
     vec![
+        // Roll is a play toggle with its exit on P7, not on pad 1: pad_performance checks it.
         (
             "pad edit",
             |d| {
@@ -5165,7 +5182,7 @@ fn state_drive(state: usize, files: &TransitionFiles) -> Drive {
 /// Scenario "No mode is a dead end for the SMC-PAD" (command-panel): every mode, in each
 /// starting state, with Help and the exit question opened over it. The overlay closes
 /// with device pad 1 and leaves the mode below open; device pad 1 then leaves the mode.
-/// The matrix starts 135 MIDI routes, so it uses the slow group.
+/// The matrix starts 153 MIDI routes, so it uses the slow group.
 #[test]
 fn every_mode_and_overlay_has_a_way_back_in_each_state() {
     let files = TransitionFiles::new();

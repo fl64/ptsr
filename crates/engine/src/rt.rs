@@ -29,6 +29,7 @@ pub struct Stats {
     sample_rate: AtomicU32,
     transport: crate::transport::Published,
     recording: crate::capture::Published,
+    performance: crate::performance::Published,
     pad_revision: AtomicU64,
     pad_epoch: AtomicU64,
     pad_positions: [PadPosition; crate::SLOTS],
@@ -153,6 +154,7 @@ impl Default for Stats {
             sample_rate: AtomicU32::new(0),
             transport: crate::transport::Published::default(),
             recording: crate::capture::Published::default(),
+            performance: crate::performance::Published::default(),
             pad_revision: AtomicU64::new(0),
             pad_epoch: AtomicU64::new(0),
             pad_positions: std::array::from_fn(|_| PadPosition::default()),
@@ -208,6 +210,10 @@ impl Stats {
     /// Accepted recording phase and boundary, or no snapshot during a concurrent write.
     pub fn recording(&self, epoch: u64) -> Option<crate::capture::Snapshot> {
         self.recording.read(epoch)
+    }
+
+    pub fn performance(&self, epoch: u64) -> Option<crate::performance::Snapshot> {
+        self.performance.read(epoch)
     }
 
     // One writer, bounded stores, no waiting. SeqCst orders the fields with the revision
@@ -490,6 +496,7 @@ impl Realtime {
         let started = Instant::now();
         self.stats.callback_enter(started);
         self.engine.poll_erasure_releases();
+        self.engine.performance_poll();
         let mut panic = false;
         for queue in self.commands.iter_mut() {
             for _ in 0..256 {
@@ -527,6 +534,10 @@ impl Realtime {
                                 | Command::PadRelease { .. }
                                 | Command::PatternPadPress { .. }
                                 | Command::PatternPadRelease { .. }
+                                | Command::PerformanceSession { .. }
+                                | Command::PerformanceSettings { .. }
+                                | Command::PerformancePress { .. }
+                                | Command::PerformanceRelease { .. }
                                 | Command::TransportPlay
                                 | Command::TransportStop
                                 | Command::Panic
@@ -557,6 +568,16 @@ impl Realtime {
                             self.engine.can_handle(cmd)
                         };
                         if !can_run {
+                            if discard && matches!(cmd, Command::PerformancePress { .. }) {
+                                // Retirement can outlast the unready state. Keep the
+                                // original refusal when the source waits for space.
+                                if let Some(mut rejected) =
+                                    self.held[index].take().or_else(|| queue.pop().ok())
+                                {
+                                    rejected.ready_at_send = false;
+                                    self.held[index] = Some(rejected);
+                                }
+                            }
                             break;
                         }
                     }
@@ -576,6 +597,10 @@ impl Realtime {
                                 | Command::PadRelease { .. }
                                 | Command::PatternPadPress { .. }
                                 | Command::PatternPadRelease { .. }
+                                | Command::PerformanceSession { .. }
+                                | Command::PerformanceSettings { .. }
+                                | Command::PerformancePress { .. }
+                                | Command::PerformanceRelease { .. }
                                 | Command::TransportPlay
                                 | Command::TransportStop
                                 | Command::Panic
@@ -635,6 +660,9 @@ impl Realtime {
             .transport
             .record(self.engine.transport(), self.epoch);
         self.stats.recording.record(self.engine.recording());
+        self.stats
+            .performance
+            .record(self.engine.performance(), self.epoch);
 
         let budget = left.len() as f32 / self.sample_rate as f32;
         let busy = started.elapsed();

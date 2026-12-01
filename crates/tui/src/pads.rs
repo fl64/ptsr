@@ -365,12 +365,6 @@ fn draw_command_panel(
         Line::from(panel_header(panel)).fg(accent).bg(BG).bold(),
         header,
     );
-    if command::work_mode(frame, grid, panel) {
-        if let Some(question_view) = question_view {
-            question(frame, body, question_view);
-        }
-        return;
-    }
     let rows = Layout::vertical(rows).split(grid);
     let mut heights: [u16; 4] = std::array::from_fn(|row| rows[row].height);
     let label_width = (grid.width / 4).saturating_sub(2);

@@ -130,6 +130,9 @@ impl App {
                 .retain(|step| !matches!(step, crate::history::Redo::Plan { .. }));
         }
         self.value_after(value_before, Instant::now());
+        if self.screen != Screen::Pads && self.transport.performance_session_for_exit() != 0 {
+            self.end_performance();
+        }
         self.sync_panel_target();
         if !self.transport.taps.is_empty() && !self.pattern_tempo_available() {
             self.transport.taps.clear();
@@ -202,6 +205,10 @@ impl App {
                     Instant::now(),
                 ),
             );
+            return false;
+        }
+        if self.ask.is_none() && self.performance_active() && Self::starts_pad_mode(action) {
+            self.performance_notice("Roll is on: P7 roll or Esc ends it first.");
             return false;
         }
         match action {
@@ -412,6 +419,10 @@ impl App {
                     self.run(Action::PageNext);
                 }
             }
+            // Roll has no pad value to edit: the value keys select the rate (217).
+            Action::EditValue { up, .. } if self.performance_active() => {
+                self.performance_step(Param::RepeatMethod, if up { 1 } else { -1 })
+            }
             Action::EditValue { up, .. }
                 if self.pattern_view.overview && self.pattern_panel.is_none() =>
             {
@@ -436,6 +447,10 @@ impl App {
             Action::PadsStripToggle | Action::PadsSourcePin => self.apply_source_action(action),
             Action::PatternClear => self.ask_clear_pattern(),
             Action::PatternRecord => self.toggle_pattern_record(),
+            Action::RepeatToggle => self.toggle_performance(),
+            Action::RepeatMethod(step) => {
+                self.performance_step(Param::RepeatMethod, i32::from(step))
+            }
             Action::PatternErase => self.toggle_pattern_erase(),
             Action::PatternUndo if self.transport_input_blocked() => {}
             Action::PatternUndo => self.undo_pattern(),
@@ -533,6 +548,10 @@ impl App {
             Action::ScreenChop if self.screen == Screen::Files => self.open_file_chop(),
             Action::ScreenChop => self.open_chop(),
             Action::PadPress { pad, velocity } => {
+                if self.performance_active() {
+                    self.performance_keyboard_press(pad, velocity);
+                    return false;
+                }
                 self.pad_hit(
                     pad,
                     velocity,
@@ -1071,6 +1090,7 @@ impl App {
                 }
             }
             Action::Back if self.pattern_view.edit => self.leave_step_edit(),
+            Action::Back if self.performance_active() => self.end_performance(),
             // The A1 settings lie over the A1 view: Back closes the top one first (134).
             Action::Back if self.pattern_panel.is_some() => self.close_pattern_setup(),
             // the mode goes first and the screen stays: A1 keeps its view (98b, 138)
@@ -1496,11 +1516,13 @@ impl App {
                 smc_recovery_entry: self.smc_recovery_available(),
                 smc_recovery_question: matches!(self.ask, Some(Ask::SmcRecovery(..))),
                 smc_editor: self.help_overlay.controller.editor.is_some(),
+                repeat: self.performance_active(),
             },
         }
     }
 
     pub(super) fn publish_midi(&self, shared: &midi::Shared) {
+        shared.publish_performance(self.performance_session());
         shared.publish(self.focus());
     }
 
@@ -1607,6 +1629,7 @@ impl App {
         if let Some(sequence) = sequence
             && let Some(midi) = &self.midi
         {
+            midi.publish_performance(self.performance_session());
             midi.consumed(self.focus(), sequence);
         }
     }
@@ -2237,6 +2260,10 @@ impl App {
                 {
                     self.panel.hide();
                 }
+                if self.performance_active() {
+                    self.performance_midi_hit(abs, velocity, sound, released);
+                    return;
+                }
                 if self.pattern_view.edit
                     && let Some(id) = ui_press
                     && !self.pattern_view.midi_presses.insert((abs, id))
@@ -2302,12 +2329,16 @@ impl App {
                 self.pads.release(abs);
             }
             midi::Event::UiPadRelease {
-                abs: _captured_abs,
+                abs: captured_abs,
                 id,
             } => {
                 self.pattern_view
                     .midi_presses
                     .retain(|(_, press)| *press != id);
+                // A Roll hold has no UI entry: only its light ends here.
+                if self.performance_active() && !self.midi_ui_held.contains_key(&id) {
+                    self.pads.release(captured_abs);
+                }
                 if let Some(pads) = self.midi_ui_held.remove(&id) {
                     for hold in pads {
                         if !hold.deferred || self.audio_held[hold.abs].is_some() {
@@ -2370,6 +2401,15 @@ impl App {
                 ..
             } => {
                 self.midi_step(&port, &control, target, steps, fine);
+            }
+            midi::Event::Param {
+                port,
+                control,
+                param: param @ Param::RepeatMethod,
+                value,
+                takeover,
+            } => {
+                self.performance_knob(&port, &control, param, value, takeover);
             }
             midi::Event::Param { param, .. }
                 if self.pattern_view.overview
@@ -2849,6 +2889,7 @@ impl App {
                     | Param::PatternBars
                     | Param::PatternQuantize
                     | Param::PatternStrength
+                    | Param::RepeatMethod
                     | Param::PadEffect(_) => return,
                 };
                 let value = if takeover {
@@ -2938,6 +2979,7 @@ impl App {
                         | Param::PatternBars
                         | Param::PatternQuantize
                         | Param::PatternStrength
+                        | Param::RepeatMethod
                         | Param::PadEffect(_),
                     ) => {}
                     (Ok(v), Param::MasterVolume) => {
@@ -2984,6 +3026,7 @@ impl App {
                             | Param::PatternBars
                             | Param::PatternQuantize
                             | Param::PatternStrength
+                            | Param::RepeatMethod
                             | Param::PadEffect(_) => {}
                         }
                     }
@@ -3164,6 +3207,10 @@ impl App {
     ) {
         use input::midi::{ListTarget, StepTarget};
         if steps == 0 || self.ask.is_some() {
+            return;
+        }
+        if let StepTarget::Param(param @ Param::RepeatMethod) = target {
+            self.performance_step(param, steps);
             return;
         }
         // Under Help only knob 1 (recipes) and master act on the SMC-PAD (179).
@@ -3512,6 +3559,9 @@ impl App {
         // held-key accounting below; a Ghostty repeat after such a state change would then
         // count as a new press and dismiss a warning. Track held keys on every event.
         let tracked = if kitty { keys_down.repeat(k) } else { *k };
+        if self.performance_key_release(keymap, &tracked, kitty, held) {
+            return false;
+        }
         if tracked.kind == event::KeyEventKind::Press
             && !matches!(tracked.code, event::KeyCode::Modifier(_))
         {

@@ -1,5 +1,7 @@
 //! Project transport preferences and accepted audio-thread feedback.
 
+mod performance;
+
 use super::{Action, App, Command, Screen};
 use engine::transport::{DEFAULT_BPM, MAX_BPM, MIN_BPM, Snapshot};
 use std::cell::Cell;
@@ -17,6 +19,7 @@ enum OutputStop {
 }
 
 pub(super) struct State {
+    performance: performance::State,
     pub bpm: f64,
     pub metronome: bool,
     pub(super) taps: VecDeque<Instant>,
@@ -32,6 +35,7 @@ pub(super) struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            performance: performance::State::default(),
             bpm: DEFAULT_BPM,
             metronome: false,
             taps: VecDeque::new(),
@@ -179,6 +183,7 @@ impl App {
     }
 
     pub(super) fn finish_audio_feedback(&mut self) {
+        self.finish_performance_feedback();
         self.finish_manual_save();
         self.finish_output_stop();
     }

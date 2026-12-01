@@ -156,6 +156,7 @@ Right = "edit.value_inc"
 "Alt+Right" = "pad.select_right"
 Enter = "pad.edit"     # the pad edit on / off; Step Edit on / off on the Pattern screen
 N = "pattern.controls"   # Pattern screen: focus the setup line; on Pads, open it (175)
+"Shift+N" = "repeat.toggle"
 Y = "pattern.view_next"     # a finer view; on the Pattern screen H steps back
 H = "pad.mode_next"    # one-shot / gate ("hold"); commands stay off the left half
 Backspace = "pad.clear"     # on the Pattern screen: delete the hit at the cursor
