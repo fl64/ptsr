@@ -49,3 +49,9 @@
 - [x] 6.2 Draw yellow pad frames and the white held flash in Roll.
 - [x] 6.3 Remove the text layout of work modes. Keep the framed cells.
 - [x] 6.4 Update tests, catalogue frames and guides. Run the checks and update PR #101.
+
+## 7. Roll as a play toggle
+
+- [x] 7.1 Record the owner decision: Roll is not a work mode, the screens view stays available.
+- [ ] 7.2 Keep Roll between Pads and Pattern, end it on other screens, block pad modes during Roll.
+- [ ] 7.3 Update tests, guides and owner checks. Run the checks and update PR #101.

@@ -80,7 +80,7 @@ Shift+N and device pad 7 of Pad and Pattern SHALL toggle Roll.
 Within Roll, bank 1 knob 7 SHALL select the rate. Left/Right or J/L SHALL select the rate on the keyboard.
 Other knobs and keys SHALL keep their ordinary roles.
 The title SHALL show `ROLL`, the rate and the held pad names.
-P1 SHALL read `roll off`. Exit SHALL restore the ordinary roles.
+P7 `roll`, Esc and Shift+N SHALL end Roll. Exit SHALL restore the ordinary roles.
 
 #### Scenario: Enter adjust and leave the roll
 - **WHEN** the owner enters Roll from keyboard or SMC-PAD

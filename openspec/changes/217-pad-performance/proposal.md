@@ -13,6 +13,7 @@ The owner selected a Roll mode with one control.
 - Each repeat is an ordinary hit of the pad, with its saved region and sound controls.
 - Offer the rates 1/8, 1/16, 1/32, 1/16T and 1/32T on knob 7 and on Left/Right.
 - Keep the rate between holds until mode exit.
+- Keep Roll on between Pads and Pattern. P7 toggles it, and P1 keeps the screens view.
 - Show `ROLL`, the rate and the held pads in the title. Keep the pad grid at its ordinary size and look.
 - Draw every pad frame yellow during Roll. A held pad shows the white hit flash.
 - In every work mode (mark, place, erase and Roll), keep the framed panel cells instead of the text layout of change 216.
@@ -49,7 +50,7 @@ Level 2, about 10 minutes. Use a disposable project with three different drum so
 1. Open the Roll cell on Pads or Pattern. Change to the playing layer and hold a pad.
 2. In bank 1, use knob 7 for the rate.
 3. Hold two or three pads. Release one, then the others.
-4. Open the panel and use P1 roll off. Check that A1 continues.
+4. Open the panel and press P7 roll. Roll ends and A1 continues.
 5. Repeat entry and exit with Preset 3 and the Hold panel preference.
 
 ### Renders

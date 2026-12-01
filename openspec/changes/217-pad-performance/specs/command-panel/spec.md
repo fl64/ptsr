@@ -26,7 +26,7 @@ One row SHALL hold the cells of one task. A cell that erases work SHALL be the l
 
 ### Requirement: P1 names the result of the press
 
-The P1 label SHALL name the result of the press. A question SHALL use `no`. Help and lists SHALL use `close`. Pending operations and plans SHALL use `cancel`. Work modes SHALL use `mark off`, `place off`, `erase off` or `roll off`. Action pages SHALL use `screens`. `cancel` SHALL appear only when the press discards a pending operation. On the screens view P1 SHALL be empty.
+The P1 label SHALL name the result of the press. A question SHALL use `no`. Help and lists SHALL use `close`. Pending operations and plans SHALL use `cancel`. Work modes SHALL use `mark off`, `place off`, `erase off`. Action pages SHALL use `screens`. `cancel` SHALL appear only when the press discards a pending operation. On the screens view P1 SHALL be empty.
 
 #### Scenario: P1 names the result of the press
 - **WHEN** the owner reads P1 on an action page, in mark mode, with a copy in hand and behind a question in separate runs
@@ -39,7 +39,7 @@ The P1 label SHALL name the result of the press. A question SHALL use `no`. Help
 
 ### Requirement: Work modes keep the page and grey what does not apply
 
-`mark pads`, `place hits`, `erase hits` and `roll` SHALL be work modes. A work mode SHALL keep the action page and all cell positions. Its own cell SHALL be white with the state `on`, and a press on it SHALL turn the mode off as P1 does. The cells of the work mode table SHALL act. The other action cells SHALL be grey, and a press SHALL say how to leave the mode. Pad hits for a work mode SHALL use the playing layer.
+`mark pads`, `place hits` and `erase hits` SHALL be work modes. A work mode SHALL keep the action page and all cell positions. Its own cell SHALL be white with the state `on`, and a press on it SHALL turn the mode off as P1 does. The cells of the work mode table SHALL act. The other action cells SHALL be grey, and a press SHALL say how to leave the mode. Pad hits for a work mode SHALL use the playing layer.
 
 #### Scenario: Mark mode greys the cells for one pad
 - **WHEN** the owner presses `mark pads` on Pads
@@ -60,7 +60,6 @@ The P1 label SHALL name the result of the press. A question SHALL use `no`. Help
 | mark pads | mark all 16. With one mark or more: play mode, pitch gate, clear N pads, tone, sound, envelope, filter, pad fx, source, peak −1 dB | mark off |
 | place hits | pads are, next hit, metro, empty rows | place off |
 | erase hits | metro, empty rows | erase off |
-| roll | roll, rec output, metro, empty rows | roll off |
 
 ### Requirement: Pattern has one action page
 
@@ -78,17 +77,32 @@ The Pattern screen SHALL have one action page with the Pattern row of the shippe
 
 ## ADDED Requirements
 
+### Requirement: Roll is a play toggle
+
+Roll SHALL NOT be a work mode. P7 `roll` on the Pad and Pattern pages SHALL show on or off, and a press SHALL toggle Roll.
+P1 SHALL keep `screens`, and the screens view SHALL stay available.
+Roll SHALL stay on between Pads and Pattern and keep its rate. Another screen SHALL end Roll with the notice `roll off`.
+The owner selected this on 2026-12-01: a roll is recorded on the Pattern screen.
+
+#### Scenario: Roll stays on between Pads and Pattern
+- **WHEN** Roll is on with rate 1/32 on Pads and the owner opens the screens view and selects Pattern
+- **THEN** Roll stays on with rate 1/32 and P7 shows roll on
+- **AND** selecting Chop ends Roll with the notice `roll off`
+
+#### Scenario: Pad modes wait for Roll off
+- **WHEN** Roll is on and the owner presses `mark pads`, `copy pad`, `swap pads`, `place hits` or `erase hits`, or uses their keys
+- **THEN** the mode does not start and the notice names P7 as the way out
+
 ### Requirement: Roll keeps its targets and way out visible
 
-Roll SHALL use P7 on the Pad and Pattern pages and SHALL show its on state.
-P1 SHALL read `roll off` and end the mode. Questions and Help SHALL keep their higher exit priority.
 With the open panel, the SMC-PAD help line SHALL show `ROLL`, the rate and the PAD BANK route to play, without numbers in percent.
+It SHALL name P7 as the way out. Questions and Help SHALL keep their exit priority on P1.
 Output recording SHALL remain available on the Pad page during Roll.
 RECORD SHALL start an A1 pass during Roll.
 
 #### Scenario: The Roll panel keeps the live gesture visible
 - **WHEN** the owner enters Roll and holds two playing pads at 80x26 and 120x40
-- **THEN** P7 shows roll on, P1 shows roll off and the help line names PAD BANK to play
+- **THEN** P7 shows roll on, P1 shows screens and the help line names PAD BANK to play and P7 to leave
 - **AND** leaving the mode ends the gesture, preserves the original sounds and keeps A1 playing
 
 ### Requirement: Work modes keep the panel cells

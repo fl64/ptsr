@@ -40,7 +40,11 @@ Stutter loops, velocity ramps, per-hit automation and permanent pad loops are ou
 
 Shift+N toggles Roll from Pads or Pattern. Keep the existing N action.
 Put the `roll` cell on device pad 7 of the Pad and Pattern pages.
-P1 reads `roll off` while the mode is active.
+Roll is a play toggle, not a work mode. The owner selected this on 2026-12-01.
+P7 `roll` shows on or off and toggles Roll. P1 keeps `screens`, and the screens view stays available.
+Roll stays on between Pads and Pattern with its rate. Another screen ends it with the notice `roll off`.
+Mark, copy, swap, place and erase do not start during Roll. Their notice names P7.
+The mode walker checks P1 exits. Roll leaves it, and a separate test checks the P7 exit under Help and a question.
 Within Roll, bank 1 knob 7 selects the rate. The other knobs keep their ordinary roles.
 Keep owner assignments separate from factory mode roles.
 The keyboard selects the rate with Left and Right, or J and L.

@@ -13,5 +13,5 @@ The instructions SHALL fit at 80x26 and 120x40 without moving the fixed help ban
 - **AND** a missing keyboard release shows its limit without limiting a MIDI hold
 - **AND** keyboard input shows Shift+N and Left/Right
 - **AND** SMC-PAD input shows bank 1 knob 7 rate
-- **AND** the command layer shows PAD BANK to play and P1 roll off
+- **AND** the command layer shows PAD BANK to play and P7 roll off
 - **AND** the playing layer shows how to open the panel and leave Roll
