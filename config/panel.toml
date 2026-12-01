@@ -5,13 +5,16 @@
 name = "pads"
 page = 1
 cells = [
+  { cell = 1, label = "chop pad", action = "screen.chop" },
   { cell = 3, label = "rec mic", action = "record.mic" },
   { cell = 4, label = "rec output", action = "record.output" },
-  { cell = 5, label = "pad grid", action = "ui.pads_toggle" },
-  { cell = 6, label = "wave view", action = "pad.strip_toggle" },
-  { cell = 7, label = "pin wave", action = "pad.source_pin" },
-  { cell = 9, label = "play mode", action = "pad.mode_next" },
-  { cell = 10, label = "pitch gate", action = "pad.pitch_gate_toggle" },
+  { cell = 5, label = "play mode", action = "pad.mode_next" },
+  { cell = 6, label = "pitch gate", action = "pad.pitch_gate_toggle" },
+  { cell = 7, label = "copy pad", action = "pad.copy" },
+  { cell = 8, label = "swap pads", action = "pad.take" },
+  { cell = 9, label = "mark pads", action = "pad.mark_toggle" },
+  { cell = 10, label = "mark all 16", action = "pad.mark_bank" },
+  { cell = 12, label = "clear pad", action = "pad.clear" },
 ]
 
 [[view]]
@@ -20,100 +23,74 @@ page = 1
 cells = [
   { cell = 1, label = "tone", action = "edit.page_tone" },
   { cell = 2, label = "sound", action = "edit.page_sound" },
-  { cell = 3, label = "peak -1 dB", action = "chop.normalize" },
-  { cell = 5, label = "envelope", action = "edit.page_env" },
-  { cell = 6, label = "filter", action = "edit.page_filter" },
-  { cell = 7, label = "pad fx", action = "edit.page_fx" },
-  { cell = 9, label = "source", action = "edit.page_source" },
-  { cell = 10, label = "chop pad", action = "screen.chop" },
-]
-
-[[view]]
-name = "pads"
-page = 2
-cells = [
-  { cell = 1, label = "mark pad", action = "pad.mark_toggle" },
-  { cell = 2, label = "mark bank", action = "pad.mark_bank" },
-  { cell = 5, label = "copy pad", action = "pad.copy" },
-  { cell = 6, label = "swap pads", action = "pad.take" },
-  { cell = 12, label = "clear pad", action = "pad.clear" },
-]
-
-[[view]]
-name = "files"
-page = 1
-cells = [
-  { cell = 1, label = "star folder", action = "browser.favorite_toggle" },
-  { cell = 5, label = "load to pad", action = "browser.load" },
-  { cell = 6, label = "take file", action = "browser.hold" },
-  { cell = 9, label = "listen", action = "browser.preview_toggle" },
-  { cell = 10, label = "chop file", action = "screen.chop" },
-]
-
-[[view]]
-name = "pattern"
-page = 1
-cells = [
-  { cell = 4, label = "clear pat.", action = "pattern.clear" },
-  { cell = 5, label = "tap tempo", action = "transport.tap" },
-  { cell = 6, label = "metro", action = "metronome.toggle" },
-  { cell = 9, label = "record", action = "pattern.record" },
-  { cell = 10, label = "erase hits", action = "pattern.erase" },
-]
-
-[[view]]
-name = "pattern"
-page = 2
-cells = [
-  { cell = 4, label = "next hit", action = "edit.param_next" },
-  { cell = 5, label = "grid -", action = "pattern.view_prev", pair = "grid:lower" },
-  { cell = 6, label = "grid +", action = "pattern.view_next", pair = "grid:upper" },
-  { cell = 7, label = "rows", action = "pattern.overview_empty_toggle" },
-  { cell = 9, label = "step edit", action = "pattern.step_edit" },
-  { cell = 10, label = "steps / sounds", action = "pattern.pads_mode" },
+  { cell = 3, label = "envelope", action = "edit.page_env" },
+  { cell = 4, label = "filter", action = "edit.page_filter" },
+  { cell = 5, label = "pad fx", action = "edit.page_fx" },
+  { cell = 6, label = "source", action = "edit.page_source" },
+  { cell = 7, label = "peak -1 dB", action = "chop.normalize" },
+  { cell = 9, label = "pad grid", action = "ui.pads_toggle" },
+  { cell = 10, label = "wave / rhythm", action = "pad.strip_toggle" },
+  { cell = 11, label = "pin wave", action = "pad.source_pin" },
 ]
 
 [[view]]
 name = "chop"
 page = 1
 cells = [
-  { cell = 1, label = "by hand", action = "chop.assign" },
-  { cell = 2, label = "in order", action = "chop.assign_order" },
-  { cell = 5, label = "trim start", action = "chop.region_start" },
-  { cell = 6, label = "trim end", action = "chop.region_end" },
-  { cell = 7, label = "reset trim", action = "chop.region_clear" },
-  { cell = 8, label = "trim silence", action = "chop.trim_silence" },
-  { cell = 9, label = "cut by hits", action = "chop.hits" },
-  { cell = 10, label = "fewer hits", action = "chop.hits_back" },
-  { cell = 11, label = "equal parts", action = "chop.parts" },
-  { cell = 12, label = "clear cuts", action = "chop.cuts_clear" },
-]
-
-[[view]]
-name = "chop_edit"
-page = 1
-cells = [
-  { cell = 1, label = "prev slice", action = "marker.prev" },
-  { cell = 2, label = "next slice", action = "marker.next" },
-  { cell = 3, label = "cursor step", action = "chop.snap_toggle" },
-  { cell = 5, label = "play range", action = "chop.play_mode" },
-  { cell = 6, label = "loop", action = "chop.loop_toggle" },
-  { cell = 7, label = "hear as pad", action = "chop.as_pad_toggle" },
+  { cell = 1, label = "auto cut", action = "chop.auto_cut" },
+  { cell = 2, label = "trim silence", action = "chop.trim_silence" },
+  { cell = 3, label = "hear as pad", action = "chop.as_pad_toggle" },
+  { cell = 4, label = "clear cuts", action = "chop.cuts_clear" },
+  { cell = 5, label = "cursor step", action = "chop.snap_toggle" },
+  { cell = 6, label = "next slice", action = "marker.next" },
+  { cell = 7, label = "play range", action = "chop.play_mode" },
+  { cell = 8, label = "loop", action = "chop.loop_toggle" },
   { cell = 9, label = "cut here", action = "chop.cut" },
   { cell = 10, label = "join left", action = "marker.delete" },
   { cell = 11, label = "join right", action = "slice.end_delete" },
+  { cell = 12, label = "to pads", action = "chop.to_pads" },
+]
+
+[[view]]
+name = "pattern"
+page = 1
+cells = [
+  { cell = 1, label = "metro", action = "metronome.toggle" },
+  { cell = 5, label = "pads are", action = "pattern.pads_mode" },
+  { cell = 6, label = "next hit", action = "edit.param_next" },
+  { cell = 7, label = "empty rows", action = "pattern.overview_empty_toggle" },
+  { cell = 9, label = "place hits", action = "pattern.step_edit" },
+  { cell = 10, label = "erase hits", action = "pattern.erase" },
+  { cell = 12, label = "clear pattern", action = "pattern.clear" },
+]
+
+[[view]]
+name = "files"
+page = 1
+cells = [
+  { cell = 1, label = "folder up", action = "browser.parent" },
+  { cell = 2, label = "open folder", action = "browser.enter" },
+  { cell = 3, label = "star folder", action = "browser.favorite_toggle" },
+  { cell = 5, label = "listen", action = "browser.preview_toggle" },
+  { cell = 9, label = "load to pad", action = "browser.load" },
+  { cell = 10, label = "take file", action = "browser.hold" },
+  { cell = 11, label = "chop file", action = "screen.chop" },
 ]
 
 [[view]]
 name = "fx"
 page = 1
 cells = [
-  { cell = 1, label = "mute return", action = "fx.mute_return" },
+  { cell = 1, label = "prev slot", action = "edit.page_prev" },
+  { cell = 2, label = "next slot", action = "edit.page_next" },
+  { cell = 9, label = "mute return", action = "fx.mute_return" },
 ]
 
 [[view]]
 name = "settings"
 page = 1
 cells = [
-  { cell = 9, label = "selected row", action = "settings.learn" },
+  { cell = 1, label = "prev tab", action = "settings.tab_prev" },
+  { cell = 2, label = "next tab", action = "settings.tab_next" },
+  { cell = 9, label = "choose", action = "settings.learn" },
 ]

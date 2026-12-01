@@ -246,7 +246,8 @@ impl App {
                         | Param::Tempo
                         | Param::PatternBars
                         | Param::PatternQuantize
-                        | Param::PatternStrength),
+                        | Param::PatternStrength
+                        | Param::AutoCutAmount),
                     ) => param,
                     _ => return None,
                 }
@@ -283,6 +284,11 @@ impl App {
             Param::RegionStart => chop(C::RegionStart),
             Param::RegionEnd => chop(C::RegionEnd),
             Param::Threshold => chop(C::Threshold),
+            Param::AutoCutAmount => chop(if self.chop.as_ref().is_some_and(|c| c.auto_equal) {
+                C::Parts
+            } else {
+                C::Threshold
+            }),
             // Slot resolution calls production dispatch again with the concrete parameter.
             Param::Slot(_) | Param::SmcPageValue(_) | Param::Page => return None,
         };

@@ -461,18 +461,58 @@ The keys in use are in `config/keymap.toml`. The table below is historical.
 
 **Controller:** STOP during an output recording first stops what plays, then saves the recording (change 138). PLAY starts or continues the transport on Pads and Pattern. On Chop it starts the selection preview. On Files it starts the selected preview. PLAY hold toggles the metronome. The first STOP tap pauses the transport at its position or stops a preview. A second STOP tap while transport is paused returns to the start. Space keeps its existing stop-and-reset path. STOP controls playback. RECORD tap records the pattern where available. RECORD hold records the microphone. LEFT and RIGHT select the previous or next item and repeat while held.
 
-On preset 3, one PAD BANK tap opens the command panel and the next tap returns to play. The panel follows the lamp. On preset 5, holding PAD BANK shows the command panel (change 131). A pad hit during the hold runs its cell, and a hit without the hold plays, on either device layer. The panel shows up to 12 actions of the current screen or mode on one page. LEFT and RIGHT browse adjacent pages without wrapping. Screens comes first. Pads has Play, Edit and Organize. Chop has Sample and Slice. Patterns has Record and Steps. An action that does not fit goes to its own screen or mode. Every view keeps the control row on the bottom row: P1 Close, Cancel or No, P2 Undo, P3 Redo and P4 Yes or Apply (change 215). Redo uses P3 (142). For a file, copy or swap, P3 Menu opens the actions. During slice placement, LEFT opens Screens and P3 runs Redo. P1 or Esc returns to the plan. Panic uses two STOP presses while the panel shows (141). In Chop, the first STOP ends the active preview and the pattern continues (205). Two new presses run Panic. PAD BANK sends no unsolicited MIDI message. On the supported USB SMC-PAD, F12 MIDI uses a read-only status query to see the hold. With the hold off, the first layer 2 hit with a shipped panel binding only shows a panel that is still hidden. Later hits run cells. An explicit owner binding can replace a cell outside a question. On an idle work screen, PAD BANK with P4 opens MIDI recovery before the owner binding (183). P1 cancels and P4 confirms a visible question on the first hit, without a hold, from either device layer. PLAY and STOP never answer it. With the hold off, a layer 1 hit hides the panel. The screen title stays when the menu opens. The header names all available pages, with brackets around the current page. Entering or leaving the panel never stops the music. Knob bank 1 controls the screen. Bank 2 has only master on knob 8. Both banks work while the panel shows.
+On preset 3, one PAD BANK tap opens the command panel. The next tap returns to play. The panel follows the lamp.
+On preset 5, holding PAD BANK shows the command panel (131).
+A pad hit during the hold runs its cell. A hit without the hold plays, on either device layer.
 
-**SMC-PAD layout (change 124).** LEFT and RIGHT move the main list of each screen or mode.
-Knob 1 moves position. Bank 1 knobs 2–7 change values on the current page.
-Change 126: pad values change only in pad edit. There, LEFT and RIGHT select the page.
-Knobs 7, 5, 3 and 1 follow up to four page values from top to bottom. Bank 2 keeps only master.
-Knob 8 changes master volume in both banks. Each knob detent is one step.
+The factory layout of change 216 gives each screen one action page. Pads has Pad and Edit. Screens comes first.
+LEFT and RIGHT browse adjacent pages without wrapping. Work modes keep navigation on the action pages.
+Physical controller and terminal checks remain open in [Live checks, change 216](LIVE-CHECKS.md#216-controller-pages-and-direct-targets).
+
+P1 names the result: no for a question, close for Help or a list, cancel for a pending operation.
+It says mark off, place off or erase off in a work mode. It says screens on an action page.
+
+On Screens, P1 is empty. P2 and P3 keep Undo and Redo. P4 accepts only when the operation needs it.
+
+A copy, swap, file, recorded take or To pads operation shows target pads 5 to 16 above the control row.
+These command-layer pads place the item without sound. LEFT and RIGHT change the target bank.
+
+Pads 1 to 4 need the playing layer. To pads places all slices from one hit.
+P4 By hand opens a manual plan, and P4 Apply accepts it. There is no Menu cell.
+
+Mark pads, Place hits and Erase hits keep their action page and show the bank above the cells.
+Their active cell is white with on. Unavailable cells are grey and name the way out.
+Ending a work mode keeps its edits.
+
+Panic uses two STOP presses while the panel shows (141).
+In Chop, the first STOP ends the active preview and the pattern continues (205). Two new presses run Panic.
+PAD BANK sends no unsolicited MIDI message. On the supported USB SMC-PAD, F12 MIDI uses a read-only status query to read the hold.
+
+With the hold off, the first layer 2 hit with a factory panel binding reveals a hidden panel without an action.
+Later hits run cells. An explicit owner binding can replace a cell outside a question.
+On an idle work screen, PAD BANK with P4 opens MIDI recovery before the owner binding (183).
+
+P1 declines a visible question and P4 accepts it on the first hit. This works without a hold, from either device layer.
+PLAY and STOP never answer a question. With the hold off, a layer 1 hit hides the panel.
+
+The screen title stays when the menu opens. The header names all available pages, with brackets around the current page.
+Entering or leaving the panel never stops the music. Knob bank 1 controls the screen.
+Bank 2 has only master on knob 8. Both banks work while the panel shows.
+
+**SMC-PAD layout (change 216).** Knob 1 selects an item. Knobs 2 to 7 change values on the current screen.
+The Edit page selects pad parameter pages without opening the keyboard pad edit mode.
+
+Chop keeps one page. P9 Cursor step replaces Prev slice. Knob 1 or P10 Next slice selects a slice.
+Auto cut selects By hits or Equal. Knob 7 changes the amount for the selected method.
+
+Pattern keeps one page, with Place hits, Erase hits, Pads are, Next hit, Metro and Empty rows.
+Pattern knobs 3 to 7 keep bars, tempo, view grid, recording quantize and strength.
+RECORD tap records the pattern. PLAY hold toggles the metronome. Keyboard controls stay.
+
+Knob 8 changes master volume in both knob banks. Each knob detent is one step.
 The knob strip shows both banks in physical order and marks the last knob input.
-Tempo has a knob on the Pattern transport page. The A1 actions have Tap Tempo.
-Change 127 puts Help in the screens view. The P numbers are the numbers printed
-on the device. Change 134 places items with pad hits on the playing layer, on all 16 pads.
-During slice placement, P1 cancels, P4 applies and P3 redoes. LEFT opens Screens without changing targets. P1 closes that menu before canceling the plan.
+The [layout plan](plans/PANEL-LAYOUT.md) gives all cells and press counts.
+
 With an SMC-PAD connection, the screen names pads by the device numbers and page rows by
 their knobs. After an SMC-PAD input, hints name SMC-PAD controls, and a mode line shows the
 next step and the cancel control.

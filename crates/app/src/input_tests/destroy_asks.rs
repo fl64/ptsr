@@ -63,7 +63,8 @@ fn markers(drive: &Drive) -> Vec<usize> {
 #[test]
 fn equal_parts_asks_before_it_replaces_hand_cuts() {
     let mut drive = hand_cuts(tone(), 4);
-    press(&mut drive, panel::View::Chop, "equal parts");
+    drive.app.chop.as_mut().unwrap().auto_equal = true;
+    press(&mut drive, panel::View::Chop, "auto cut");
     assert_eq!(
         question(&drive),
         "Replace 4 hand cuts with 2 equal parts? P2 undo brings them back."
@@ -89,7 +90,8 @@ fn equal_parts_asks_before_it_replaces_hand_cuts() {
 fn equal_parts_over_hand_cuts_asks() {
     let mut drive = hand_cuts(tone(), 1);
     let cuts = markers(&drive);
-    press(&mut drive, panel::View::Chop, "equal parts");
+    drive.app.chop.as_mut().unwrap().auto_equal = true;
+    press(&mut drive, panel::View::Chop, "auto cut");
     answer(&mut drive, false);
     assert!(drive.app.ask.is_none());
     assert_eq!(markers(&drive), cuts, "the hand cut stays");
@@ -100,7 +102,7 @@ fn equal_parts_over_hand_cuts_asks() {
 fn cut_by_hits_replaces_program_cuts_without_a_question() {
     let mut drive = hold_drive();
     drive.prepare_chop(hits(), 4);
-    press(&mut drive, panel::View::Chop, "cut by hits");
+    press(&mut drive, panel::View::Chop, "auto cut");
     assert!(drive.app.ask.is_none(), "no question");
     assert!(drive.last_notice().text.starts_with("by hits at -6 dB"));
 }
@@ -124,7 +126,7 @@ fn by_hits_over_hand_cuts_asks() {
 fn by_hits_names_the_smc_pad_undo() {
     let mut drive = hold_drive();
     drive.prepare_chop(hits(), 5);
-    press(&mut drive, panel::View::Chop, "cut by hits");
+    press(&mut drive, panel::View::Chop, "auto cut");
     hold(&mut drive, false);
     assert!(
         drive
@@ -156,24 +158,20 @@ fn destructive_cells_are_orange() {
     drive.prepare_chop(padded(), 4);
     hold(&mut drive, true);
     let panel = drive.app.panel_snapshot().unwrap();
-    for label in [
-        "equal parts",
-        "cut by hits",
-        "fewer hits",
-        "clear cuts",
-        "trim silence",
-    ] {
-        let at = usize::from(slot_of(panel::View::Chop, label) - 1);
-        assert!(panel.warn[at], "{label} is orange");
+    assert!(panel.warn[usize::from(slot_of(panel::View::Chop, "clear cuts") - 1)]);
+    for label in ["auto cut", "trim silence", "join left", "join right"] {
+        assert!(
+            !panel.warn[usize::from(slot_of(panel::View::Chop, label) - 1)],
+            "{label}"
+        );
     }
-    panel_page(&mut drive, 2);
     let panel = drive.app.panel_snapshot().unwrap();
     assert!(!panel.warn[usize::from(slot_of(panel::View::ChopEdit, "cut here") - 1)]);
     hold(&mut drive, false);
     drive.app.goto(Screen::Pads);
     drive.frame();
     hold(&mut drive, true);
-    panel_page(&mut drive, 3);
+    panel_page(&mut drive, 1);
     let panel = drive.app.panel_snapshot().unwrap();
     assert!(panel.warn[usize::from(slot_of(panel::View::Pads, "clear pad") - 1)]);
 }
@@ -278,7 +276,7 @@ fn fewer_hits_from_chop() {
     drive.prepare_chop(hits(), 1);
     drive.app.chop.as_mut().unwrap().set_threshold(0.5);
     let before = drive.app.chop.as_ref().unwrap().slices().len();
-    press(&mut drive, panel::View::Chop, "fewer hits");
+    turn(&mut drive, 36, 63);
     let chop = drive.app.chop.as_ref().unwrap();
     assert_eq!(chop.threshold_db, -18.0);
     assert!(chop.slices().len() <= before, "fewer slices");
@@ -291,9 +289,11 @@ fn fewer_hits_at_6_db_is_grey() {
     drive.prepare_chop(hits(), 1);
     drive.tap(KeyCode::Char('h'), M::NONE);
     hold(&mut drive, true);
-    let at = usize::from(slot_of(panel::View::Chop, "fewer hits") - 1);
-    assert!(drive.app.panel_snapshot().unwrap().dim[at]);
-    labelled_press(&mut drive, panel::View::Chop, "fewer hits");
+    let cuts = markers(&drive);
+    turn(&mut drive, 36, 63);
+    assert_eq!(drive.app.chop.as_ref().unwrap().threshold_db, -6.0);
+    assert_eq!(markers(&drive), cuts);
+    drive.tap(KeyCode::Char('H'), M::SHIFT);
     assert_eq!(drive.last_notice().text, "by hits stays at -6 dB");
 }
 
@@ -302,7 +302,7 @@ fn fewer_hits_at_6_db_is_grey() {
 fn undo_after_cut_by_hits_names_the_old_slices() {
     let mut drive = hold_drive();
     drive.prepare_chop(hits(), 5);
-    press(&mut drive, panel::View::Chop, "cut by hits");
+    press(&mut drive, panel::View::Chop, "auto cut");
     let now = drive.app.chop.as_ref().unwrap().slices().len();
     assert_ne!(now, 5);
     cell(&mut drive, panel_note(14));

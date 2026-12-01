@@ -4367,7 +4367,7 @@ mod tests {
         let tui::ControllerBody::Drawing { rows, .. } = view.body else {
             panic!("SMC-PAD drawing missing");
         };
-        assert_eq!(rows[6][5].as_ref().unwrap().label, "[pitch gate]");
+        assert_eq!(rows[6][5].as_ref().unwrap().label, "[mark all 16]");
         assert_eq!(rows[7][6].as_ref().unwrap().label, "[redo]");
         assert!(rows[7][6].as_ref().unwrap().free);
         assert!(rows[7][7].as_ref().unwrap().free);
@@ -4386,20 +4386,16 @@ mod tests {
             Arc::new(Shared::default()),
         );
         let start = Instant::now();
-        // Reveal, browse to Organize, mark the bank, take the source and hit target P8.
+        // Reveal, press Clear twice, then answer Yes. Clear cannot answer its question.
         let messages = [
             [0x99, 64, 100],
             [0x89, 64, 0],
-            [0xB0, 26, 127],
-            [0xB0, 26, 0],
-            [0xB0, 26, 127],
-            [0xB0, 26, 0],
-            [0x99, 65, 100],
-            [0x89, 65, 0],
-            [0x99, 61, 100],
-            [0x89, 61, 0],
-            [0x99, 47, 100],
-            [0x89, 47, 0],
+            [0x99, 59, 100],
+            [0x89, 59, 0],
+            [0x99, 59, 100],
+            [0x89, 59, 0],
+            [0x99, 55, 100],
+            [0x89, 55, 0],
         ];
         for (step, message) in messages.iter().enumerate() {
             midi.recorded_bytes_at(
@@ -4423,7 +4419,7 @@ mod tests {
             app.pads.file[1].as_deref(),
             Some(std::path::Path::new("second.wav"))
         );
-        assert!(!app.panel.visible(), "the target hit hides the panel");
+        assert!(app.panel.visible(), "the answer keeps the command panel");
         drop(midi);
         worker.join().unwrap();
     }

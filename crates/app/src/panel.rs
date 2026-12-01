@@ -8,7 +8,10 @@ use ratatui::text::Line;
 
 use crate::{App, Screen};
 
+mod auto_cut;
 mod exit;
+mod work;
+use work::WorkMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum View {
@@ -26,16 +29,16 @@ pub(super) enum View {
 const SCREENS: [(&str, Option<Action>); 12] = [
     ("pads", Some(Action::ScreenPads)),
     ("chop", Some(Action::ScreenChop)),
-    ("patterns", Some(Action::ScreenPattern)),
+    ("pattern", Some(Action::ScreenPattern)),
     ("fx", Some(Action::ScreenFx)),
+    ("files", Some(Action::ScreenFiles)),
+    ("project", Some(Action::ProjectPick)),
+    ("save", Some(Action::SessionSave)),
+    ("", None),
     ("settings", Some(Action::ScreenSettings)),
     ("help", Some(Action::HelpToggle)),
     ("", None),
     ("exit", Some(Action::Quit)),
-    ("save", Some(Action::SessionSave)),
-    ("project", Some(Action::ProjectPick)),
-    ("files", Some(Action::ScreenFiles)),
-    ("", None),
 ];
 
 impl View {
@@ -125,11 +128,7 @@ impl Config {
                     .push(format!("{file}: {name}: invalid page"));
                 continue;
             };
-            let last = if matches!(view, View::Pattern | View::Pads) {
-                2
-            } else {
-                1
-            };
+            let last = if view == View::Pads { 2 } else { 1 };
             if page > last {
                 config.warnings.push(format!(
                     "{file}: {name} page {page}: last action page is {last}"
@@ -232,20 +231,6 @@ pub(super) enum Target {
     Assign,
 }
 
-impl Target {
-    fn title(self, hold: bool) -> &'static str {
-        match (self, hold) {
-            (Self::Copy, true) => "COPY · release, hit a pad",
-            (Self::Swap, true) => "SWAP · release, hit a pad",
-            (Self::File, true) => "FILE · release, hit a pad",
-            (Self::Copy, false) => "COPY · pad bank 1 to place",
-            (Self::Swap, false) => "SWAP · pad bank 1 to place",
-            (Self::File, false) => "FILE · pad bank 1 to place",
-            (Self::Assign, _) => "ASSIGN · release, hit a pad",
-        }
-    }
-}
-
 pub(super) struct State {
     owner: Option<String>,
     panic_at: Option<Instant>,
@@ -254,6 +239,8 @@ pub(super) struct State {
     page: usize,
     view: Option<View>,
     pub target_menu: Option<Target>,
+    pub to_pads: bool,
+    pub placement_panel: bool,
     config: Config,
 }
 
@@ -283,6 +270,8 @@ impl Default for State {
             page: 1,
             view: None,
             target_menu: None,
+            to_pads: false,
+            placement_panel: false,
             config: Config::parse(
                 "config/panel.toml",
                 include_str!("../../../config/panel.toml"),
@@ -355,16 +344,16 @@ impl State {
         self.page
     }
 
-    fn layout_page(&self, view: View) -> usize {
-        match view {
-            View::Pattern => self.page,
-            View::Pads if self.page == 3 => 2,
-            _ => 1,
-        }
+    fn layout_page(&self, _view: View) -> usize {
+        1
     }
 
     fn active_cell(&self, view: View, cell: u8) -> Option<&Cell> {
-        self.config.at(view, self.layout_page(view), cell)
+        self.config.at(view, 1, cell).or_else(|| {
+            (view == View::PadEdit)
+                .then(|| self.config.at(View::Pads, 2, cell))
+                .flatten()
+        })
     }
 
     pub(super) fn choice(&mut self, view: View, cell: u8) -> Choice {
@@ -398,48 +387,46 @@ impl State {
             .flatten()
     }
 
+    fn action_pages(view: View) -> Vec<(View, usize, usize)> {
+        match view {
+            View::Pads => vec![
+                (View::Pads, 1, 1),
+                (View::PadEdit, 1, 2),
+                (View::Pads, 2, 2),
+            ],
+            View::PadEdit => vec![(View::PadEdit, 1, 2), (View::Pads, 2, 2)],
+            View::Chop | View::ChopEdit => vec![(View::Chop, 1, 1)],
+            _ => vec![(view, 1, 1)],
+        }
+    }
+
     pub(super) fn label_slot(&self, view: View, label: &str) -> Option<(usize, u8)> {
-        for page in 1..=2 {
+        for (source, page, shown) in Self::action_pages(view) {
             for slot in 1..=12 {
                 if self
                     .config
-                    .at(view, page, slot)
+                    .at(source, page, slot)
                     .is_some_and(|c| c.label == label)
                     || self
                         .config
-                        .display(view, page, slot)
+                        .display(source, page, slot)
                         .is_some_and(|(name, _)| name == label)
                 {
-                    return Some((
-                        if view == View::Pads && page == 2 {
-                            3
-                        } else {
-                            page
-                        },
-                        slot,
-                    ));
+                    return Some((shown, slot));
                 }
             }
         }
         None
     }
 
-    /// The action cell of `view` that runs `action`, with its label (178).
+    /// The action cell and its page, including the Edit page of Pads.
     pub(super) fn cell_for(&self, view: View, action: Action) -> Option<(usize, u8, &str)> {
-        for page in 1..=2 {
+        for (source, page, shown) in Self::action_pages(view) {
             for slot in 1..=12 {
-                if let Some(cell) = self.config.at(view, page, slot)
+                if let Some(cell) = self.config.at(source, page, slot)
                     && cell.action == action
                 {
-                    return Some((
-                        if view == View::Pads && page == 2 {
-                            3
-                        } else {
-                            page
-                        },
-                        slot,
-                        &cell.label,
-                    ));
+                    return Some((shown, slot, &cell.label));
                 }
             }
         }
@@ -448,7 +435,8 @@ impl State {
 
     pub(super) fn label(&self, view: View, cell: u8) -> Option<&str> {
         match (self.page, cell) {
-            (_, 13) => Some("close"),
+            (0, 13) => None,
+            (_, 13) => Some("screens"),
             (_, 14) => Some("undo"),
             (_, 15) => Some("redo"),
             (0, 1..=12) => Some(SCREENS[usize::from(cell - 1)].0).filter(|l| !l.is_empty()),
@@ -481,11 +469,10 @@ impl State {
     }
 
     fn last_page(&self, view: View) -> usize {
-        match view {
-            View::Pads | View::PadEdit if self.config.cells.contains_key(&(View::Pads, 2)) => 3,
-            View::Pads | View::PadEdit | View::Chop | View::ChopEdit => 2,
-            View::Pattern if self.config.cells.contains_key(&(View::Pattern, 2)) => 2,
-            _ => 1,
+        if matches!(view, View::Pads | View::PadEdit) {
+            2
+        } else {
+            1
         }
     }
 
@@ -496,11 +483,7 @@ impl State {
 
     pub(super) fn sync_view(&mut self, view: View) {
         if self.view != Some(view) && (self.view.is_some() || self.page != 0) {
-            self.page = if matches!(view, View::PadEdit | View::ChopEdit) {
-                2
-            } else {
-                1
-            };
+            self.page = if view == View::PadEdit { 2 } else { 1 };
             self.target_menu = None;
         }
         self.view = Some(view);
@@ -539,27 +522,26 @@ impl App {
     pub(super) fn move_panel_page(&mut self, steps: i32) {
         let view = self.panel_view();
         self.panel.sync_view(view);
-        if steps < 0
-            && self.panel_target() == Some(Target::Assign)
-            && self.panel.target_menu.is_none()
-        {
-            self.panel.target_menu = Some(Target::Assign);
-            self.panel.move_view(i32::MIN);
-            return;
-        }
         self.panel.move_view(steps);
+        if self.panel_work_mode().is_some() {
+            self.panel.page = self.panel.page.max(1);
+        }
     }
 
     pub(super) fn panel_action_view(&self) -> View {
         let view = self.panel_view();
         if !self.panel.visible() || self.panel.view.is_none() {
-            return view;
+            return if view == View::ChopEdit {
+                View::Chop
+            } else {
+                view
+            };
         }
         match (view, self.panel.page()) {
-            (View::Pads | View::PadEdit, 1 | 3) => View::Pads,
+            (View::Pads | View::PadEdit, 1) => View::Pads,
             (View::Pads | View::PadEdit, 2) => View::PadEdit,
             (View::Chop | View::ChopEdit, 1) => View::Chop,
-            (View::Chop | View::ChopEdit, 2) => View::ChopEdit,
+            (View::Chop | View::ChopEdit, _) => View::Chop,
             _ => view,
         }
     }
@@ -605,6 +587,10 @@ impl App {
     }
 
     pub(super) fn sync_panel_target(&mut self) {
+        if self.plan.is_none() {
+            self.panel.to_pads = false;
+            self.panel.placement_panel = false;
+        }
         if self.panel.target_menu.is_some() && self.panel.target_menu != self.panel_target() {
             self.panel.target_menu = None;
         }
@@ -618,89 +604,56 @@ impl App {
 
     fn target_snapshot(&self, target: Target) -> tui::CommandPanel {
         let overrides = self.smc_cell_overrides();
-        let selected_method = usize::from(matches!(self.plan, Some(super::chop::Plan::InOrder(_))));
         let labels = std::array::from_fn(|index| {
             if let Some(binding) = &overrides[index] {
                 return Some(binding.label.clone());
             }
-            let label = if target == Target::Assign {
+            Some(
                 match index {
-                    0 => "by hand",
-                    1 => "in order",
                     12 => "cancel",
                     13 => "undo",
                     14 => "redo",
-                    15 => "apply",
+                    15 if target == Target::Assign && self.panel.to_pads => "by hand",
+                    15 if target == Target::Assign => "apply",
                     _ => return None,
                 }
-            } else {
-                match index {
-                    12 => "cancel",
-                    13 => "undo",
-                    14 => "menu",
-                    _ => return None,
-                }
-            };
-            Some(label.into())
+                .into(),
+            )
         });
         tui::CommandPanel {
             labels,
             page: 0,
             page_count: 1,
-            view: if target == Target::Assign {
-                if selected_method == 0 {
-                    "TO PADS · by hand · hit a pad in bank 1"
-                } else {
-                    "TO PADS · in order · hit a pad in bank 1"
+            view: match target {
+                Target::Copy => "COPY · pads 1-4: playing layer",
+                Target::Swap => "SWAP · pads 1-4: playing layer",
+                Target::File => "FILE · pads 1-4: playing layer",
+                Target::Assign if self.panel.to_pads => "TO PADS · pads 1-4: playing layer",
+                Target::Assign if matches!(self.plan, Some(crate::chop::Plan::InOrder(_))) => {
+                    "TO PADS · in order · pads 1-4: playing layer"
                 }
-            } else {
-                target.title(self.smc_panel_hold_available())
+                Target::Assign => "TO PADS · by hand · pads 1-4: playing layer",
             },
             target: true,
             flash: self.panel_flash(),
-            dim: std::array::from_fn(|index| {
-                if let Some(binding) = &overrides[index] {
-                    return binding.action.is_some_and(|action| {
-                        super::chop::assign_deaf(&action) && self.plan.is_some()
-                            || self.grey(self.panel_view(), action).is_some()
-                    });
+            pad_rows: Some(self.panel_pad_rows(false)),
+            knob_page: None,
+            dim: std::array::from_fn(|index| match index {
+                13 => self.grey(self.panel_view(), Action::Undo).is_some(),
+                14 => self.grey(self.panel_view(), Action::Redo).is_some(),
+                15 => {
+                    target == Target::Assign
+                        && !self.panel.to_pads
+                        && self.plan_apply_refusal().is_some()
                 }
-                match index {
-                    13 => self.grey(self.panel_view(), Action::Undo).is_some(),
-                    14 if target == Target::Assign => {
-                        self.grey(self.panel_view(), Action::Redo).is_some()
-                    }
-                    15 => target == Target::Assign && self.plan_apply_refusal().is_some(),
-                    _ => false,
-                }
+                _ => overrides[index]
+                    .as_ref()
+                    .and_then(|b| b.action)
+                    .is_some_and(|action| self.grey(self.panel_view(), action).is_some()),
             }),
-            warn: std::array::from_fn(|index| {
-                if let Some(binding) = &overrides[index] {
-                    return binding
-                        .action
-                        .is_some_and(|action| Self::warns(self.panel_view(), action));
-                }
-                target == Target::Assign
-                    && index < 2
-                    && index != selected_method
-                    && self.placed_slices() > 0
-            }),
-            current: std::array::from_fn(|index| {
-                overrides[index].is_none()
-                    && target == Target::Assign
-                    && index < 2
-                    && index == selected_method
-            }),
-            states: std::array::from_fn(|index| {
-                if let Some(binding) = &overrides[index] {
-                    return binding
-                        .action
-                        .and_then(|action| self.cell_state(action))
-                        .map(str::to_owned);
-                }
-                (target == Target::Assign && index < 2 && index == selected_method)
-                    .then(|| "selected".to_owned())
-            }),
+            warn: [false; 16],
+            current: [false; 16],
+            states: std::array::from_fn(|_| None),
         }
     }
 
@@ -761,6 +714,8 @@ impl App {
             view,
             target: true,
             flash: self.panel_flash(),
+            pad_rows: None,
+            knob_page: None,
             dim: std::array::from_fn(|index| {
                 index == 15
                     && self.help_overlay.controller.editor.is_some()
@@ -812,6 +767,8 @@ impl App {
                     view: "QUESTION",
                     target: true,
                     flash: self.panel_flash(),
+                    pad_rows: None,
+                    knob_page: None,
                     dim: [false; 16],
                     warn: [false; 16],
                     current: [false; 16],
@@ -832,6 +789,7 @@ impl App {
                     || match index {
                         13 => Some(Action::Undo),
                         14 => Some(Action::Redo),
+                        index if self.panel.page() == 0 && index < 12 => SCREENS[index].1,
                         _ => self.panel.action(view, u8::try_from(index + 1).unwrap()),
                     },
                     |binding| binding.action,
@@ -842,18 +800,20 @@ impl App {
                     return Some(owner.label.clone());
                 }
                 if index == 12 {
-                    return Some(
-                        if target.is_some() {
-                            "close"
-                        } else {
-                            self.panel_exit_label()
-                        }
-                        .into(),
-                    );
+                    return (self.panel.page() != 0 || self.panel_work_mode().is_some())
+                        .then(|| self.panel_exit_label().into());
                 }
                 let cell = u8::try_from(index + 1).unwrap();
-                if self.assign_order_cell(cell) {
-                    return Some(self.assign_method().into());
+                if action_at(index) == Some(Action::PadClear)
+                    && self.panel_work_mode() == Some(WorkMode::Mark)
+                {
+                    let count = self
+                        .pads
+                        .marked
+                        .iter()
+                        .filter(|&&abs| self.pads.file[abs].is_some())
+                        .count();
+                    return Some(format!("clear {count} pads"));
                 }
                 // the pads toggle names what the press does now (138)
                 match self.panel.label(view, cell) {
@@ -864,9 +824,6 @@ impl App {
             let name = match view {
                 View::Pads => "PADS",
                 View::PadEdit => "PAD EDIT",
-                View::Pattern if !self.panel.config.cells.contains_key(&(View::Pattern, 2)) => {
-                    "Actions"
-                }
                 View::Pattern => "PATTERN",
                 View::Files => "FILES",
                 View::Chop => "CHOP",
@@ -878,7 +835,7 @@ impl App {
                 labels,
                 page: if self.panel.view.is_none()
                     && self.panel.page() != 0
-                    && matches!(view, View::PadEdit | View::ChopEdit)
+                    && view == View::PadEdit
                 {
                     2
                 } else {
@@ -888,6 +845,8 @@ impl App {
                 page_count: self.panel.last_page(view) + 1,
                 target: false,
                 flash: self.panel_flash(),
+                pad_rows: self.panel_work_mode().map(|_| self.panel_pad_rows(true)),
+                knob_page: (view == View::PadEdit).then(|| self.pads.page().0),
                 dim: std::array::from_fn(|index| {
                     action_at(index).is_some_and(|action| self.grey(view, action).is_some())
                         || (overrides[index].is_none()
@@ -902,11 +861,27 @@ impl App {
                         || action_at(index).is_some_and(|action| Self::warns(view, action))
                 }),
                 current: std::array::from_fn(|index| {
-                    view == View::PadEdit
-                        && action_at(index)
-                            == u8::try_from(self.pads.page_index())
-                                .ok()
-                                .map(Action::PadPage)
+                    (self.panel.page() == 0
+                        && action_at(index).is_some_and(|a| match a {
+                            Action::ScreenPads => {
+                                self.screen == Screen::Pads && !self.pattern_view.overview
+                            }
+                            Action::ScreenPattern => self.pattern_view.overview,
+                            Action::ScreenChop => self.screen == Screen::Chop,
+                            Action::ScreenFiles => self.screen == Screen::Files,
+                            Action::ScreenFx => self.screen == Screen::Fx,
+                            Action::ScreenSettings => self.screen == Screen::Settings,
+                            _ => false,
+                        }))
+                        || (self.panel.page() != 0
+                            && ((view == View::PadEdit
+                                && action_at(index)
+                                    == u8::try_from(self.pads.page_index())
+                                        .ok()
+                                        .map(Action::PadPage))
+                                || self
+                                    .panel_work_mode()
+                                    .is_some_and(|mode| action_at(index) == Some(mode.action()))))
                 }),
                 states: std::array::from_fn(|index| {
                     let cell = u8::try_from(index + 1).unwrap();
@@ -915,14 +890,8 @@ impl App {
                     {
                         return Some(display.value().to_owned());
                     }
-                    if self.screen == Screen::Pads
-                        && action_at(index) == Some(Action::ChopNormalize)
-                    {
-                        let count = self.normalization_pads().len();
-                        return Some(format!(
-                            "{count} {}",
-                            if count == 1 { "pad" } else { "pads" }
-                        ));
+                    if action_at(index) == Some(Action::ChopAutoCut) {
+                        return self.auto_cut_state();
                     }
                     action_at(index)
                         .and_then(|action| self.cell_state(action))
@@ -963,134 +932,77 @@ mod tests {
     fn shipped_labels_fit_the_panel_glossary() {
         // One meaning per label (134); plain two-word action labels (138).
         let allowed = [
-            "listen",
-            "patterns",
-            "settings",
+            "pads",
+            "chop",
+            "pattern",
+            "fx",
+            "files",
             "project",
+            "save",
+            "settings",
+            "help",
+            "exit",
+            "chop pad",
             "rec mic",
             "rec output",
-            "pad grid",
-            "wave view",
-            "pin wave",
+            "play mode",
+            "pitch gate",
+            "copy pad",
+            "swap pads",
+            "mark pads",
+            "mark all 16",
+            "clear pad",
             "tone",
             "sound",
-            "peak -1 dB",
             "envelope",
             "filter",
             "pad fx",
             "source",
-            "clear pat.",
-            "step edit",
-            "loop",
-            "trim start",
-            "trim end",
-            "reset trim",
-            "clear cuts",
-            "selected row",
-            "A1",
-            "pattern",
-            "A1 setup",
-            "rows",
-            "metro",
-            "count-in",
-            "grid -",
-            "grid +",
-            "clear",
-            "record",
-            "step",
-            "erase",
-            "tap",
-            "pin sample",
-            "strip view",
-            "apply",
-            "back",
-            "by hand",
-            "cancel",
-            "chop",
-            "chop file",
-            "chop pad",
-            "choose",
-            "clear",
-            "clear A1",
-            "clear pad",
-            "close",
-            "copy pad",
-            "cursor step",
-            "cut by hits",
-            "cut here",
-            "down",
-            "edit pad",
-            "edit slice",
-            "edit steps",
-            "enter",
-            "env page",
-            "prev slice",
-            "next slice",
-            "equal parts",
-            "erase hits",
-            "exit",
-            "fewer hits",
-            "files",
-            "filter page",
-            "fill pads",
-            "fx",
-            "fx page",
+            "peak -1 dB",
+            "pad grid",
+            "wave / rhythm",
+            "pin wave",
+            "auto cut",
+            "trim silence",
             "hear as pad",
-            "help",
-            "hide empty",
-            "hide pads",
-            "in order",
+            "clear cuts",
+            "cursor step",
+            "next slice",
+            "play range",
+            "loop",
+            "cut here",
             "join left",
             "join right",
-            "listen file",
-            "load to pad",
-            "loop play",
-            "mark bank",
-            "mark pad",
-            "menu",
-            "mixer",
-            "mute return",
-            "new project",
+            "to pads",
+            "metro",
+            "pads are",
             "next hit",
-            "steps / sounds",
-            "no",
-            "norm",
-            "open",
-            "pad",
-            "pads",
-            "parent",
-            "pitch gate",
-            "play mode",
-            "play range",
-            "prev hit",
-            "put on pads",
-            "record A1",
-            "record output",
-            "redo",
-            "remove all cuts",
-            "reset pad",
-            "retry save",
-            "row +",
-            "row -",
-            "save",
-            "setup",
-            "show pads",
-            "sound page",
-            "source page",
+            "empty rows",
+            "place hits",
+            "erase hits",
+            "clear pattern",
+            "folder up",
+            "open folder",
             "star folder",
-            "steps finer",
-            "steps wider",
-            "swap pads",
-            "tab",
+            "listen",
+            "load to pad",
             "take file",
-            "tap tempo",
-            "target",
-            "tone page",
-            "trim silence",
+            "chop file",
+            "prev slot",
+            "next slot",
+            "mute return",
+            "prev tab",
+            "next tab",
+            "choose",
+            "screens",
             "undo",
-            "up",
-            "used",
-            "yes",
+            "redo",
+            "cancel",
+            "by hand",
+            "apply",
+            "mark off",
+            "place off",
+            "erase off",
         ];
         let check = |label: &str| {
             assert!(label_fits(label) && allowed.contains(&label), "{label}");
@@ -1130,14 +1042,11 @@ mod tests {
         assert!(config.warnings.is_empty(), "{:?}", config.warnings);
         let guide = include_str!("../../../docs/plans/PANEL-LAYOUT.md");
         let pages = [
-            ("Pads: Play", View::Pads, 1),
+            ("Pads: Pad", View::Pads, 1),
             ("Pads: Edit", View::PadEdit, 1),
-            ("Pads: Organize", View::Pads, 2),
             ("Files", View::Files, 1),
-            ("Patterns: Record", View::Pattern, 1),
-            ("Patterns: Steps", View::Pattern, 2),
-            ("Chop: Sample", View::Chop, 1),
-            ("Chop: Slice", View::ChopEdit, 1),
+            ("Pattern", View::Pattern, 1),
+            ("Chop", View::Chop, 1),
             ("FX", View::Fx, 1),
             ("Settings", View::Settings, 1),
         ];
@@ -1151,7 +1060,7 @@ mod tests {
                 .map(
                     |label| match label.trim_matches('`').to_lowercase().as_str() {
                         "—" => String::new(),
-                        "peak -1 db" => "peak -1 dB".into(),
+                        "peak −1 db" | "peak -1 db" => "peak -1 dB".into(),
                         "metronome" => "metro".into(),
                         "wave/rhythm" => "wave view".into(),
                         "steps/sounds" => "steps / sounds".into(),
@@ -1233,8 +1142,8 @@ mod tests {
                 checked += 1;
             }
         }
-        // The grid pair is the one shipped action pair (177).
-        assert_eq!(checked, 1);
+        // The grid amount uses knob 5. No factory cell pair remains.
+        assert_eq!(checked, 0);
         assert!(adjacent(7, 8), "No and Yes");
         assert!(adjacent(14, 15), "Undo and Redo");
         assert!(!adjacent(4, 5), "split row");
@@ -1247,13 +1156,14 @@ mod tests {
         let mut panel = State::default();
         panel.press("SMC-PAD-Master A", 8);
         assert_eq!(panel.page(), 1);
-        assert_eq!(panel.label(View::Pads, 9), Some("play mode"));
+        assert_eq!(panel.label(View::Pads, 5), Some("play mode"));
         panel.move_view(-1);
         assert_eq!(panel.page(), 0);
         assert_eq!(panel.label(View::Pads, 1), Some("pads"));
         for view in [View::Pads, View::Files] {
             panel.sync_view(view);
-            for (cell, label) in [(13, "close"), (14, "undo"), (15, "redo")] {
+            panel.first_actions();
+            for (cell, label) in [(13, "screens"), (14, "undo"), (15, "redo")] {
                 assert_eq!(panel.label(view, cell), Some(label));
             }
             assert_eq!(panel.label(view, 16), None, "no cell shows Panic");
@@ -1272,10 +1182,10 @@ mod tests {
             panel.move_view(steps);
             assert_eq!(panel.page(), page, "after {steps}");
         }
-        assert_eq!(panel.label(View::Pads, 9), Some("play mode"));
+        assert_eq!(panel.label(View::Pads, 5), Some("play mode"));
         panel.move_view(-1);
-        assert_eq!(panel.label(View::Pads, 8), Some("exit"));
-        assert_eq!(panel.choice(View::Pads, 8), Choice::Exit);
+        assert_eq!(panel.label(View::Pads, 12), Some("exit"));
+        assert_eq!(panel.choice(View::Pads, 12), Choice::Exit);
     }
 
     #[test]

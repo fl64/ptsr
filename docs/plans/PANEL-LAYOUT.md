@@ -1,60 +1,86 @@
 # Command panel layout
 
-This plan describes the proposed factory layout. The active OpenSpec change contains the requirements.
+This plan describes the factory layout of change 216. The requirements are in the active OpenSpec change. The owner accepted this layout in a clickable mockup on 2026-11-30. The physical walk is still open.
+
+## Rules
+
+1. Knobs change amounts. Cells select modes and start actions. A cell does not repeat a knob or a button tap. A cell can repeat a button hold, because the screen does not show a hold.
+2. Device pad 1 goes up one level. Its label names the result: `no`, `close`, `cancel`, `mark off`, `place off`, `erase off` or `screens`. `cancel` appears only when the press discards a pending operation.
+3. Changes apply at once. There is no save step. To leave a mode keeps the changes. P2 undo brings the old state back.
+4. A one-hit operation shows the pads. Device pads 5 to 16 take the hit with the panel open. The hit ends the operation and the panel returns.
+5. A work mode keeps the page. Its cell is white with `on`. A cell that cannot act in the mode is grey. The pads of the bank stay in view above the cells.
+6. Each screen has one action page. Only Pads has a second page. LEFT and RIGHT move what the panel area shows: panel pages or pad banks.
+7. One row holds the cells of one task. A cell that removes work is last in its row and orange. Its label names the object: `clear 12 pads`.
+8. A grey cell says why and what to do first. An empty cell does nothing.
 
 ## Pages
 
-Read each row from left to right in the order printed on the controller. An empty cell has no label. The panel has four pad rows at both 80×26 and 120×40. Each group has one purpose. The grid needs no group caption, extra divider or footer legend. The header shows all available pages in navigation order. It uses brackets for the current page. Screens keeps its magenta header. Text and symbols identify recording, selection and replacement in monochrome.
+Read each row from left to right in the order printed on the controller. A dash is an empty cell. The bottom row is `P1 · undo · redo · P4` on every page.
 
-| Page or mode | P13–P16 | P9–P12 | P5–P8 | P1–P4 |
-| --- | --- | --- | --- | --- |
-| Chop: Sample | By hand · In order · — · — | Trim start · Trim end · Reset trim · Trim silence | Cut by hits · Fewer hits · Equal parts · Clear cuts | Close · Undo · Redo · — |
-| Chop: Slice | Prev slice · Next slice · Cursor step · — | Play range · Loop · Hear as pad · — | Cut here · Join left · Join right · — | Close · Undo · Redo · — |
-| Screens | Pads · Chop · Patterns · FX | Settings · Help · — · Exit | Save · Project · Files · — | Close · Undo · Redo · — |
-| Pads: Play | — · — · Rec mic · Rec output | Pad grid · Wave view · Pin wave · — | Play mode · Pitch gate · — · — | Close · Undo · Redo · — |
-| Pads: Edit | Tone · Sound · Peak -1 dB · — | Envelope · Filter · Pad FX · — | Source · Chop pad · — · — | Close · Undo · Redo · — |
-| Pads: Organize | Mark pad · Mark bank · — · — | Copy pad · Swap pads · — · — | — · — · — · Clear pad | Close · Undo · Redo · — |
-| Files | Star folder · — · — · — | Load to pad · Take file · — · — | Listen · Chop file · — · — | Close · Undo · Redo · — |
-| Patterns: Record | — · — · — · Clear pat. | Tap tempo · Metronome · — · — | Record · `Erase hits` · — · — | Close · Undo · Redo · — |
-| Patterns: Steps | — · — · — · Next hit | Grid - · Grid + · Rows · — | Step edit · Steps/sounds · — · — | Close · Undo · Redo · — |
-| FX | Mute return · — · — · — | — · — · — · — | — · — · — · — | Close · Undo · Redo · — |
-| Settings | — · — · — · — | — · — · — · — | Selected row · — · — · — | Close · Undo · Redo · — |
-| Help | — · — · — · — | — · — · — · — | Up · Down · — · — | Close · — · — · — |
+| Page | P13–P16 | P9–P12 | P5–P8 |
+| --- | --- | --- | --- |
+| Screens | pads · chop · pattern · fx | files · project · save · — | settings · help · — · exit |
+| Pads: Pad | chop pad · — · rec mic · rec output | play mode · pitch gate · copy pad · swap pads | mark pads · mark all 16 · — · clear pad |
+| Pads: Edit | tone · sound · envelope · filter | pad fx · source · peak −1 dB · — | pad grid · wave / rhythm · pin wave · — |
+| Chop | auto cut · trim silence · hear as pad · clear cuts | cursor step · next slice · play range · loop | cut here · join left · join right · to pads |
+| Pattern | metro · — · — · — | pads are · next hit · empty rows · — | place hits · `erase hits` · — · clear pattern |
+| Files | folder up · open folder · star folder · — | listen · — · — · — | load to pad · take file · chop file · — |
+| FX | prev slot · next slot · — · — | — · — · — · — | mute return · — · — · — |
+| Settings | prev tab · next tab · — · — | — · — · — · — | choose · — · — · — |
 
-## Modes
+The rows of Chop are the whole sample, listening, and the selected slice. The rows of the Pad page are the sound source, the selected pad, and several pads.
+The owner chose `cursor step` instead of `prev slice` on P9. Select a slice with knob 1 or `next slice`.
 
-A mode appears only after the player starts an operation. LEFT and RIGHT on an ordinary page do not open modes.
+## Operations and modes
 
-| Page or mode | P13–P16 | P9–P12 | P5–P8 | P1–P4 |
-| --- | --- | --- | --- | --- |
-| To pads | By hand · In order · — · — | — · — · — · — | — · — · — · — | Cancel · Undo · Redo · Apply |
-| Select a pad | — · — · — · — | — · — · — · — | — · — · — · — | Cancel · Undo · Menu · — |
-| List | — · — · — · — | — · — · — · — | — · — · — · — | Close · — · — · Open / Pick |
-| Question | — · — · — · — | — · — · — · — | — · — · — · — | No / Close · — · — · Yes / Retry |
-| Learn | — · — · — · — | — · — · — · — | — · — · — · — | Cancel · — · — · — |
-| SMC map | — · — · — · — | — · — · — · — | Choose · `Remove` · — · — | Close / Cancel · — · — · Confirm |
-| Text input | — · — · — · — | — · — · — · — | — · — · — · — | Cancel · — · — · — |
+| State | Panel area with the panel open | P1 | P4 |
+| --- | --- | --- | --- |
+| Copy, swap, file or take in hand | Pads of rows 2 to 4, which take the hit | cancel | — |
+| `to pads` before the first hit | Pads of rows 2 to 4. One hit places all slices in order | cancel | by hand |
+| `to pads` by hand | Pads of rows 2 to 4. Each hit takes the next slice | cancel | apply |
+| `mark pads` | Pads above the Pad or Edit page | mark off | — |
+| `place hits` | Steps above the Pattern page | place off | — |
+| `erase hits` | Pads above the Pattern page | `erase off` | — |
+| Question | Only the answers | no | yes |
+| Help | P5 up · P6 down, LEFT and RIGHT for tabs | close | — |
+| Project or folder list | Knob 1 moves | close | open |
 
-## What P1 does
+Learning, the SMC-PAD map editor, text entry and the recovery entry keep their current cells.
 
-- Use **Close** to dismiss the panel, Help, a list or the current editor.
-- Use **Cancel** when one press drops a target, cancels a count-in, or abandons a pending operation. Before a change of mode, read the next action on P1.
-- Use **No** when P4 accepts a question. For a save error, show the available recovery actions by name.
-- With Help over a placement plan, P1 closes Help first. The plan stays active. The next P1 on the plan cancels it. P2 restores a completed edit through Undo when applicable.
+## Routes
 
-¹ P4 creates a project when the list is empty. It selects a folder in the path list.
+The counts start with the panel open on the first page of the screen. A knob turn counts as zero.
 
-## Working routes
+| Task | Route | Presses |
+| --- | --- | --- |
+| Change the play mode of all pads of a bank | `mark all 16` → `play mode` → `mark off` | 3 |
+| Change three pads | `mark pads` → PAD BANK → three hits → PAD BANK → `play mode` → `mark off` | 8 |
+| Copy a pad to a pad of rows 2 to 4 | `copy pad` → hit | 2 |
+| Copy a pad to a pad of the bottom row | `copy pad` → PAD BANK → hit | 3 |
+| Cut a break and put it on pads | knob 7 → `to pads` → hit | 2 |
+| Put three slices on pads by hand | `to pads` → P4 `by hand` → three hits → P4 `apply` | 6 |
+| Change the cut method | `auto cut` | 1 |
+| Load a file from a folder | `open folder` → knob 1 → `load to pad` | 2 |
+| Change the filter of all pads of a bank | `mark all 16` → RIGHT → `filter` → knobs → `mark off` | 4 |
+| Place four kicks | `place hits` → PAD BANK → four hits → PAD BANK → `place off` | 8 |
+| Open another screen | `screens` → screen cell | 2 |
 
-- In Chop, Sample acts on the whole recording. P9–P12 set or reset the trim. P5–P8 detect hits, adjust detection, cut equal parts or clear cuts. P13 or P14 starts placement by hand or in order.
-- Slice acts on the selected piece. P9–P11 control the play range, loop and preview sound. P5–P7 cut or join. Knobs 3 and 4 move the slice bounds. On a keyboard, use Ctrl+Left/Right and Alt+Left/Right. Switching between pages keeps the playing loop.
-- With Preset 3, press PAD BANK to leave the command layer. Hit a target pad. Press PAD BANK again for Apply or Cancel. An occupied target shows its old sound before replacement. Closing Help or switching the layer keeps the plan.
-- During placement, LEFT opens Screens. P1 or Esc returns to To pads without changing targets. P3 runs Redo directly. With Help above that menu, close Help before closing the menu. With the panel closed, LEFT and RIGHT change the target bank.
-- Outside placement, the Chop playing layer shows and plays slices. Saved assignments do not change their order. A later slice page changes the available slices. The project bank stays put. The recording boundary on entry to Chop belongs to change 214.
-- On Pads, microphone and output recording are neighbors. The view controls sit together. Edit groups pitch and level, effects and envelopes, then sample source. Peak adjustment names the number of linked pads before it changes their gain. It keeps their volume controls and the source file intact.
-- Files shows the destination for immediate loading. Taking a file allows a later target selection. FX identifies the selected shared return. Settings names the action of the current row. Help uses the same scrolling controls on all four tabs.
-- Patterns separates record controls from step entry. The fixed count-in appears next to the recording status. Knobs keep their time, row, bar, tempo, grid, quantize, strength and master roles.
+## What left the panel
 
-## Compatibility
+| Cell | Control now |
+| --- | --- |
+| cut by hits, fewer hits, equal parts | `auto cut` and knob 7 |
+| trim start, trim end, reset trim | Knobs 5 and 6 |
+| grid −, grid + | Knob 5 on Pattern |
+| tap | Knob 4 on Pattern, Alt+B |
+| record | RECORD |
+| count-in | The recording status line |
+| edit pad | RIGHT to the Edit page |
+| put on pads, fill pads, the method cell | `to pads`, then P4 `by hand` for a plan by hand |
+| edit slice, norm | Keyboard. `peak −1 dB` is on the Edit page of Pads |
+| prev slice | Knob 1. `next slice` stays on P10 |
+| mixer | No screen exists |
 
-The tables describe the factory map. Preserve custom bindings. Show the action that the current mapping will actually run. Dim peak adjustment when no matching pad exists. Test keyboard and raw MIDI routes with the real controller profile.
+## Open points
+
+See the open questions in the design of change 216. A keyboard map that mirrors the panel is a separate change.

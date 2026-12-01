@@ -5,6 +5,8 @@ use input::Action;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 enum Exit {
+    Question,
+    WorkMode,
     Help,
     Map,
     PadName,
@@ -35,7 +37,9 @@ impl App {
     }
 
     fn panel_exit(&self) -> Exit {
-        if self.help_open {
+        if self.ask.is_some() {
+            Exit::Question
+        } else if self.help_open {
             Exit::Help
         } else if self.help_overlay.controller.editor.is_some() {
             Exit::Map
@@ -58,10 +62,12 @@ impl App {
             || self.midi_run.is_some()
             || self.learning.is_some()
             || self.a1_overview_count_in()
-            || self.erase_pads
-            || self.pattern_erasing()
         {
             Exit::Cancel
+        } else if self.pattern_panel.is_some() {
+            Exit::CloseMode
+        } else if self.panel_work_mode().is_some() {
+            Exit::WorkMode
         } else if self.edit
             || self.pattern_view.edit
             || self.pattern_panel.is_some()
@@ -77,6 +83,9 @@ impl App {
 
     pub(crate) fn panel_exit_label(&self) -> &'static str {
         match self.panel_exit() {
+            Exit::Question => "no",
+            Exit::WorkMode => self.panel_work_mode().map_or("screens", |mode| mode.exit()),
+            Exit::Panel => "screens",
             Exit::Map if self.learning.is_some() || self.midi_run.is_some() => "cancel",
             Exit::Map => "close",
             Exit::PadName | Exit::Filter | Exit::Cancel => "cancel",
@@ -93,14 +102,17 @@ impl App {
             | Exit::Project
             | Exit::Path
             | Exit::TargetMenu
-            | Exit::CloseMode
-            | Exit::Panel => "close",
+            | Exit::CloseMode => "close",
         }
     }
 
     pub(crate) fn panel_back(&mut self) {
         let esc = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
         match self.panel_exit() {
+            Exit::Question => {
+                self.apply(Action::Back);
+            }
+            Exit::WorkMode => self.finish_panel_work_mode(),
             Exit::Help => self.help_open = false,
             Exit::TargetMenu => {
                 self.panel.target_menu = None;
@@ -129,7 +141,7 @@ impl App {
             Exit::Path | Exit::Cancel | Exit::CloseMode => {
                 self.apply(Action::Back);
             }
-            Exit::Panel => self.panel.hide(),
+            Exit::Panel => self.panel.move_view(i32::MIN),
         }
     }
 }

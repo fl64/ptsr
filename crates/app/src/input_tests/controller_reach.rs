@@ -50,6 +50,9 @@ mod redo;
 #[path = "layout_215.rs"]
 mod layout_215;
 
+#[path = "layout_216.rs"]
+mod layout_216;
+
 const SMC: &str = "SINCO SMC-PAD-Master 28:1";
 
 /// A verified SMC-PAD with the PAD BANK shortcut off: second-bank hits reach the panel.
@@ -171,6 +174,7 @@ fn every_current_keyboard_action_has_a_controller_route() {
         ("transport.panic", "stop", "stop.context"),
         ("metronome.toggle", "play", "play.context"),
         ("record.mic", "record", "pattern.record"),
+        ("pattern.record", "record", "pattern.record"),
     ];
     for screen in input::Screen::ALL {
         let views: &[View] = match screen {
@@ -180,7 +184,7 @@ fn every_current_keyboard_action_has_a_controller_route() {
             Screen::Fx => &[View::Fx],
             Screen::Settings => &[View::Settings],
         };
-        let pads_actions: Vec<Action> = [View::Pads, View::Pattern]
+        let pads_actions: Vec<Action> = [View::Pads, View::PadEdit, View::Pattern]
             .into_iter()
             .flat_map(|view| {
                 (1..=2).flat_map(move |page| (1..=12).map(move |cell| (view, page, cell)))
@@ -258,14 +262,32 @@ fn every_current_keyboard_action_has_a_controller_route() {
                 profile.control_action(screen, false, control) == Some(expected)
             });
             let variant_role_ok = match action {
-                Action::PadEdit => panel
-                    .cell(View::PadEdit, 1)
-                    .is_some_and(|c| c.action == Action::PadPage(0)),
+                Action::PadEdit => {
+                    profile.control_action(screen, false, "e7") == Some("smc.page_7")
+                }
+                Action::ChopAssign => panel
+                    .cell(View::Chop, 12)
+                    .is_some_and(|cell| cell.action == Action::ChopToPads),
                 Action::ChopNormalize => panel
-                    .cell(View::PadEdit, 3)
+                    .cell(View::PadEdit, 7)
                     .is_some_and(|cell| cell.action == Action::ChopNormalize),
                 Action::ChopEdit => {
                     profile.control_action(screen, false, "e3") == Some("slice.start")
+                }
+                Action::PatternViewPrev | Action::PatternViewNext => {
+                    profile.control_action_context(Screen::Pads, false, true, "e5")
+                        == Some("pattern.view")
+                }
+                Action::TapTempo => {
+                    profile.control_action_context(Screen::Pads, false, true, "e4")
+                        == Some("transport.tempo")
+                }
+                Action::ThresholdStep(_)
+                | Action::ChopHits
+                | Action::ChopHitsBack
+                | Action::ChopParts
+                | Action::ChopEqualParts => {
+                    profile.control_action(Screen::Chop, false, "e7") == Some("chop.auto_amount")
                 }
                 Action::ChopZoom { .. } => {
                     profile.control_action(screen, false, "e2") == Some("chop.zoom")
@@ -404,8 +426,8 @@ fn every_current_controller_action_has_a_keyboard_route() {
                 assert_eq!(route.page(), 1);
                 route.sync_view(view);
                 let target = match view {
-                    View::Pads if page == 2 => 3,
-                    View::PadEdit | View::ChopEdit => 2,
+                    View::Pads if page == 2 => 2,
+                    View::PadEdit => 2,
                     _ => page,
                 };
                 route.move_view(target as i32 - route.page() as i32);
@@ -420,6 +442,9 @@ fn every_current_controller_action_has_a_keyboard_route() {
                 );
                 let contextual = match cell.action {
                     Action::ChopCommit => has("chop.edit"),
+                    Action::ChopAutoCut => has("chop.hits") && has("chop.parts"),
+                    Action::ChopToPads => has("chop.assign"),
+                    Action::SettingsTabPrev => has("settings.tab_next"),
                     Action::MarkerSelect(_) => has("chop.cursor_left") && has("chop.cursor_right"),
                     Action::PatternClear => has("pad.clear"),
                     Action::PatternParamPrev => has("edit.param_prev"),
@@ -478,6 +503,7 @@ fn every_current_controller_action_has_a_keyboard_route() {
             "transport.tempo" => has("transport.tempo_down") && has("transport.tempo_up"),
             "chop.cursor_pos" => has("chop.cursor_left") && has("chop.cursor_right"),
             "chop.threshold" => has("chop.threshold_up") && has("chop.threshold_down"),
+            "chop.auto_amount" => has("chop.hits") && has("chop.parts"),
             "chop.zoom" => has("chop.zoom_in") && has("chop.zoom_out"),
             "slice.start" => has("slice.start_left") && has("slice.start_right"),
             "slice.end" => has("slice.end_left") && has("slice.end_right"),
@@ -531,6 +557,20 @@ fn threshold_result(drive: &Drive) -> ThresholdState {
     }
 }
 
+fn threshold_drive(view: panel::View, sound: Arc<Sample>) -> Drive {
+    let mut drive = reach_drive(view, sound);
+    learn::assign(
+        &mut drive.app.learned,
+        "SMC-PAD",
+        input::Group::Chop,
+        input::midi::Key::Cc(36),
+        "chop.threshold",
+    );
+    drive.app.sync_learned("SMC-PAD", input::Group::Chop);
+    drive.app.publish_midi(&drive.shared);
+    drive
+}
+
 /// Scenario "Keyboard and encoder set the same Chop threshold" (controller-reach).
 #[test]
 fn keyboard_and_encoder_set_the_same_chop_threshold() {
@@ -540,8 +580,8 @@ fn keyboard_and_encoder_set_the_same_chop_threshold() {
     }
     let sound = Arc::new(Sample::mono(samples));
     for view in [panel::View::Chop, panel::View::ChopEdit] {
-        let mut keyboard = reach_drive(view, sound.clone());
-        let mut controller = reach_drive(view, sound.clone());
+        let mut keyboard = threshold_drive(view, sound.clone());
+        let mut controller = threshold_drive(view, sound.clone());
         keyboard.link_chop_pad(5, 2);
         controller.link_chop_pad(5, 2);
         let initial = threshold_result(&keyboard);
@@ -575,8 +615,8 @@ fn keyboard_and_encoder_set_the_same_chop_threshold() {
         assert_eq!(threshold_result(&keyboard), initial, "{view:?} Undo");
 
         for bound in [-40.0, 0.0] {
-            let mut keyboard = reach_drive(view, sound.clone());
-            let mut controller = reach_drive(view, sound.clone());
+            let mut keyboard = threshold_drive(view, sound.clone());
+            let mut controller = threshold_drive(view, sound.clone());
             for drive in [&mut keyboard, &mut controller] {
                 drive
                     .app
@@ -614,8 +654,8 @@ fn keyboard_and_encoder_set_the_same_chop_threshold() {
 #[test]
 fn fast_encoder_turns_use_single_threshold_steps() {
     let sound = Arc::new(Sample::mono(vec![0.2; 32_000]));
-    let mut keyboard = reach_drive(panel::View::Chop, sound.clone());
-    let mut controller = reach_drive(panel::View::Chop, sound);
+    let mut keyboard = threshold_drive(panel::View::Chop, sound.clone());
+    let mut controller = threshold_drive(panel::View::Chop, sound);
     let at = Instant::now();
     for i in 0..2 {
         keyboard.tap(KeyCode::Down, M::CONTROL | M::ALT);
@@ -913,7 +953,7 @@ fn request_exit_with_save_failure(drive: &mut Drive, controller: bool) {
     if controller {
         hold(drive, true);
         list_button(drive, false);
-        cell(drive, panel_note(8));
+        cell(drive, panel_note(12));
         assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
         let question = drive.app.question_view(&drive.keymap).unwrap();
         assert!(
@@ -1362,7 +1402,7 @@ fn paths_bounds_its_row_and_opens_the_selected_root() {
             if controller {
                 turn(&mut drive, 31, 63);
                 turn(&mut drive, 31, 65);
-                labelled_cell(&mut drive, panel::View::Settings, "selected row");
+                labelled_cell(&mut drive, panel::View::Settings, "choose");
             } else {
                 drive.tap(KeyCode::Left, M::NONE);
                 drive.tap(KeyCode::Right, M::NONE);
@@ -1446,7 +1486,7 @@ fn settings_encoder_hints_follow_the_tab_and_picker() {
     );
     assert_eq!(strip(&drive).last_knob, None);
 
-    labelled_cell(&mut drive, panel::View::Settings, "selected row");
+    labelled_cell(&mut drive, panel::View::Settings, "choose");
     assert!(drive.app.path_picker.is_some());
     turn(&mut drive, 30, 65);
     let shown = strip(&drive);
@@ -1529,12 +1569,9 @@ fn a1_grid_cell_matches_the_keyboard() {
     screens_page(&mut controller);
     cell(&mut controller, panel_note(3));
     list_button(&mut controller, true);
-    let finer = slot_of(panel::View::Pattern, "grid +");
-    assert_eq!(
-        controller.app.panel_snapshot().unwrap().labels[usize::from(finer - 1)].as_deref(),
-        Some("grid +")
-    );
-    cell(&mut controller, panel_note(finer));
+    hold(&mut controller, false);
+    controller.app.panel.hide();
+    turn(&mut controller, 34, 65);
     assert_ne!(controller.app.pattern_view.division.grid(), before);
     assert_eq!(
         controller.app.pattern_view.division.grid(),
@@ -1551,7 +1588,7 @@ fn help_cells_navigate_without_acting_behind_help() {
     let selected = controller.app.pads.selected_abs();
     cell(&mut controller, 64);
     list_button(&mut controller, false);
-    cell(&mut controller, panel_note(6));
+    cell(&mut controller, panel_note(10));
     keyboard.tap(KeyCode::F(1), M::NONE);
     keyboard.tap(KeyCode::Tab, M::NONE);
     keyboard.tap(KeyCode::Tab, M::NONE);
@@ -1606,13 +1643,13 @@ fn the_screens_view_opens_help_and_setup() {
         cell(&mut drive, panel_note(1));
         screens_page(&mut drive);
         let main = drive.app.panel_snapshot().unwrap();
-        assert_eq!(main.labels[6].as_deref(), None);
-        assert_eq!(main.labels[4].as_deref(), Some("settings"));
-        cell(&mut drive, panel_note(7));
+        assert_eq!(main.labels[7].as_deref(), None);
+        assert_eq!(main.labels[8].as_deref(), Some("settings"));
+        cell(&mut drive, panel_note(8));
         assert_eq!(drive.app.screen, screen);
         assert!(!drive.app.help_open);
-        assert_eq!(drive.app.panel.label(view, 6), Some("help"));
-        cell(&mut drive, panel_note(6));
+        assert_eq!(drive.app.panel.label(view, 10), Some("help"));
+        cell(&mut drive, panel_note(10));
         assert!(drive.app.help_open, "{view:?}");
         assert_eq!(drive.app.screen, screen);
     }
@@ -1620,7 +1657,7 @@ fn the_screens_view_opens_help_and_setup() {
     let mut drive = smc_drive();
     cell(&mut drive, panel_note(1));
     list_button(&mut drive, false);
-    cell(&mut drive, panel_note(5));
+    cell(&mut drive, panel_note(9));
     assert_eq!(drive.app.screen, Screen::Settings);
 }
 
@@ -1632,7 +1669,7 @@ fn exit_needs_a_second_smc_press() {
     cell(&mut drive, 64);
     list_button(&mut drive, false);
     assert_eq!(drive.app.panel.page(), 0);
-    cell(&mut drive, panel_note(8));
+    cell(&mut drive, panel_note(12));
     assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
     assert!(!drive.app.quit_requested);
     assert!(drive.app.session_dirty.is_some());
@@ -1641,13 +1678,13 @@ fn exit_needs_a_second_smc_press() {
     assert!(!drive.app.quit_requested);
     assert_eq!(drive.app.panel.page(), 0);
 
-    cell(&mut drive, panel_note(8));
+    cell(&mut drive, panel_note(12));
     assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
     cell(&mut drive, 52);
     assert!(drive.app.ask.is_none());
     assert!(!drive.app.quit_requested);
 
-    cell(&mut drive, panel_note(8));
+    cell(&mut drive, panel_note(12));
     assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
     cell(&mut drive, 55);
     assert!(drive.app.ask.is_none());
@@ -1693,7 +1730,7 @@ fn exit_question_keeps_a_pending_a1_save_until_confirmation() {
     cell(&mut drive, 64);
     list_button(&mut drive, false);
     assert_eq!(drive.app.panel.page(), 0);
-    cell(&mut drive, panel_note(8));
+    cell(&mut drive, panel_note(12));
     assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
     assert!(drive.app.pending_manual_save.is_some());
     assert!(!drive.app.quit_requested);
@@ -1702,7 +1739,7 @@ fn exit_question_keeps_a_pending_a1_save_until_confirmation() {
     assert!(drive.app.pending_manual_save.is_some());
     assert!(!drive.app.quit_requested);
 
-    cell(&mut drive, panel_note(8));
+    cell(&mut drive, panel_note(12));
     cell(&mut drive, 55);
     assert!(drive.app.quit_requested);
     assert!(drive.app.quit_ready());
@@ -1715,7 +1752,8 @@ fn exit_question_keeps_a_pending_a1_save_until_confirmation() {
 /// Scenario "First entry and repeated commands have separate counts" (controller-reach).
 #[test]
 fn first_entry_and_repeated_commands_have_separate_counts() {
-    let mut first = smc_drive();
+    let mut first = reach_drive(panel::View::Pads, Arc::new(Sample::mono(vec![0.2; 256])));
+    first.app.pads.gate[0] = false;
     let mut first_cell_hits = 0;
     let mode = slot_of(panel::View::Pads, "play mode");
     for slot in [1, mode] {
@@ -1725,12 +1763,14 @@ fn first_entry_and_repeated_commands_have_separate_counts() {
     assert!(first.app.pads.gate[0]);
     assert_eq!(1 + first_cell_hits, 3); // PAD BANK plus reveal and Mode.
 
-    let mut repeated = smc_drive();
+    let mut repeated = reach_drive(panel::View::Pads, Arc::new(Sample::mono(vec![0.2; 256])));
+    repeated.app.pads.gate[0] = false;
     cell(&mut repeated, 64); // Reveal before the counted visible route.
     cell(&mut repeated, panel_note(mode));
     assert!(repeated.app.pads.gate[0]);
 
-    let mut shortcut = smc_drive();
+    let mut shortcut = reach_drive(panel::View::Pads, Arc::new(Sample::mono(vec![0.2; 256])));
+    shortcut.app.pads.gate[0] = false;
     shortcut.app.set_smc_pad_bank(true);
     pad_bank_request(&mut shortcut, SMC);
     cell(&mut shortcut, panel_note(mode));
@@ -1740,17 +1780,14 @@ fn first_entry_and_repeated_commands_have_separate_counts() {
     screen.app.set_smc_pad_bank(true);
     pad_bank_request(&mut screen, SMC);
     list_button(&mut screen, false);
-    cell(&mut screen, panel_note(11));
+    cell(&mut screen, panel_note(5));
     assert_eq!(screen.app.screen, Screen::Files); // PAD BANK, LEFT and Files.
 
     let mut later = smc_drive();
     cell(&mut later, panel_note(1));
     list_button(&mut later, false);
     assert_eq!(later.app.panel.page(), 0);
-    assert_eq!(
-        later.app.panel.label(panel::View::Pads, 3),
-        Some("patterns")
-    );
+    assert_eq!(later.app.panel.label(panel::View::Pads, 3), Some("pattern"));
     // PAD BANK, the reveal, LEFT and A1: four presses; visible: two.
 
     let mut knob = smc_drive();
@@ -1976,7 +2013,7 @@ fn grid_cell_keeps_the_screen_and_matches_ctrl_o() {
 #[test]
 fn pattern_record_and_erase_cells_match_keyboard_modes() {
     let erase = panel_note(slot_of(panel::View::Pattern, "erase hits"));
-    let record = panel_note(slot_of(panel::View::Pattern, "record"));
+    let record = 0;
     for (note, code, modifiers) in [
         (erase, KeyCode::Char('e'), M::ALT),
         (record, KeyCode::Char('r'), M::CONTROL),
@@ -1999,7 +2036,11 @@ fn pattern_record_and_erase_cells_match_keyboard_modes() {
         screens_page(&mut controller);
         cell(&mut controller, panel_note(3)); // A1 actions (127).
         assert_eq!(controller.app.panel_view(), panel::View::Pattern);
-        let controller_frame = cell(&mut controller, note);
+        let controller_frame = if note == record {
+            smc_button(&mut controller, 29)
+        } else {
+            cell(&mut controller, note)
+        };
         assert_eq!(controller.app.erase_pads, keyboard.app.erase_pads);
         assert_eq!(
             controller
@@ -2055,7 +2096,7 @@ fn a1_guides_a_first_recording_from_keyboard_and_smc_pad() {
             );
         };
         if controller {
-            screens_cell(&mut drive, 3);
+            screens_cell(&mut drive, "pattern");
         } else {
             drive.tap(KeyCode::F(5), M::NONE);
         }
@@ -2480,11 +2521,11 @@ fn every_reachable_mode_shows_its_badge() {
         match mode {
             "mark" => {
                 keyboard.tap(KeyCode::Char('m'), M::NONE);
-                labelled_press(&mut controller, panel::View::Pads, "mark pad");
+                labelled_press(&mut controller, panel::View::Pads, "mark pads");
             }
             "edit" => {
                 keyboard.tap(KeyCode::Enter, M::NONE);
-                labelled_press(&mut controller, panel::View::PadEdit, "tone");
+                controller.tap(KeyCode::Enter, M::NONE);
             }
             "copy" => {
                 keyboard.tap(KeyCode::Char('c'), M::CONTROL);
@@ -2630,10 +2671,10 @@ fn keyboard_and_smc_pad_switch_and_pin_the_pads_strip() {
     for (target, key_label) in [("Rhythm", "Sound"), ("Sound", "Rhythm")] {
         keyboard.tap(KeyCode::Char('9'), M::ALT);
         hold(&mut smc, true);
-        labelled_press(&mut smc, panel::View::Pads, "wave view");
+        labelled_press(&mut smc, panel::View::Pads, "wave / rhythm");
         assert_eq!(
-            smc.app.panel_snapshot().unwrap().states[5].as_deref(),
-            Some(target)
+            smc.app.panel_snapshot().unwrap().states[9].as_deref(),
+            Some(if target == "Sound" { "sound" } else { "rhythm" })
         );
         hold(&mut smc, false);
         for drive in [&keyboard, &smc] {
@@ -2644,7 +2685,7 @@ fn keyboard_and_smc_pad_switch_and_pin_the_pads_strip() {
             let key = if std::ptr::eq(drive, &keyboard) {
                 "Alt 9"
             } else {
-                "PAD BANK Play P10"
+                "PAD BANK Edit P6"
             };
             assert!(
                 groups
@@ -2657,10 +2698,10 @@ fn keyboard_and_smc_pad_switch_and_pin_the_pads_strip() {
     keyboard.tap(KeyCode::Char('0'), M::ALT);
     hold(&mut smc, true);
     labelled_press(&mut smc, panel::View::PadEdit, "tone");
-    assert!(smc.app.edit);
+    assert!(!smc.app.edit);
     labelled_press(&mut smc, panel::View::Pads, "pin wave");
     assert_eq!(
-        smc.app.panel_snapshot().unwrap().states[6].as_deref(),
+        smc.app.panel_snapshot().unwrap().states[10].as_deref(),
         Some("on")
     );
     cell(&mut smc, panel_note(13));
@@ -2809,6 +2850,9 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
                         | Action::Quit
                         | Action::PadPage(_)
                         | Action::ChopCommit
+                        | Action::ChopAutoCut
+                        | Action::ChopToPads
+                        | Action::SettingsTabPrev
                         | Action::PatternClear
                         | Action::PatternParamPrev
                         | Action::PatternParamNext
@@ -2859,8 +2903,8 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
                 };
                 cell(&mut controller, 64);
                 let target = match view {
-                    View::Pads if page == 2 => 3,
-                    View::PadEdit | View::ChopEdit => 2,
+                    View::Pads if page == 2 => 2,
+                    View::PadEdit => 2,
                     _ => page,
                 };
                 for _ in 0..3 {
@@ -2921,7 +2965,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
             }
         }
     }
-    assert_eq!(checked + special, 57);
+    assert_eq!(checked + special, 52);
 
     for view in ALL_VIEWS {
         let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
@@ -2937,7 +2981,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
         ));
         cell(&mut controller, 64);
         screens_page(&mut controller);
-        cell(&mut controller, panel_note(8));
+        cell(&mut controller, panel_note(12));
         assert!(
             matches!(controller.app.ask, Some(Ask::Exit { .. })),
             "{view:?}"
@@ -2955,14 +2999,17 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
     let mut controller = reach_drive(View::Chop, sound);
     keyboard.tap(KeyCode::Char('p'), M::NONE);
     keyboard.tap(KeyCode::Tab, M::NONE);
-    // In order waits for the start pad on both inputs (138): the top-left pad.
-    keyboard.tap(KeyCode::Char('1'), M::NONE);
-    let assign = panel_note(slot_of(View::Chop, "by hand"));
+    keyboard.tap(KeyCode::Char('2'), M::NONE);
+    keyboard.tap(KeyCode::Enter, M::NONE);
     cell(&mut controller, 64);
-    cell(&mut controller, assign); // Assign opens the target view.
-    cell(&mut controller, panel_note(2)); // Select In order without leaving the plan.
-    cell(&mut controller, 48); // A first-layer hit on the top-left pad starts the order.
-    assert_eq!(controller.app.plan, keyboard.app.plan);
+    labelled_press(&mut controller, View::Chop, "to pads");
+    cell(&mut controller, panel_note(2));
+    assert!(controller.app.plan.is_none() && keyboard.app.plan.is_none());
+    assert_eq!(
+        controller.app.pads.region[..5],
+        keyboard.app.pads.region[..5]
+    );
+    assert_eq!(controller.app.pads.link[..5], keyboard.app.pads.link[..5]);
 
     let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut keyboard = reach_drive(View::Pattern, sound.clone());
@@ -2982,7 +3029,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
     }
     keyboard.tap(KeyCode::Enter, M::NONE);
     cell(&mut controller, 64);
-    cell(&mut controller, panel_note(4)); // A1 clear opens its question.
+    cell(&mut controller, panel_note(12)); // A1 clear opens its question.
     cell(&mut controller, 67);
     assert_eq!(
         controller.app.ask.as_ref().map(Ask::lines),
@@ -3482,7 +3529,7 @@ fn pad_edit_pages_move_with_the_hidden_panel() {
     let snapshot = shown.app.panel_snapshot().unwrap();
     // The page cells are on device pads 9 to 13 (138).
     assert_eq!(snapshot.labels[0].as_deref(), Some("tone"));
-    assert_eq!(snapshot.labels[6].as_deref(), Some("pad fx"));
+    assert_eq!(snapshot.labels[4].as_deref(), Some("pad fx"));
     // The pages move with LEFT and RIGHT while the panel is hidden.
     let mut drive = reach_drive(panel::View::PadEdit, sound);
     let pad = drive.app.pads.selected_abs();
@@ -4139,7 +4186,7 @@ fn preset_three_keeps_the_panel_open_until_the_second_tap() {
         0,
         "a repeated bank report keeps the menu page"
     );
-    cell(&mut drive, panel_note(11));
+    cell(&mut drive, panel_note(5));
     assert_eq!(drive.app.screen, Screen::Files);
     assert!(drive.app.panel.visible());
     hold(&mut drive, false);
@@ -4213,7 +4260,7 @@ fn the_panel_shows_only_while_pad_bank_is_held() {
     assert_eq!(drive.app.panel.page(), 1);
     list_button(&mut drive, false);
     assert_eq!(drive.app.panel.page(), 0);
-    cell(&mut drive, panel_note(11));
+    cell(&mut drive, panel_note(5));
     assert_eq!(drive.app.screen, Screen::Files);
     assert_eq!(drive.app.panel.page(), 1);
     const SECOND: &str = "SINCO SMC-PAD-Master 32:1";
@@ -4248,8 +4295,8 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             let mut layer = reach_drive(view, sound.clone());
             cell(&mut layer, 64);
             let target = match view {
-                panel::View::Pads if page == 2 => 3,
-                panel::View::PadEdit | panel::View::ChopEdit => 2,
+                panel::View::Pads if page == 2 => 2,
+                panel::View::PadEdit => 2,
                 _ => page,
             };
             panel_page(&mut layer, target);
@@ -4267,7 +4314,7 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 57);
+    assert_eq!(checked, 52);
 }
 
 /// Scenario "A hold takes LEFT and RIGHT over saved roles" (controller-reach).
@@ -4353,7 +4400,8 @@ fn a_pad_hit_follows_the_hold_not_the_device_layer() {
         &mut drive,
         panel_note(slot_of(panel::View::PadEdit, "tone")) - 16,
     );
-    assert!(drive.app.edit);
+    assert!(!drive.app.edit);
+    assert_eq!(drive.app.pads.page_index(), 0);
     assert!(drive.app.pads.hit_at[0].is_none());
 }
 
@@ -4385,7 +4433,8 @@ fn a_hit_before_the_hold_reply_plays_the_pad() {
     assert!(!drive.app.edit);
     hold(&mut drive, true);
     labelled_press(&mut drive, panel::View::PadEdit, "tone");
-    assert!(drive.app.edit);
+    assert!(!drive.app.edit);
+    assert_eq!(drive.app.pads.page_index(), 0);
 }
 
 /// Scenario "A failed status read hides the panel" (controller-reach).
@@ -4432,11 +4481,11 @@ fn first_hit_reveal_works_without_the_hold_shortcut() {
     for mut drive in [smc_drive(), Drive::smc_offline()] {
         pad_bank_request(&mut drive, SMC);
         assert!(!drive.app.panel.visible());
-        cell(&mut drive, panel_note(11));
+        cell(&mut drive, panel_note(5));
         assert!(drive.app.panel.visible());
         assert_eq!(drive.app.screen, Screen::Pads);
         list_button(&mut drive, false);
-        cell(&mut drive, panel_note(11));
+        cell(&mut drive, panel_note(5));
         assert_eq!(drive.app.screen, Screen::Files);
     }
 }
@@ -4449,7 +4498,7 @@ fn a_question_takes_pads_1_and_4_without_a_hold() {
     drive.app.session_dirty = Some(Instant::now());
     hold(&mut drive, true);
     list_button(&mut drive, false);
-    cell(&mut drive, panel_note(8));
+    cell(&mut drive, panel_note(12));
     hold(&mut drive, false);
     assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
     // Another pad stays silent and the question stays.
@@ -4463,7 +4512,7 @@ fn a_question_takes_pads_1_and_4_without_a_hold() {
 
     hold(&mut drive, true);
     list_button(&mut drive, false);
-    cell(&mut drive, panel_note(8));
+    cell(&mut drive, panel_note(12));
     hold(&mut drive, false);
     // Device pad 4 from the second layer confirms.
     cell(&mut drive, 55);
@@ -4511,7 +4560,7 @@ fn a_held_pad_4_release_does_not_answer() {
     assert!(drive.app.pads.held[15]);
     hold(&mut drive, true);
     list_button(&mut drive, false);
-    cell(&mut drive, panel_note(8));
+    cell(&mut drive, panel_note(12));
     hold(&mut drive, false);
     assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
     drive.bytes(SMC, &[0x89, 39, 0]);
@@ -4529,7 +4578,7 @@ fn the_panel_behind_a_question_shows_no_and_yes() {
     drive.app.session_dirty = Some(Instant::now());
     cell(&mut drive, panel_note(1));
     list_button(&mut drive, false);
-    cell(&mut drive, panel_note(8)); // Exit asks.
+    cell(&mut drive, panel_note(12)); // Exit asks.
     assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
     let panel = drive.app.panel_snapshot().unwrap();
     for (index, label) in panel.labels.iter().enumerate() {
@@ -4674,7 +4723,7 @@ fn the_mode_line_shows_the_next_assign_slice() {
     let mut drive = hold_drive();
     drive.prepare_chop(Arc::new(Sample::mono(vec![0.25; 48_000])), 9);
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Chop, "by hand");
+    manual_plan(&mut drive);
     hold(&mut drive, false);
     for note in [36, 37] {
         drive.bytes(SMC, &[0x99, note, 100]);
@@ -4758,22 +4807,29 @@ fn exit_by_hold(drive: &mut Drive) -> Option<String> {
 
 /// Opens a cell of the screens view during a hold. A target mode first opens its menu.
 fn screens_page(drive: &mut Drive) {
-    list_button(drive, false);
-    if drive.app.panel.page() > 0 {
+    for _ in 0..3 {
+        if drive.app.panel.page() == 0 {
+            return;
+        }
         list_button(drive, false);
     }
+    assert_eq!(
+        drive.app.panel.page(),
+        0,
+        "Screens is reachable outside a mode"
+    );
 }
 
-fn screens_cell(drive: &mut Drive, slot: u8) {
+fn screens_cell(drive: &mut Drive, label: &str) {
     hold(drive, true);
-    if drive.app.panel_snapshot().is_some_and(|panel| panel.target)
-        && drive.app.ask.is_none()
-        && drive.app.panel_target() != Some(panel::Target::Assign)
-    {
-        cell(drive, panel_note(15));
-    }
     screens_page(drive);
-    cell(drive, panel_note(slot));
+    let panel = drive.app.panel_snapshot().unwrap();
+    let slot = panel
+        .labels
+        .iter()
+        .position(|name| name.as_deref() == Some(label))
+        .unwrap_or_else(|| panic!("no screen {label}"));
+    cell(drive, panel_note(slot as u8 + 1));
     hold(drive, false);
 }
 
@@ -4807,19 +4863,55 @@ fn labelled_press(drive: &mut Drive, view: panel::View, label: &str) -> Frame {
     let (page, slot) = state
         .label_slot(view, label)
         .unwrap_or_else(|| panic!("no {label} in {view:?}"));
-    let page = match view {
-        panel::View::PadEdit | panel::View::ChopEdit => 2,
-        _ => page,
-    };
     panel_page(drive, page);
     cell(drive, panel_note(slot))
+}
+
+fn smc_button(drive: &mut Drive, cc: u8) -> Frame {
+    drive.bytes(SMC, &[0xB0, cc, 127]);
+    drive.bytes(SMC, &[0xB0, cc, 0]);
+    drive.frame()
+}
+
+fn equal_cell(drive: &mut Drive) {
+    hold(drive, true);
+    for _ in 0..2 {
+        if drive
+            .app
+            .chop
+            .as_ref()
+            .is_some_and(|c| c.auto_started && c.auto_equal)
+        {
+            break;
+        }
+        labelled_press(drive, panel::View::Chop, "auto cut");
+    }
+    hold(drive, false);
+}
+
+fn manual_cell(drive: &mut Drive) {
+    hold(drive, true);
+    manual_plan(drive);
+    hold(drive, false);
+}
+
+/// Open To pads, then choose its plan by hand through the visible P4 control.
+fn manual_plan(drive: &mut Drive) -> Frame {
+    labelled_press(drive, panel::View::Chop, "to pads");
+    assert_eq!(
+        drive.app.panel_snapshot().unwrap().labels[15].as_deref(),
+        Some("by hand")
+    );
+    let frame = cell(drive, panel_note(16));
+    assert!(matches!(drive.app.plan, Some(chop::Plan::ByHand(_))));
+    frame
 }
 
 /// Scenario "A hold in Help shows the close cell" (command-panel).
 #[test]
 fn a_hold_in_help_shows_the_close_cell() {
     let mut drive = hold_drive();
-    screens_cell(&mut drive, 6);
+    screens_cell(&mut drive, "help");
     assert!(drive.app.help_open);
     hold(&mut drive, true);
     let panel = drive.app.panel_snapshot().unwrap();
@@ -4843,7 +4935,7 @@ fn no_mode_is_a_dead_end_for_the_smc_pad() {
     };
 
     let mut drive = hold_drive();
-    screens_cell(&mut drive, 6);
+    screens_cell(&mut drive, "help");
     check("Help", &mut drive, |d| d.app.help_open);
 
     let files = TransitionFiles::new();
@@ -4855,7 +4947,7 @@ fn no_mode_is_a_dead_end_for_the_smc_pad() {
     });
     drive.app.user_path = Some(files.0.join("config.toml"));
     drive.app.publish_midi(&drive.shared);
-    screens_cell(&mut drive, 10);
+    screens_cell(&mut drive, "project");
     check("project list", &mut drive, |d| {
         d.app.project_picker.is_some()
     });
@@ -4882,7 +4974,7 @@ fn no_mode_is_a_dead_end_for_the_smc_pad() {
 
     let mut drive = hold_drive();
     drive.app.session_dirty = Some(Instant::now());
-    screens_cell(&mut drive, 8);
+    screens_cell(&mut drive, "exit");
     check("exit question", &mut drive, |d| d.app.ask.is_some());
 
     let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, sound.clone());
@@ -4894,15 +4986,15 @@ fn no_mode_is_a_dead_end_for_the_smc_pad() {
     check("swap", &mut drive, |d| d.app.pad_in_hand.is_some());
 
     let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, sound.clone());
-    labelled_cell(&mut drive, panel::View::PadEdit, "tone");
+    drive.tap(KeyCode::Enter, M::NONE);
     check("pad edit", &mut drive, |d| d.app.edit);
 
     let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, sound.clone());
-    labelled_cell(&mut drive, panel::View::Pads, "mark pad");
+    labelled_cell(&mut drive, panel::View::Pads, "mark pads");
     check("marking", &mut drive, |d| d.app.pads.marking);
 
     let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, sound.clone());
-    labelled_cell(&mut drive, panel::View::Chop, "by hand");
+    manual_cell(&mut drive);
     check("assign", &mut drive, |d| d.app.plan.is_some());
 
     let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, sound.clone());
@@ -4922,7 +5014,9 @@ fn mode_cases() -> Vec<ModeCase> {
     vec![
         (
             "pad edit",
-            |d| labelled_cell(d, panel::View::PadEdit, "tone"),
+            |d| {
+                d.tap(KeyCode::Enter, M::NONE);
+            },
             |d| d.app.edit,
         ),
         (
@@ -4937,21 +5031,31 @@ fn mode_cases() -> Vec<ModeCase> {
         ),
         (
             "marking",
-            |d| labelled_cell(d, panel::View::Pads, "mark pad"),
+            |d| labelled_cell(d, panel::View::Pads, "mark pads"),
             |d| d.app.pads.marking,
         ),
         (
             "assign",
             |d| {
-                screens_cell(d, 2);
-                labelled_cell(d, panel::View::Chop, "by hand");
+                screens_cell(d, "chop");
+                equal_cell(d);
+                manual_cell(d);
             },
             |d| d.app.plan.is_some(),
         ),
         (
+            "to pads",
+            |d| {
+                screens_cell(d, "chop");
+                equal_cell(d);
+                labelled_cell(d, panel::View::Chop, "to pads");
+            },
+            |d| d.app.plan.is_some() && d.app.panel.to_pads,
+        ),
+        (
             "chop edit",
             |d| {
-                screens_cell(d, 2);
+                screens_cell(d, "chop");
                 d.tap(KeyCode::Enter, M::NONE);
             },
             |d| d.app.edit && d.app.screen == Screen::Chop,
@@ -4959,7 +5063,7 @@ fn mode_cases() -> Vec<ModeCase> {
         (
             "file in hand",
             |d| {
-                screens_cell(d, 11);
+                screens_cell(d, "files");
                 labelled_cell(d, panel::View::Files, "take file");
             },
             |d| d.app.browser.in_hand.is_some(),
@@ -4968,7 +5072,7 @@ fn mode_cases() -> Vec<ModeCase> {
             "A1 knobs",
             |d| {
                 // No cell opens the setup focus: the keyboard opens it (177).
-                screens_cell(d, 3);
+                screens_cell(d, "pattern");
                 d.tap(KeyCode::Char('n'), M::NONE);
             },
             |d| d.app.pattern_panel.is_some(),
@@ -4976,16 +5080,16 @@ fn mode_cases() -> Vec<ModeCase> {
         (
             "A1 step edit, pads = steps",
             |d| {
-                screens_cell(d, 3);
-                labelled_cell(d, panel::View::Pattern, "step edit");
+                screens_cell(d, "pattern");
+                labelled_cell(d, panel::View::Pattern, "place hits");
             },
             |d| d.app.pattern_view.edit && d.app.pattern_view.pads_steps,
         ),
         (
             "A1 step edit, pads = sounds",
             |d| {
-                screens_cell(d, 3);
-                labelled_cell(d, panel::View::Pattern, "step edit");
+                screens_cell(d, "pattern");
+                labelled_cell(d, panel::View::Pattern, "place hits");
                 d.tap(KeyCode::Tab, M::NONE);
             },
             |d| d.app.pattern_view.edit && !d.app.pattern_view.pads_steps,
@@ -4993,7 +5097,7 @@ fn mode_cases() -> Vec<ModeCase> {
         (
             "A1 erase",
             |d| {
-                screens_cell(d, 3);
+                screens_cell(d, "pattern");
                 labelled_cell(d, panel::View::Pattern, "erase hits");
             },
             |d| d.app.erase_pads,
@@ -5014,7 +5118,7 @@ fn mode_cases() -> Vec<ModeCase> {
             },
             |d| d.app.help_overlay.controller.editor.is_some(),
         ),
-        ("help", |d| screens_cell(d, 6), |d| d.app.help_open),
+        ("help", |d| screens_cell(d, "help"), |d| d.app.help_open),
     ]
 }
 
@@ -5061,6 +5165,7 @@ fn state_drive(state: usize, files: &TransitionFiles) -> Drive {
 /// Scenario "No mode is a dead end for the SMC-PAD" (command-panel): every mode, in each
 /// starting state, with Help and the exit question opened over it. The overlay closes
 /// with device pad 1 and leaves the mode below open; device pad 1 then leaves the mode.
+/// The matrix starts 135 MIDI routes, so it uses the slow group.
 #[test]
 fn every_mode_and_overlay_has_a_way_back_in_each_state() {
     let files = TransitionFiles::new();
@@ -5069,6 +5174,9 @@ fn every_mode_and_overlay_has_a_way_back_in_each_state() {
         for (name, enter, open) in mode_cases() {
             for overlay in ["none", "help", "exit question"] {
                 let mut drive = state_drive(state, &files);
+                if state == 2 {
+                    exit_by_hold(&mut drive);
+                }
                 enter(&mut drive);
                 let case = format!("state {state}, {name}, overlay {overlay}");
                 if !open(&drive) {
@@ -5085,8 +5193,21 @@ fn every_mode_and_overlay_has_a_way_back_in_each_state() {
                             }).unwrap();
                             drive.tap(KeyCode::Enter, M::NONE);
                         }
+                    } else if overlay == "help" {
+                        drive.tap(KeyCode::F(1), M::NONE);
                     } else {
-                        screens_cell(&mut drive, if overlay == "help" { 6 } else { 8 });
+                        drive.app.keyboard_event(
+                            &drive.keymap,
+                            &KeyEvent::new_with_kind(
+                                KeyCode::Char('q'),
+                                M::CONTROL,
+                                KeyEventKind::Press,
+                            ),
+                            true,
+                            &mut drive.down,
+                            &mut drive.held,
+                            &mut drive.mods,
+                        );
                     }
                     let shown = if overlay == "help" {
                         drive.app.help_open
@@ -5140,7 +5261,7 @@ fn smc_pad_pads_write_steps_in_step_edit() {
         strength: 100,
         hits: vec![],
     });
-    labelled_cell(&mut drive, panel::View::Pattern, "step edit");
+    labelled_cell(&mut drive, panel::View::Pattern, "place hits");
     assert!(drive.app.pattern_view.edit);
     assert!(
         drive.app.pattern_view.pads_steps,
@@ -5185,7 +5306,7 @@ fn smc_pad_pads_write_steps_in_step_edit() {
     assert!(drive.app.pattern_view.edit, "Undo keeps Step Edit open");
     // and Back: P1 ends Step Edit
     let label = exit_by_hold(&mut drive);
-    assert_eq!(label.as_deref(), Some("close"));
+    assert_eq!(label.as_deref(), Some("place off"));
     assert!(!drive.app.pattern_view.edit);
     assert!(drive.app.pattern_view.overview, "the Pattern screen stays");
 }
@@ -5235,9 +5356,9 @@ fn a_cell_bound_by_learning_shows_the_learned_action() {
 #[test]
 fn a_dim_labelled_cell_says_it_is_not_available() {
     let mut drive = hold_drive();
-    screens_cell(&mut drive, 5);
+    screens_cell(&mut drive, "settings");
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Settings, "selected row");
+    labelled_press(&mut drive, panel::View::Settings, "choose");
     assert_eq!(
         drive.last_notice().text,
         "Audio uses value controls, not Choose."
@@ -5272,7 +5393,7 @@ fn a_cell_hit_lights_the_cell() {
     assert_eq!(drive.app.panel_snapshot().unwrap().flash, None);
     // A grey action cell lights grey, runs no action and says why (138).
     list_button(&mut drive, true);
-    panel_page(&mut drive, 3);
+    panel_page(&mut drive, 1);
     let copy = slot_of(panel::View::Pads, "copy pad");
     let before = drive.seen();
     cell(&mut drive, panel_note(copy));
@@ -5572,8 +5693,8 @@ fn the_panel_opens_on_the_screen_actions() {
     let panel = drive.app.panel_snapshot().unwrap();
     assert_eq!((panel.page, panel.view), (1, "CHOP"));
     assert!(!panel.target);
-    assert_eq!(panel.labels[8].as_deref(), Some("cut by hits"));
-    assert_eq!(panel.labels[0].as_deref(), Some("by hand"));
+    assert_eq!(panel.labels[8].as_deref(), Some("cut here"));
+    assert_eq!(panel.labels[0].as_deref(), Some("auto cut"));
 }
 
 /// Scenario "A screen hit opens that screen with its actions" (command-panel).
@@ -5583,14 +5704,14 @@ fn a_screen_hit_opens_that_screen_with_its_actions() {
     cell(&mut drive, 64);
     list_button(&mut drive, false);
     assert_eq!(drive.app.panel.page(), 0);
-    cell(&mut drive, panel_note(11));
+    cell(&mut drive, panel_note(5));
     assert_eq!(drive.app.screen, Screen::Files);
     let panel = drive.app.panel_snapshot().unwrap();
     assert_eq!((panel.page, panel.view), (1, "FILES"));
-    assert_eq!(panel.labels[5].as_deref(), Some("take file"));
+    assert_eq!(panel.labels[9].as_deref(), Some("take file"));
     // A hit on the current screen also shows its actions.
     list_button(&mut drive, false);
-    cell(&mut drive, panel_note(11));
+    cell(&mut drive, panel_note(5));
     assert_eq!(drive.app.panel.page(), 1);
 }
 
@@ -5598,12 +5719,12 @@ fn a_screen_hit_opens_that_screen_with_its_actions() {
 #[test]
 fn global_actions_live_in_the_screens_view() {
     for (cell, label) in [
-        (9, Some("save")),
-        (10, Some("project")),
-        (11, Some("files")),
-        (12, None),
-        (8, Some("exit")),
-        (6, Some("help")),
+        (7, Some("save")),
+        (6, Some("project")),
+        (5, Some("files")),
+        (8, None),
+        (12, Some("exit")),
+        (10, Some("help")),
     ] {
         let mut screens = panel::State::default();
         screens.move_view(-1);
@@ -5642,29 +5763,14 @@ fn assign_shows_order_in_the_chop_actions() {
     keyboard.tap(KeyCode::Char('p'), M::NONE);
     keyboard.tap(KeyCode::Tab, M::NONE);
     cell(&mut controller, 64);
-    let assign = slot_of(panel::View::Chop, "by hand");
-    let index = usize::from(assign - 1);
+    labelled_press(&mut controller, panel::View::Chop, "to pads");
+    assert_eq!(controller.app.plan, keyboard.app.plan);
     assert_eq!(
-        controller.app.panel_snapshot().unwrap().labels[index].as_deref(),
+        controller.app.panel_snapshot().unwrap().labels[15].as_deref(),
         Some("by hand")
     );
-    cell(&mut controller, panel_note(assign)); // Assign opens the target view.
-    assert!(
-        controller
-            .app
-            .panel_snapshot()
-            .unwrap()
-            .view
-            .starts_with("TO PADS")
-    );
-    cell(&mut controller, panel_note(assign));
+    cell(&mut controller, panel_note(16));
     assert!(matches!(controller.app.plan, Some(chop::Plan::ByHand(_))));
-    cell(&mut controller, panel_note(2));
-    assert!(matches!(
-        controller.app.plan,
-        Some(chop::Plan::InOrder(None))
-    ));
-    assert_eq!(controller.app.plan, keyboard.app.plan);
 }
 
 /// Scenario "A visible panel takes LEFT and RIGHT" (controller-reach).
@@ -5679,7 +5785,7 @@ fn a_visible_panel_takes_left_and_right() {
     assert_eq!(drive.app.panel.page(), 0);
     list_button(&mut drive, true);
     list_button(&mut drive, true);
-    assert_eq!(drive.app.panel.page(), 2);
+    assert_eq!(drive.app.panel.page(), 1);
     assert_eq!(drive.app.pads.bank, 0);
     assert_eq!(drive.app.chop.as_ref().unwrap().selected, selected);
     assert_eq!(drive.app.screen, Screen::Chop);
@@ -5690,13 +5796,16 @@ fn a_visible_panel_takes_left_and_right() {
 fn pattern_taps_use_the_beat_interval() {
     let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut controller = reach_drive(panel::View::Pattern, sound.clone());
-    cell(&mut controller, panel_note(1));
-    let slot = slot_of(panel::View::Pattern, "tap tempo");
-    assert_eq!(
-        controller.app.panel.label(panel::View::Pattern, slot),
-        Some("tap tempo")
+    learn::assign(
+        &mut controller.app.learned,
+        "SMC-PAD",
+        input::Group::Global,
+        input::midi::Key::Note(70),
+        "transport.tap",
     );
-    let note = panel_note(slot);
+    controller.app.sync_learned("SMC-PAD", input::Group::Global);
+    controller.app.publish_midi(&controller.shared);
+    let note = 70;
     let start = Instant::now();
     let tap = |drive: &mut Drive, offset: u64| {
         let at = start + std::time::Duration::from_millis(offset);
@@ -5796,15 +5905,15 @@ fn a_mirrored_message_after_a_key_keeps_keyboard_words() {
 fn marking_after_smc_pad_input_names_pad_bank_and_pad_1() {
     let mut drive = hold_drive();
     drive.load_pad(0, Arc::new(Sample::mono(vec![0.2; 4_800])), "kick");
-    let mark = panel_note(slot_of(panel::View::Pads, "mark pad"));
+    let mark = panel_note(slot_of(panel::View::Pads, "mark pads"));
     hold(&mut drive, true);
-    panel_page(&mut drive, 3);
+    panel_page(&mut drive, 1);
     cell(&mut drive, mark);
     hold(&mut drive, false);
     assert!(drive.app.pads.marking, "the mark cell turns marking on");
     let line = drive.app.mode_line(Instant::now()).unwrap();
     assert!(
-        line.contains("PAD BANK + 1 drop") && !line.contains("Esc"),
+        line.contains("PAD BANK + 1 mark off") && !line.contains("Esc"),
         "{line}"
     );
     // a mark, marking off: the badge names the same drop control
@@ -5812,8 +5921,9 @@ fn marking_after_smc_pad_input_names_pad_bank_and_pad_1() {
     drive.bytes(SMC, &[0x89, 48, 0]);
     drive.frame();
     hold(&mut drive, true);
-    panel_page(&mut drive, 3);
-    cell(&mut drive, mark);
+    panel_page(&mut drive, 1);
+    drive.tap(KeyCode::Char('m'), M::NONE);
+    turn(&mut drive, 37, 65);
     hold(&mut drive, false);
     let badges: Vec<String> = drive
         .app
@@ -5859,7 +5969,7 @@ fn midi_tab_drive(pick: fn(&learn::MidiListRow) -> bool) -> Drive {
 fn choose_opens_a_group_but_starts_no_learning() {
     let mut drive = midi_tab_drive(|row| matches!(row, learn::MidiListRow::Group { .. }));
     let rows = drive.app.midi_list().len();
-    labelled_cell(&mut drive, panel::View::Settings, "selected row");
+    labelled_cell(&mut drive, panel::View::Settings, "choose");
     assert!(drive.app.midi_list().len() > rows, "the group opens");
     drive.app.midi_row = drive
         .app
@@ -5867,7 +5977,7 @@ fn choose_opens_a_group_but_starts_no_learning() {
         .iter()
         .position(|row| matches!(row, learn::MidiListRow::Action { .. }))
         .unwrap();
-    labelled_cell(&mut drive, panel::View::Settings, "selected row");
+    labelled_cell(&mut drive, panel::View::Settings, "choose");
     assert!(drive.app.learning.is_none());
     assert_eq!(
         drive.last_notice().text,
@@ -5887,7 +5997,7 @@ fn choose_on_a_binding_row_explains_the_refusal() {
         |row| matches!(row, learn::MidiListRow::Set { .. }),
     ] {
         let mut drive = midi_tab_drive(pick);
-        labelled_cell(&mut drive, panel::View::Settings, "selected row");
+        labelled_cell(&mut drive, panel::View::Settings, "choose");
         assert!(drive.app.ask.is_none(), "no reset question");
         assert!(drive.app.midi_run.is_none() && drive.app.learning.is_none());
         assert_eq!(
@@ -5911,7 +6021,10 @@ fn learn_names_the_replaced_panel_cell() {
     drive.frame();
     let view = drive.app.learning_view(&drive.keymap).unwrap();
     let text = format!("{} | {} | {}", view.context, view.detail, view.controls);
-    assert!(text.contains("replaces panel cell P6 pitch gate"), "{text}");
+    assert!(
+        text.contains("replaces panel cell P6 mark all 16"),
+        "{text}"
+    );
 }
 
 /// Scenario "The trim knob names its edge" (screen-layout).
@@ -5950,7 +6063,7 @@ fn click_level_changes_independently() {
     keyboard.tap(KeyCode::F(12), M::NONE);
     hold(&mut controller, true);
     list_button(&mut controller, false);
-    cell(&mut controller, panel_note(5));
+    cell(&mut controller, panel_note(9));
     hold(&mut controller, false);
     assert_eq!(controller.app.screen, Screen::Settings);
     assert_eq!(keyboard.app.settings_tab, 0);
@@ -6014,7 +6127,7 @@ fn both_inputs_show_the_same_fx_return_feedback() {
 
     keyboard.tap(KeyCode::Char('m'), M::NONE);
     hold(&mut controller, true);
-    cell(&mut controller, panel_note(1));
+    labelled_press(&mut controller, panel::View::Fx, "mute return");
     hold(&mut controller, false);
     for drive in [&mut keyboard, &mut controller] {
         assert!(drive.app.pads.fx[0].return_muted);
@@ -6056,7 +6169,7 @@ fn keyboard_and_raw_controller_events_change_the_same_sound_shape() {
         panel_note(slot_of(panel::View::PadEdit, "tone")) - 16,
     );
     hold(&mut m, false);
-    assert!(m.app.edit, "MIDI route: {:?}", m.app.input_log);
+    assert!(!m.app.edit, "MIDI route: {:?}", m.app.input_log);
     hold(&mut m, true);
     panel_page(&mut m, 2);
     cell(
@@ -6434,13 +6547,14 @@ fn browse_screen_action_groups_with_arrows() {
         let sample = drive.app.panel_snapshot().unwrap();
         arrows(&mut drive, true);
         let slice = drive.app.panel_snapshot().unwrap();
-        assert_eq!(slice.page, 2);
+        assert_eq!(slice.page, 1);
         assert_eq!(&slice.labels[12..], &sample.labels[12..]);
         assert_eq!(slice.labels[9].as_deref(), Some("join left"));
         assert_eq!(slice.labels[10].as_deref(), Some("join right"));
         cell(&mut drive, panel_note(11));
         assert_eq!(drive.app.chop.as_ref().unwrap().slices().len(), 3);
         arrows(&mut drive, false);
+        arrows(&mut drive, true);
         assert_eq!(drive.app.panel_snapshot().unwrap().labels, sample.labels);
     }
 }
@@ -6464,7 +6578,11 @@ fn slice_page_selects_the_same_neighbor_as_the_keyboard() {
         let mut pads = make();
         hold(&mut pads, true);
         list_button(&mut pads, true);
-        cell(&mut pads, panel_note(if right { 2 } else { 1 }));
+        if right {
+            labelled_press(&mut pads, panel::View::Chop, "next slice");
+        } else {
+            turn(&mut pads, 30, 63);
+        }
         assert_eq!(
             keys.app.chop.as_ref().unwrap().selected,
             if right { 2 } else { 0 }

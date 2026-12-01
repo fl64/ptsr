@@ -83,12 +83,16 @@ const PATTERN: [Recipe; 6] = [
     recipe(
         "Write steps",
         &[
-            step("start or end Step Edit", &[A::PadEdit], "PAD BANK + step"),
+            step(
+                "start or end Step Edit",
+                &[A::PadEdit, A::PatternStepEdit],
+                "PAD BANK + place hits",
+            ),
             pads("each pad is one step of the row: a hit adds or removes it"),
             step(
                 "pads = steps or pads = sounds",
                 &[A::PatternPadsMode],
-                "PAD BANK · Steps · steps / sounds",
+                "PAD BANK + pads are",
             ),
         ],
     ),
@@ -99,7 +103,7 @@ const PATTERN: [Recipe; 6] = [
             step(
                 "delete the hit at the step",
                 &[A::PadClear],
-                "PAD BANK + erase",
+                "PAD BANK + erase hits",
             ),
         ],
     ),
@@ -109,12 +113,12 @@ const PATTERN: [Recipe; 6] = [
             step(
                 "hold, then hit a pad: the pad loses its hits",
                 &[A::PadClear],
-                "PAD BANK + erase",
+                "PAD BANK + erase hits",
             ),
             step(
                 "in a pass, turn erase on or off",
                 &[A::PatternErase],
-                "PAD BANK + erase",
+                "PAD BANK + erase hits",
             ),
         ],
     ),
@@ -178,7 +182,11 @@ const PADS: [Recipe; 6] = [
     Recipe {
         title: "Set up a pad",
         steps: &[
-            step("open the pad edit", &[A::PadEdit], ""),
+            step(
+                "open the pad edit",
+                &[A::PadEdit],
+                "RIGHT to Edit, then select a page",
+            ),
             step(
                 "select a value, then change it",
                 &[A::ParamPrev, A::ParamNext],
@@ -213,7 +221,7 @@ const CHOP: [Recipe; 5] = [
             step(
                 "equal parts, or cut at hits",
                 &[A::ChopParts, A::ChopHits],
-                "",
+                "auto cut · knob 7 amount",
             ),
             step("cut at the cursor", &[A::ChopCut], ""),
         ],
@@ -224,7 +232,7 @@ const CHOP: [Recipe; 5] = [
             step(
                 "select the slice",
                 &[A::MarkerSelect(-1), A::MarkerSelect(1)],
-                "LEFT / RIGHT",
+                "knob 1",
             ),
             step(
                 "move the start",
@@ -251,8 +259,17 @@ const CHOP: [Recipe; 5] = [
     recipe(
         "Assign the slices to the pads",
         &[
-            step("start the assignment", &[A::ChopAssign], ""),
-            step("apply the plan", &[A::ChopEdit], "PAD BANK + P4"),
+            step(
+                "start the assignment",
+                &[A::ChopAssign],
+                "PAD BANK + to pads",
+            ),
+            pads("hit the start pad. To pads places the slices at once"),
+            step(
+                "apply a plan by hand",
+                &[A::ChopEdit],
+                "P4 by hand, targets, P4 apply",
+            ),
         ],
     ),
     UNDO,
@@ -270,7 +287,7 @@ const FILES: [Recipe; 4] = [
             step(
                 "open a folder / go up",
                 &[A::BrowserEnter, A::BrowserParent],
-                "RIGHT / LEFT",
+                "PAD BANK + open folder / folder up",
             ),
             step("filter by name", &[A::BrowserFilter], ""),
         ],
@@ -298,7 +315,7 @@ const FX: [Recipe; 3] = [
         &[step(
             "previous / next slot",
             &[A::PagePrev, A::PageNext],
-            "LEFT / RIGHT",
+            "PAD BANK + prev slot / next slot",
         )],
     ),
     recipe(
@@ -328,7 +345,11 @@ const FX: [Recipe; 3] = [
 const SETTINGS: [Recipe; 3] = [
     recipe(
         "Select a tab",
-        &[step("next tab", &[A::SettingsTab], "LEFT / RIGHT")],
+        &[step(
+            "next tab",
+            &[A::SettingsTab],
+            "PAD BANK + prev tab / next tab",
+        )],
     ),
     recipe(
         "Change a value",
@@ -422,6 +443,7 @@ pub(super) fn group(a: A) -> Group {
         | A::PadPage(_)
         | A::SettingsRow(_)
         | A::SettingsTab
+        | A::SettingsTabPrev
         | A::ScreenPads
         | A::ScreenPattern
         | A::ScreenSettings
@@ -540,7 +562,7 @@ impl App {
         {
             Some((page, cell, label)) => format!(
                 "PAD BANK{} + P{} {label}",
-                if page == 2 { " Steps" } else { "" },
+                if page == 2 { " Edit" } else { "" },
                 tui::device_number(usize::from(cell))
             ),
             None => format!("keyboard {keys}"),

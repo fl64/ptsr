@@ -100,6 +100,11 @@ pub(super) fn describe(a: Action) -> String {
             "chop: the sound gain of the slice's pads puts the peak at −1 dB".into()
         }
         Action::ChopCut => "chop: cut at the cursor".into(),
+        Action::ChopAutoCut => "chop: select By hits or Equal and cut with its last amount".into(),
+        Action::ChopToPads => {
+            "chop: place slices from one target hit; P4 opens a plan by hand".into()
+        }
+        Action::SettingsTabPrev => "previous settings tab".into(),
         Action::ChopParts => {
             "chop: equal parts 2, 4, 8, 16, 32; assigning: in order / by hand".into()
         }

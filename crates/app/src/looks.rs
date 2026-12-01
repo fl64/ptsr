@@ -17,12 +17,21 @@ impl App {
     pub(super) fn grey(&self, view: View, action: Action) -> Option<Grey> {
         let why = |text: &str| Some(Grey::Why(text.into()));
         let abs = self.pads.selected_abs();
+        if !self.panel_mode_allows(action) {
+            let exit = self.panel_work_mode().map_or("screens", |mode| mode.exit());
+            return Some(Grey::Why(format!("P1 {exit} first")));
+        }
         match (view, action) {
             (View::Pads | View::PadEdit, Action::PadsSourcePin) => {
                 (!self.source_pin_available()).then(|| Grey::Why("select a loaded sample".into()))
             }
             (_, Action::Undo) => (!self.undo_waits()).then(|| Grey::Why("nothing to undo".into())),
             (_, Action::Redo) => self.redo_refusal().map(|text| Grey::Why(text.into())),
+            (View::Pads | View::PadEdit, Action::PadModeNext | Action::PadPitchGateToggle)
+                if self.pads.marked.is_empty() && self.pads.file[abs].is_none() =>
+            {
+                why("the pad is empty")
+            }
             (View::Pads | View::PadEdit, Action::PadCopy) => (self.pads.sound[abs].is_none()
                 || self.pads.missing[abs]
                 || self.pads.loading[abs].is_some())
@@ -50,7 +59,7 @@ impl App {
             .then(|| Grey::Why("nothing to reset".into())),
             (View::Settings, Action::SettingsLearn) => self.settings_choose_refusal().and_then(why),
             (View::Pattern, Action::ParamPrev | Action::ParamNext) if !self.pattern_view.edit => {
-                why("Open Step Edit to select a hit.")
+                why("turn on place hits first")
             }
             (View::Pattern, Action::PatternViewPrev | Action::PatternViewNext) => {
                 let finer = action == Action::PatternViewNext;
@@ -63,7 +72,7 @@ impl App {
             }
             // The pads mode belongs to Step Edit (177).
             (View::Pattern, Action::PatternPadsMode) => {
-                (!self.pattern_view.edit).then(|| Grey::Why("open Step Edit first".into()))
+                (!self.pattern_view.edit).then(|| Grey::Why("turn on place hits first".into()))
             }
             (
                 View::Pattern,
@@ -75,7 +84,7 @@ impl App {
                 }
                 match self.browser.current() {
                     None => why("select a file"),
-                    Some(entry) if entry.is_dir => why("RIGHT opens the folder"),
+                    Some(entry) if entry.is_dir => why("P14 opens the folder"),
                     Some(_) => {
                         let path = self.browser.selected_file()?;
                         (action == Action::BrowserLoad && same_whole_sound(&self.pads, abs, &path))
@@ -83,6 +92,11 @@ impl App {
                     }
                 }
             }
+            (View::Chop | View::ChopEdit, Action::ChopToPads) => self
+                .chop
+                .as_ref()
+                .is_none_or(|chop| chop.markers.is_empty())
+                .then(|| Grey::Why("no cuts to place".into())),
             (View::Chop, Action::ChopCommit) => self
                 .plan_apply_refusal()
                 .map(|(_, text)| Grey::Why(text.into())),
@@ -112,7 +126,7 @@ impl App {
                 .slice_pads()
                 .is_empty()
                 .then(|| Grey::Why("put the slice on a pad first".into())),
-            (View::ChopEdit, Action::MarkerDelete | Action::SliceEndDelete) => {
+            (View::Chop | View::ChopEdit, Action::MarkerDelete | Action::SliceEndDelete) => {
                 self.join_blocked(Some(action)).then_some(Grey::Itself)
             }
             _ => None,
@@ -177,7 +191,8 @@ impl App {
         match action {
             Action::MetronomeToggle => on(self.transport.metronome),
             Action::FxMute => on(self.pads.fx[self.fx_slot].return_muted),
-            Action::PatternErase => on(self.erase_pads || self.pattern_erasing()),
+            Action::PatternErase => (self.erase_pads || self.pattern_erasing()).then_some("on"),
+            Action::PatternStepEdit => self.pattern_view.edit.then_some("on"),
             Action::PatternPadsMode => Some(if self.pattern_view.pads_steps {
                 "steps"
             } else {
@@ -197,15 +212,15 @@ impl App {
             Action::RecordOutputToggle => on(self
                 .recording
                 .is_some_and(|(source, _)| source == audio::SOURCE_OUTPUT)),
-            Action::PadsToggle => on(!self.ui.hide_pads),
-            Action::PadsStripToggle => Some(self.source_view.view_name()),
+            Action::PadsToggle => Some(if self.ui.hide_pads { "hidden" } else { "shown" }),
+            Action::PadsStripToggle => Some(if self.source_view.view_name() == "Sound" {
+                "sound"
+            } else {
+                "rhythm"
+            }),
             Action::PadsSourcePin => on(self.source_view.pinned(&self.pads)),
             Action::ChopPlayMode => self.chop.as_ref().map(|c| c.play.name()),
             Action::ChopLoopToggle => self.chop.as_ref().and_then(|c| on(c.looping)),
-            Action::ChopSnapToggle => self.chop.as_ref().map(|c| match c.snap {
-                chop::Snap::Off => "even",
-                snap => snap.name(),
-            }),
             Action::ChopAsPadToggle => self.chop.as_ref().and_then(|c| on(c.as_pad)),
             Action::PadModeNext => Some(if self.pads.gate[abs] {
                 "gate"
@@ -213,11 +228,13 @@ impl App {
                 "1 shot"
             }),
             Action::PadPitchGateToggle => on(self.pads.pitch_gate[abs]),
-            Action::PadMarkToggle => on(self.pads.marking),
+            Action::PadMarkToggle => {
+                (self.pads.marking || !self.pads.marked.is_empty()).then_some("on")
+            }
             Action::PatternOverviewEmptyToggle => Some(if self.pattern_view.hide_empty_banks {
-                "used"
+                "hidden"
             } else {
-                "all"
+                "shown"
             }),
             Action::BrowserPreviewToggle => on(self.preview_on),
             Action::BrowserFavorite => on(self.browser.favorite_now()),
@@ -226,21 +243,10 @@ impl App {
     }
 
     /// The action of a panel cell replaces or removes the owner's work (138).
-    pub(super) fn warns(view: View, action: Action) -> bool {
+    pub(super) fn warns(_view: View, action: Action) -> bool {
         matches!(
-            (view, action),
-            (View::Pads | View::PadEdit, Action::PadClear)
-                | (View::Pattern, Action::PatternClear)
-                | (View::Files, Action::BrowserLoad)
-                | (
-                    View::Chop,
-                    Action::ChopParts
-                        | Action::ChopEqualParts
-                        | Action::ChopHits
-                        | Action::ChopHitsBack
-                        | Action::ChopCutsClear
-                        | Action::ChopTrimSilence
-                )
+            action,
+            Action::PadClear | Action::PatternClear | Action::ChopCutsClear | Action::Quit
         )
     }
 }

@@ -20,6 +20,7 @@ const UNDO: usize = 64;
 const REGION_TURN: usize = usize::MAX;
 /// `turning` of the threshold knob: the same, one below the region's.
 const THRESHOLD_TURN: usize = usize::MAX - 1;
+const PARTS_TURN: usize = usize::MAX - 2;
 
 /// What a cut in time did: refused (outside the range or too close to another cut),
 /// placed where pressed, or snapped to the nearest hit.
@@ -144,7 +145,18 @@ impl PlayMode {
 
 /// One undo step: the cuts with their ids, the range, the epoch and the threshold,
 /// as they were before a change.
-type UndoStep = (Vec<usize>, Vec<u32>, Region, u32, f32);
+#[derive(Clone)]
+struct UndoStep {
+    markers: Vec<usize>,
+    ids: Vec<u32>,
+    range: Region,
+    epoch: u32,
+    threshold_db: f32,
+    auto_equal: bool,
+    auto_started: bool,
+    parts: Option<usize>,
+    hand: bool,
+}
 
 pub(super) struct RedoCut {
     step: UndoStep,
@@ -202,6 +214,8 @@ pub struct Chop {
     threshold_set: bool,
     /// The last equal-parts count, so Tab goes on from it.
     pub parts: Option<usize>,
+    pub auto_equal: bool,
+    pub auto_started: bool,
     /// The page of the slice keys before a slice lies on a pad (132), apart from the pad
     /// bank; not saved.
     pub page: usize,
@@ -292,6 +306,8 @@ impl Chop {
             bands,
             band_mean,
             parts: None,
+            auto_equal: false,
+            auto_started: false,
             page: 0,
             rate: rate.max(1) as usize,
             undo: Vec::new(),
@@ -341,6 +357,8 @@ impl Chop {
             threshold_db: 0.0,
             threshold_set: false,
             parts: None,
+            auto_equal: false,
+            auto_started: false,
             page: 0,
             rate: self.rate,
             undo: Vec::new(),
@@ -383,13 +401,17 @@ impl Chop {
     }
 
     fn undo_step(&self) -> UndoStep {
-        (
-            self.markers.clone(),
-            self.ids.clone(),
-            self.range,
-            self.epoch,
-            self.threshold_db,
-        )
+        UndoStep {
+            markers: self.markers.clone(),
+            ids: self.ids.clone(),
+            range: self.range,
+            epoch: self.epoch,
+            threshold_db: self.threshold_db,
+            auto_equal: self.auto_equal,
+            auto_started: self.auto_started,
+            parts: self.parts,
+            hand: self.hand,
+        }
     }
 
     fn save_undo(&mut self) {
@@ -553,10 +575,26 @@ impl Chop {
 
     pub fn next_parts(&mut self) -> usize {
         let n = self.parts_next();
-        self.save_undo();
-        self.turning = None;
-        self.epoch = self.next_epoch;
-        self.next_epoch += 1;
+        self.equal_parts(n)
+    }
+
+    pub(super) fn equal_parts(&mut self, n: usize) -> usize {
+        self.cut_parts(n, false)
+    }
+
+    pub(super) fn turn_parts(&mut self, n: usize) -> usize {
+        self.cut_parts(n, true)
+    }
+
+    fn cut_parts(&mut self, n: usize, turn: bool) -> usize {
+        if !turn || self.turning != Some(PARTS_TURN) {
+            self.save_undo();
+            self.epoch = self.next_epoch;
+            self.next_epoch += 1;
+        }
+        self.auto_equal = true;
+        self.auto_started = true;
+        self.turning = turn.then_some(PARTS_TURN);
         let (start, len) = (self.range.start, self.range.end - self.range.start);
         let mut cuts: Vec<usize> = (1..n).map(|i| start + len * i / n).collect();
         cuts.dedup();
@@ -594,6 +632,8 @@ impl Chop {
     /// Replaces the cuts with the starts of the hits within the threshold below the
     /// loudest hit of the region; returns the number of cuts.
     fn cut_by_hits(&mut self) -> usize {
+        self.auto_equal = false;
+        self.auto_started = true;
         // the marks of the hits mode are these cuts (51)
         let cuts = self.strong_hits();
         self.hand = false;
@@ -646,6 +686,16 @@ impl Chop {
         self.threshold_set = true;
         let n = self.cut_by_hits();
         Some((next, n))
+    }
+
+    pub(super) fn recut_hits(&mut self, db: f32) {
+        self.save_undo();
+        self.turning = None;
+        self.epoch = self.next_epoch;
+        self.next_epoch += 1;
+        self.threshold_db = db;
+        self.threshold_set = true;
+        self.cut_by_hits();
     }
 
     /// The threshold as a knob position 0..1: 0 is 0 dB, 1 is −40 dB below the loudest hit.
@@ -1206,7 +1256,22 @@ impl Chop {
         true
     }
 
-    fn restore_cut(&mut self, (markers, ids, range, epoch, threshold_db): UndoStep) {
+    fn restore_cut(&mut self, step: UndoStep) {
+        let UndoStep {
+            markers,
+            ids,
+            range,
+            epoch,
+            threshold_db,
+            auto_equal,
+            auto_started,
+            parts,
+            hand,
+        } = step;
+        self.auto_equal = auto_equal;
+        self.auto_started = auto_started;
+        self.parts = parts;
+        self.hand = hand;
         for (&id, &pos) in ids.iter().zip(&markers) {
             self.known.insert(id, pos);
         }
@@ -2286,7 +2351,9 @@ impl App {
             }
             self.change_plan(plan.clone(), before);
         }
-        if let Some(&(slice, _)) = plan.targets(count).iter().find(|t| t.1 == abs) {
+        if !(matches!(source, pads::HitSource::Midi) && self.panel.visible())
+            && let Some(&(slice, _)) = plan.targets(count).iter().find(|t| t.1 == abs)
+        {
             self.play_slice(slice);
         }
         None
@@ -2445,7 +2512,11 @@ impl App {
         );
         // the chop stays open: its cuts can still be moved and the pads follow
         self.plan = None;
-        self.goto(Screen::Pads);
+        self.goto(if self.panel.placement_panel {
+            Screen::Chop
+        } else {
+            Screen::Pads
+        });
         self.dirty();
     }
     /// A loop playing on the chop screen takes the bounds as they are now (49): a moved cut,
@@ -2564,6 +2635,8 @@ pub(super) fn assign_deaf(a: &Action) -> bool {
             | Action::ChopHitsBack
             | Action::ThresholdStep(_)
             | Action::ChopAssign
+            | Action::ChopAutoCut
+            | Action::ChopToPads
             | Action::ChopZoom { .. }
             | Action::ChopRegionStart
             | Action::ChopRegionEnd

@@ -38,7 +38,7 @@ const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Chop, 33, &[Some("slice.start")]),
     (Group::Chop, 34, &[Some("slice.end")]),
     (Group::Chop, 35, &[None]),
-    (Group::Chop, 36, &[None]),
+    (Group::Chop, 36, &[None, Some("chop.threshold")]),
     // Change 124, then the setup knobs of 175; 177 gives the Pattern screen its pairs.
     (Group::Pattern, 30, &[Some("bank")]),
     (

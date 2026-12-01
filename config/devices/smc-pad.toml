@@ -134,7 +134,7 @@ e3 = "slice.start"
 e4 = "slice.end"
 e5 = "chop.region_start_pos"
 e6 = "chop.region_end_pos"
-e7 = "chop.threshold"
+e7 = "chop.auto_amount"
 
 [screens.pattern]
 # Pairs on one row (177): 1 step, 2 row; 3 bars, 4 tempo; 5 view grid, 6 quantize; 7 strength, 8 master

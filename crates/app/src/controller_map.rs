@@ -155,11 +155,7 @@ impl App {
             if let Some((page, slot, _)) = self.panel.cell_for(view, action)
                 && overrides[usize::from(slot - 1)].is_none()
             {
-                let page = match (view, page) {
-                    (View::PadEdit, _) => "Edit",
-                    (View::Pads, 3) => "Organize",
-                    _ => "Play",
-                };
+                let page = if page == 2 { "Edit" } else { "Pad" };
                 return Some(format!(
                     "PAD BANK {page} P{}",
                     tui::device_number(usize::from(slot))
@@ -519,6 +515,14 @@ impl App {
             Some("settings.value_next" | "settings.value_prev") => {
                 ("value", self.settings_value_available())
             }
+            Some("chop.auto_amount") => (
+                if self.chop.as_ref().is_some_and(|chop| chop.auto_equal) {
+                    "parts"
+                } else {
+                    "hits"
+                },
+                self.screen == input::Screen::Chop && self.chop.is_some() && self.plan.is_none(),
+            ),
             Some("files.scroll") => ("file", true),
             Some("projects.scroll") => ("select", true),
             Some(action) => {
@@ -552,6 +556,13 @@ impl App {
             Some("chop.region_start_pos") => "trim start",
             Some("chop.region_end_pos") => "trim end",
             Some("chop.threshold") => "hit level",
+            Some("chop.auto_amount") => {
+                if self.chop.as_ref().is_some_and(|chop| chop.auto_equal) {
+                    "number of equal parts"
+                } else {
+                    "number of cuts by hits"
+                }
+            }
             Some("pad.send_1") => "send to FX 1",
             Some("pad.send_2") => "send to FX 2",
             Some(action) => {

@@ -152,7 +152,7 @@ fn other_modes_keep_the_meaning_of_p4() {
 
     let source = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, source);
-    labelled_cell(&mut drive, panel::View::Chop, "by hand");
+    manual_cell(&mut drive);
     cell(&mut drive, 49);
     assert!(drive.app.plan.is_some());
     hold(&mut drive, true);
@@ -832,7 +832,7 @@ fn binding_changes_are_keyboard_only() {
     ];
     for pick in rows {
         let mut drive = midi_tab_drive(pick);
-        labelled_cell(&mut drive, View::Settings, "selected row");
+        labelled_cell(&mut drive, View::Settings, "choose");
         assert!(drive.app.ask.is_none() && drive.app.learning.is_none());
         assert!(drive.app.midi_run.is_none());
         assert_eq!(

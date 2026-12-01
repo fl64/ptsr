@@ -667,6 +667,8 @@ pub enum Action {
     ChopCut,
     /// Chop screen: the next equal-parts count; assigning: in order / by hand.
     ChopParts,
+    ChopAutoCut,
+    ChopToPads,
     /// Chop screen: chop by hits, stepping the threshold one lower; like equal parts
     /// this replaces the cuts and is one undo step.
     ChopHits,
@@ -806,6 +808,7 @@ pub enum Action {
     SettingsRow(i8),
     SettingsValue(i8),
     SettingsTab,
+    SettingsTabPrev,
     SmcList {
         next: bool,
     },
@@ -900,6 +903,8 @@ impl Action {
             "chop.cursor_next_cut" => Self::CursorJump { right: true },
             "chop.cursor_prev_cut" => Self::CursorJump { right: false },
             "chop.auto_mode_next" => Self::ChopParts,
+            "chop.auto_cut" => Self::ChopAutoCut,
+            "chop.to_pads" => Self::ChopToPads,
             "chop.parts" => Self::ChopEqualParts,
             "chop.hits" => Self::ChopHits,
             "chop.hits_back" => Self::ChopHitsBack,
@@ -1045,6 +1050,7 @@ impl Action {
             "settings.value_prev" => Self::SettingsValue(-1),
             "settings.value_next" => Self::SettingsValue(1),
             "settings.tab_next" => Self::SettingsTab,
+            "settings.tab_prev" => Self::SettingsTabPrev,
             "smc.list_prev" => Self::SmcList { next: false },
             "smc.list_next" => Self::SmcList { next: true },
             "settings.learn" => Self::SettingsLearn,
@@ -1338,6 +1344,10 @@ pub fn short_label(action: &str) -> &'static str {
         "chop.region_start_pos" => "trim<",
         "chop.region_end_pos" => "trim>",
         "chop.threshold" => "hits",
+        "chop.auto_amount" => "cuts",
+        "chop.auto_cut" => "auto",
+        "chop.to_pads" => "to pad",
+        "settings.tab_prev" => "tab<",
         "chop.threshold_up" => "th+1",
         "chop.threshold_down" => "th-1",
         "marker.delete" => "delcut",
@@ -2221,6 +2231,12 @@ pub const ACTIONS: &[ActionInfo] = &[
         knob: false,
     },
     ActionInfo {
+        name: "settings.tab_prev",
+        label: "previous settings tab",
+        group: Group::Settings,
+        knob: false,
+    },
+    ActionInfo {
         name: "settings.tab_next",
         label: "next tab",
         group: Group::Settings,
@@ -2337,6 +2353,24 @@ pub const ACTIONS: &[ActionInfo] = &[
     ActionInfo {
         name: "chop.cut",
         label: "cut at the cursor",
+        group: Group::Chop,
+        knob: false,
+    },
+    ActionInfo {
+        name: "chop.auto_amount",
+        label: "automatic cut amount",
+        group: Group::Chop,
+        knob: true,
+    },
+    ActionInfo {
+        name: "chop.auto_cut",
+        label: "select the automatic cut method",
+        group: Group::Chop,
+        knob: false,
+    },
+    ActionInfo {
+        name: "chop.to_pads",
+        label: "place slices from one pad hit",
         group: Group::Chop,
         knob: false,
     },

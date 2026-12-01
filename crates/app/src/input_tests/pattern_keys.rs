@@ -194,7 +194,7 @@ fn step_edit_help_follows_the_pads_mode() {
     let smc = help(&drive);
     assert!(
         smc.iter()
-            .any(|(key, label)| key == "P1" && label == "leave"),
+            .any(|(key, label)| key == "PAD BANK P1" && label == "place off"),
         "{smc:?}"
     );
     let full = drive.app.full_help_keys(&drive.keymap, true);

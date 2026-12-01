@@ -17,7 +17,7 @@ fn chop_from(drive: &mut Drive, source: Source) {
             drive.tap(KeyCode::F(3), M::NONE);
         }
         _ => {
-            labelled_cell(drive, panel::View::PadEdit, "chop pad");
+            labelled_cell(drive, panel::View::Pads, "chop pad");
         }
     }
 }

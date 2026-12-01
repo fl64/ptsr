@@ -3165,11 +3165,15 @@ Use a disposable projects root with no project. Browse to a folder with a sample
 
 ### 213: Panel pages
 
+Superseded by change 216 for factory page names and cell positions.
+
 - [ ] On Chop, open the panel. Press RIGHT for Slice. Press P7 to join right and P2 to undo. Press LEFT to return to Sample.
 - [ ] Repeat page navigation with the keyboard arrows. Browse the Pads and Patterns pages. Check the current page name in brackets at 80×26 and 120×40.
 - [ ] On Files, FX and Settings, check the page name. Use LEFT to return to Screens.
 
 ## 215: Command panels grouped by task
+
+The controller layout checks are superseded by change 216. The keyboard cursor and sound checks remain applicable.
 
 Implementation merged in [PR 96](https://github.com/fl64/ptsr/pull/96).
 The keyboard, physical controller, terminal and listening checks below remain open.
@@ -3206,3 +3210,52 @@ The current factory map is in [Command panel layout](plans/PANEL-LAYOUT.md).
 - [ ] Listen during each cut, join and loop adjustment. Check that playback continues until an explicit stop.
   This menu change needs no new WAV. Compare the existing normalization renders if necessary:
   `renders/138-normalize-before.wav` and `renders/138-normalize-after.wav`.
+
+## 216: Controller pages and direct targets
+
+Use a disposable project with a break on pad 13 and another sound on pad 14.
+This level 2 walk takes about 15 minutes. It covers moved cells, target hits and work modes.
+Repeat the screen checks at 80x26 and 120x40. Start with preset 3.
+These physical, terminal and listening checks remain open.
+
+### Controller
+
+- [ ] `PADS` → [PAD BANK] → [RIGHT] → `Edit` → [P15] Envelope.
+  Check that ENV shows under the bank row and that knob 7 changes attack. Keyboard pad edit must stay closed.
+- [ ] `Pad` → [P6] Mark all 16 → [P9] Play mode → [P1] Mark off.
+  Check that marks clear, the values stay and P2 Undo restores the previous values.
+- [ ] [P5] Mark pads → [PAD BANK] → hit three pads → [PAD BANK].
+  Check the marks above the cells. Press P10 Pitch gate, then P1 Mark off. Check both PAD BANK presses.
+- [ ] [P11] Copy pad → hit P14 without changing layers.
+  Answer P1 No for an occupied target. Repeat and answer P4 Yes. Check a single copy and silent target selection.
+- [ ] Repeat Copy and Swap with targets 5 to 16. Use LEFT or RIGHT to change the target bank.
+  For targets 1 to 4, close the panel first. With the panel open, P1 must cancel.
+- [ ] `CHOP` → [P9] Cursor step → knob 1 → [P10] Next slice.
+  Check one Chop page and the current cursor-step mode. Use P5 Cut here at the stationary cursor during playback.
+- [ ] [P13] Auto cut → knob 7 in both directions → [P13] Auto cut.
+  Check By hits and Equal, their amounts, the hand-cut question and one Undo after a knob turn.
+- [ ] [P8] To pads → hit P14. Check placement in order, the replacement question and the returning action page.
+  Repeat with P4 By hand, two targets and P4 Apply. Check that only those targets change.
+- [ ] `PATTERN` → [P5] Place hits → [PAD BANK] → four hits → [PAD BANK] → [P1] Place off.
+  Check visible steps and retained hits. Repeat with Erase hits. Check the grey cells and their exit notices.
+- [ ] Check Files P13 Folder up and P14 Open folder, FX P13/P14 Prev/Next slot and Settings P13/P14 Prev/Next tab.
+  On an action page, P1 must open Screens. Check P6 Help and P1 Close there.
+- [ ] Repeat target selection and marking with preset 5 Hold panel.
+  Hold a Gate pad before a layer change. Release it after the change. Check that the original voice stops once.
+- [ ] If Chop knob 7 still has its saved Threshold role, open F12 MIDI → SMC-PAD layout review.
+  Cancel once and check that the role stays. Accept only that slot, restart and check Auto cut amount.
+
+### Keyboard and sound
+
+- [ ] On Chop, use H, Shift+H and Y. Check the Auto cut state. Use P, target hits and Enter for the keyboard plan.
+- [ ] Open Help over a pending copy or slice plan. Press Esc once for Help and again for the pending operation.
+  Check that cancellation changes no pad. Repeat each close with controller P1.
+- [ ] Listen during cuts, joins and loop-bound changes. Check continued playback until an explicit stop.
+  Play a source and its copy. Turn volume and check for clicks. This change needs no new WAV.
+
+### Offline catalogue
+
+Run `task screens`. Compare these local frames with the base:
+`pads-panel-edit-*`, `pads-panel-mark-*`, `pads-panel-place-*`, `pads-panel-erase-*`,
+`chop-panel-to-pads-*` and `chop-panel-manual-*`.
+The on/off variants cover kitty graphics enabled and disabled. Physical composition remains an owner check.

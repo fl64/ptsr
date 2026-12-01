@@ -12,6 +12,7 @@
 
 If a saved map has old assignments, select `SMC-PAD layout review` in F12 MIDI.
 Compare the current and proposed roles. Accept the roles to replace.
+Chop knob 7 offers Auto cut amount for the previous Threshold role. Other owner roles stay.
 
 The device Note Repeat uses its own clock. Leave it off when you use ptsr.
 The supported repeat path is ptsr Note Repeat in change 100.
@@ -39,31 +40,33 @@ Preset 3 keeps the lamp on until the next tap. On preset 5 it follows the hold.
 
 ## Check the layout
 
-Use a disposable project with a break on pad 1 and a different sound on pad 2.
-On the panel, the P numbers are the numbers printed on the device. Each cell shows its number.
+These routes describe the factory layout of change 216. Physical checks remain open.
+Use a disposable project with a break on pad 13 and a different sound on pad 14.
+P numbers are the numbers printed on the device. Each cell shows its number.
+Use preset 3 unless the step names Hold panel.
 
-1. On Pads, use LEFT and RIGHT to change banks. Turn bank 1 knob 1.
-   Check that the selected pad stays the same.
-2. Open Chop. Turn knob 2 slowly in both directions. Turn knobs 3–4 for the
-   selected slice. Turn knobs 5–6 for the whole Chop region.
-3. On the visible panel, press LEFT for the screens view, then P12 Help. LEFT and RIGHT select the Help tabs. Check that F1 shows the
-   controller. Select knobs 3–6 on the diagram to read their full actions.
-4. Return to Pads. On TONE, turn E7, E5 and E3. Check the volume, pitch and mute
-   group of the selected pad. E1 selects the pad. E2 and E4 have no role here.
-   Open pad edit. Close the panel and press RIGHT to change the page.
-   Check that the knob strip marks the knob and shows the value.
-5. Start playback. Turn knob 8 in each bank. Listen for smooth
-   changes in volume. Press STOP. Check that playback pauses and the panel stays as it was.
-6. In the screens view, press P16 A1. Hit P6 Tap in time. Check the BPM.
-7. Start Copy from Pads. Release PAD BANK and hit an empty pad.
-   Copy to an occupied pad. Use P1 to cancel, then try again and use P4.
-   Play the source and target. Check the two sounds.
-8. Start Assign in Chop. Release PAD BANK and hit pads 1 and 16.
-   Hold PAD BANK and press P4 Apply. Read the pads that the result names.
-9. Hold PAD BANK and release it with Hold panel. Check that the playing grid returns
-   before a pad hit. Repeat a screen change with Hold panel, then with Off. Count PAD BANK,
-   reveal hits and action presses. Check that a hit cell lights for a short time. Use the [target counts](CONTROLLER-PATHS.md#target-routes)
-   for Copy and Assign. Record the route and the result.
+1. On Pads, close the panel. Press LEFT or RIGHT to change banks. Turn knob 1 to select pad 13 without sound.
+2. Tap PAD BANK. Press P13 Chop pad. Turn knob 2 to zoom.
+   Turn knobs 3 and 4 for slice bounds. Turn knobs 5 and 6 for trim.
+3. Press P9 Cursor step. Turn knob 1 or press P10 Next slice to select a slice.
+4. Press P13 Auto cut to select By hits or Equal. Turn knob 7 to change the amount. Hand cuts must ask before replacement.
+5. Press P8 To pads. The target pads appear. Press P14 to place the slices from that pad.
+6. Repeat To pads. Press P4 By hand. Hit target pads 13 and 10. Press P4 Apply. Check that only those targets change.
+7. On an action page, press P1 Screens, then P6 Help. Check the current controller roles. Press P1 Close.
+8. Open Pads. Press RIGHT for Edit. Press P13 Tone, P14 Sound, P15 Envelope, P16 Filter, P9 Pad FX or P10 Source.
+   Check the selected parameter page and knob strip. The cells must not open keyboard pad edit.
+9. Return to the Pad page. Press P6 Mark all 16. Change Play mode with P9. Press P1 Mark off.
+   Check that the marks clear and the changed play mode stays. Undo must restore the old values.
+10. Press P11 Copy pad. Hit empty target P14 without changing layers. Repeat with an occupied target.
+    Press P1 No to keep the target. Repeat and press P4 Yes. Play the source and target.
+11. Open Pattern. Turn knob 4 to set tempo. Use RECORD to record a pass.
+    Press P5 Place hits. Close the panel, hit steps, reopen it and press P1 Place off. Check that the hits stay.
+12. Start playback. Turn knob 8 in each bank. Listen for smooth volume changes. Press STOP and check that playback pauses.
+13. Repeat a screen change with Hold panel, then with Off. Count PAD BANK, reveal hits and action presses separately.
+    Check that a hit cell flashes and that releases keep their original sounding pads.
+
+See the [target routes](CONTROLLER-PATHS.md#target-routes) for playing-layer targets 1 to 4.
+Record physical results separately from automated checks.
 
 See [change 126 checks](../openspec/changes/126-knob-layout/proposal.md)
 for the full knob and keyboard pass. Listen to the transport reference at
