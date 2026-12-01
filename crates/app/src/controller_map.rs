@@ -432,6 +432,12 @@ impl App {
             ("Projects", "Project", "select")
         } else if self.path_picker.is_some() {
             ("Paths", "Folder", "folder")
+        } else if self.performance_active() {
+            (
+                "Repeat",
+                "Bank",
+                if self.pattern_knobs() { "step" } else { "pad" },
+            )
         } else if self.pattern_panel.is_some() && !self.pattern_view.overview {
             ("Transport", "Page", "param")
         } else if self.pattern_knobs() {
@@ -498,6 +504,9 @@ impl App {
                 position => (position, true),
             },
             Some("master.volume") => ("master", true),
+            Some("repeat.start") => ("start", self.performance_active()),
+            Some("repeat.end") => ("end", self.performance_active()),
+            Some("repeat.method") => ("repeat", self.performance_active()),
             // The Pattern screen names each knob with one plain word (177).
             Some("pattern.row") => ("row", true),
             Some("pattern.view") => ("grid", true),
@@ -618,8 +627,7 @@ impl App {
             .find(|profile| profile.name == "SMC-PAD")
             .filter(|_| connected)?;
         let edit = self.edit_keys();
-        let action =
-            |name| profile.control_action_context(self.screen, edit, self.pattern_knobs(), name);
+        let action = |name| profile.control_action_mode(self.screen, self.focus().mode, name);
         let (page, list, _) = self.smc_context();
         // A visible panel takes LEFT and RIGHT for its views (127); the hint says so (134).
         let (page, list) = if self.panel.visible()
@@ -685,6 +693,7 @@ impl App {
                 && !self.ui.hide_pads
                 && !self.pattern_view.overview
                 && !edit
+                && !self.performance_active()
                 && self.recording.is_none()
                 && self.pattern_panel.is_none()
                 && !self.help_open
@@ -764,10 +773,7 @@ impl App {
             };
         };
         let profile = &devices[index].profile;
-        let edit = self.edit_keys();
-        let action = |name: &str| {
-            profile.control_action_context(self.screen, edit, self.pattern_knobs(), name)
-        };
+        let action = |name: &str| profile.control_action_mode(self.screen, self.focus().mode, name);
         let panel_role = |name: &str| {
             let cell = name.strip_prefix('c')?.parse::<u8>().ok()?;
             if profile.name != "SMC-PAD" || action(name) != Some("panel.cell") {

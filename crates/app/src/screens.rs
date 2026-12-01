@@ -1,5 +1,7 @@
 //! Deterministic text catalogue. This module exists only in the test binary.
 
+mod performance;
+
 use super::*;
 use ratatui::{
     Terminal, TerminalOptions, Viewport, backend::CrosstermBackend, buffer::Buffer, layout::Rect,
@@ -135,6 +137,12 @@ enum Mode {
     PanelDisconnected,
     PanelImageOn,
     PanelImageOff,
+    RepeatGrid,
+    RepeatFree,
+    RepeatGroup,
+    RepeatPanel,
+    RepeatPattern,
+    RepeatFallback,
 }
 
 impl Mode {
@@ -264,10 +272,22 @@ impl Mode {
         Self::PanelDisconnected,
         Self::PanelImageOn,
         Self::PanelImageOff,
+        Self::RepeatGrid,
+        Self::RepeatFree,
+        Self::RepeatGroup,
+        Self::RepeatPanel,
+        Self::RepeatPattern,
+        Self::RepeatFallback,
     ];
 
     fn name(self) -> &'static str {
         match self {
+            Self::RepeatGrid => "repeat-grid",
+            Self::RepeatFree => "repeat-free",
+            Self::RepeatGroup => "repeat-group",
+            Self::RepeatPanel => "repeat-panel",
+            Self::RepeatPattern => "repeat-pattern",
+            Self::RepeatFallback => "repeat-fallback",
             Self::Normal => "normal",
             Self::FilesLegacy => "legacy-help",
             Self::QuietEmpty => "quiet-empty",
@@ -398,6 +418,12 @@ impl Mode {
 
     fn applies(self, screen: Screen) -> bool {
         match self {
+            Self::RepeatGrid
+            | Self::RepeatFree
+            | Self::RepeatGroup
+            | Self::RepeatPanel
+            | Self::RepeatPattern
+            | Self::RepeatFallback => screen == Screen::Pads,
             // F1 tabs by task: Pads and the Pattern screen (178).
             Self::HelpKeys | Self::PatternHelp | Self::PatternHelpKeys => screen == Screen::Pads,
             Self::SourceLive
@@ -627,6 +653,12 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pattern-knobs",
                         "pattern-erase-pads",
                         "panel-edit",
+                        "repeat-grid",
+                        "repeat-free",
+                        "repeat-group",
+                        "repeat-panel",
+                        "repeat-pattern",
+                        "repeat-fallback",
                         "panel-mark-on",
                         "panel-mark-off",
                         "panel-place-on",
@@ -820,6 +852,12 @@ fn fixture(case: Case, now: Instant) -> App {
         fixture_smc_knob_strip(&mut app, now);
     }
     match case.mode {
+        Mode::RepeatGrid
+        | Mode::RepeatFree
+        | Mode::RepeatGroup
+        | Mode::RepeatPanel
+        | Mode::RepeatPattern
+        | Mode::RepeatFallback => performance::add(&mut app, case.mode, now),
         Mode::PanelEdit => {
             app.panel.reveal("SMC-PAD-Master offline");
             app.move_panel_page(1);
@@ -1505,6 +1543,7 @@ fn render_app_layers(
     let kitty = !matches!(
         case.mode,
         Mode::Safety
+            | Mode::RepeatFallback
             | Mode::FilesLegacy
             | Mode::PatternSafety
             | Mode::PatternViewSafety
@@ -1582,11 +1621,7 @@ fn render_app_layers(
             pattern_recording,
             kitty,
         );
-        if app.pattern_view.overview || case.mode == Mode::FilesLegacy {
-            as_combos(groups)
-        } else {
-            without_modifiers(groups)
-        }
+        app.filter_help_groups(keymap, groups, kitty, None)
     };
     let history = app.message_history();
     let help = tui::Help {
@@ -1769,6 +1804,18 @@ fn check_frame(case: Case, buffer: &Buffer) {
         )
     };
     match case.mode {
+        Mode::RepeatGrid
+        | Mode::RepeatFree
+        | Mode::RepeatGroup
+        | Mode::RepeatPanel
+        | Mode::RepeatPattern
+        | Mode::RepeatFallback => {
+            require("REPEAT");
+            require("repeat off");
+            if case.mode == Mode::RepeatFallback {
+                require("1 bar");
+            }
+        }
         Mode::Picker | Mode::PickerName => require("PROJECT"),
         Mode::PanelMain
         | Mode::PanelContext
@@ -2976,6 +3023,12 @@ L="none"
                     | Mode::PatternStepSteps
                     | Mode::PatternStepSounds
                     | Mode::PatternStepFinePage
+                    | Mode::RepeatGrid
+                    | Mode::RepeatFree
+                    | Mode::RepeatGroup
+                    | Mode::RepeatPanel
+                    | Mode::RepeatPattern
+                    | Mode::RepeatFallback
             ) && !app
                 .pattern_record_state()
                 .is_some_and(|state| state.phase != engine::capture::Phase::Idle)

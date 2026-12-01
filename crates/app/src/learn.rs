@@ -486,7 +486,9 @@ impl App {
     /// The screen's own group, under its edit group.
     pub(super) fn screen_group(&self) -> input::Group {
         // Keep the existing Settings helper result, not its registry identity.
-        if self.screen == Screen::Settings {
+        if self.performance_active() {
+            input::Group::Repeat
+        } else if self.screen == Screen::Settings {
             input::Group::Files
         } else {
             self.screen.group()

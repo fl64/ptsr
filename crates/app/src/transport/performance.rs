@@ -1,0 +1,375 @@
+//! Temporary group controls and input ownership. Saved pads do not change here.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+
+use engine::performance::{Method, Settings, Snapshot, next_id};
+use input::midi::Param;
+
+use crate::{Action, App, HeldPads, Instant, Keymap, Level, PADS_PER_BANK, Screen, event, midi};
+
+const TARGET: u64 = u64::MAX - 16;
+const MIN_WINDOW: f32 = 0.000_001;
+
+struct KeyHold {
+    released: Arc<AtomicBool>,
+}
+
+pub(super) struct State {
+    session: u64,
+    epoch: u64,
+    revision: u64,
+    settings: Settings,
+    accepted: bool,
+    refused: u64,
+    keyboard_releases: bool,
+    keys: [Option<KeyHold>; PADS_PER_BANK],
+    held: [u64; 2],
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            session: 0,
+            epoch: 0,
+            revision: 0,
+            settings: Settings::default(),
+            accepted: false,
+            refused: 0,
+            keyboard_releases: true,
+            keys: std::array::from_fn(|_| None),
+            held: [0; 2],
+        }
+    }
+}
+
+impl State {
+    fn close(&mut self) {
+        for hold in self.keys.iter().flatten() {
+            hold.released.store(true, SeqCst);
+        }
+        self.session = 0;
+        self.revision = 0;
+        self.settings = Settings::default();
+        self.accepted = false;
+        self.held = [0; 2];
+    }
+}
+
+impl super::State {
+    pub(crate) fn performance_session_for_exit(&self) -> u64 {
+        self.performance.session
+    }
+}
+
+impl App {
+    pub(crate) fn performance_session(&self) -> u64 {
+        let state = &self.transport.performance;
+        if self.screen == Screen::Pads
+            && self
+                .audio
+                .as_ref()
+                .is_some_and(|audio| audio.project.epoch.load(SeqCst) == state.epoch)
+        {
+            state.session
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn performance_active(&self) -> bool {
+        self.performance_session() != 0
+    }
+
+    pub(crate) fn performance_snapshot(&self) -> Snapshot {
+        let state = &self.transport.performance;
+        Snapshot {
+            session: self.performance_session(),
+            revision: state.revision,
+            settings: state.settings,
+            held: state.held,
+            refused: state.refused,
+        }
+    }
+
+    pub(crate) fn performance_fallback(&self) -> bool {
+        self.performance_active() && !self.transport.performance.keyboard_releases
+    }
+
+    pub(crate) fn performance_notice(&mut self, text: &str) {
+        self.post_notice(Level::Info, (text.into(), Instant::now()));
+    }
+
+    pub(crate) fn toggle_performance(&mut self) {
+        if self.performance_active() {
+            self.end_performance();
+            return;
+        }
+        if self.screen != Screen::Pads || self.transport_input_blocked() || self.help_open {
+            return;
+        }
+        if self.edit
+            || self.pattern_view.edit
+            || self.pattern_panel.is_some()
+            || self.erase_pads
+            || self.pads.marking
+            || !self.pads.marked.is_empty()
+            || self.pattern_erasing()
+            || self.copy_in_hand.is_some()
+            || self.pad_in_hand.is_some()
+            || self.browser.in_hand.is_some()
+        {
+            self.performance_notice("Repeat blocked: leave the current mode first.");
+            return;
+        }
+        if self
+            .audio
+            .as_ref()
+            .is_some_and(|audio| audio.pattern_capture.finish_for_save().is_some())
+            || self
+                .pattern_record_state()
+                .is_some_and(|s| s.phase != engine::capture::Phase::Idle)
+        {
+            self.performance_notice("Repeat blocked: pattern recording is active.");
+            return;
+        }
+        let Some(audio) = self.audio_alive() else {
+            self.performance_notice("Repeat unavailable: audio is not ready.");
+            return;
+        };
+        let epoch = audio.project.epoch.load(SeqCst);
+        let refused = audio.stats.performance(epoch).map_or(0, |s| s.refused);
+        let session = next_id();
+        if !self.try_send(engine::Command::PerformanceSession { session }) {
+            self.performance_notice("Repeat not started: wait for audio, then try again.");
+            return;
+        }
+        let state = &mut self.transport.performance;
+        state.session = session;
+        state.epoch = epoch;
+        state.revision = 0;
+        state.settings = Settings::default();
+        state.accepted = false;
+        state.refused = refused;
+        for target in TARGET - 2..=TARGET {
+            self.takeover.reset_target(target);
+        }
+        self.performance_notice("Repeat on: hold pads. Knobs 3 start, 4 end, 7 repeat.");
+    }
+
+    pub(crate) fn end_performance(&mut self) {
+        if self.transport.performance.session != 0 {
+            self.send(engine::Command::PerformanceSession { session: 0 });
+        }
+        self.transport.performance.close();
+        self.performance_notice("repeat off · original sounds stay");
+    }
+
+    pub(crate) fn finish_performance_feedback(&mut self) {
+        let Some(audio) = self.audio.as_ref() else {
+            return;
+        };
+        let epoch = audio.project.epoch.load(SeqCst);
+        let state = &mut self.transport.performance;
+        if state.session == 0 {
+            return;
+        }
+        if state.epoch != epoch {
+            state.close();
+            return;
+        }
+        let Some(snapshot) = audio.stats.performance(epoch) else {
+            return;
+        };
+        if snapshot.session != state.session {
+            if state.accepted || snapshot.refused > state.refused {
+                state.close();
+                self.performance_notice("Repeat not started: pattern recording is active.");
+            }
+            return;
+        }
+        state.accepted = true;
+        state.held = snapshot.held;
+        state.refused = snapshot.refused;
+        if snapshot.revision == state.revision {
+            state.settings = snapshot.settings;
+        }
+    }
+
+    fn performance_controls_available(&self) -> bool {
+        self.performance_active() && !self.transport_input_blocked() && !self.help_open
+    }
+
+    fn send_performance_settings(&mut self, settings: Settings) {
+        let revision = self.transport.performance.revision.saturating_add(1);
+        if self.try_send(engine::Command::PerformanceSettings {
+            session: self.performance_session(),
+            revision,
+            settings,
+        }) {
+            self.transport.performance.revision = revision;
+            self.transport.performance.settings = settings;
+        }
+    }
+
+    pub(crate) fn performance_step(&mut self, param: Param, steps: i32, fine: bool) {
+        if !self.performance_controls_available() {
+            return;
+        }
+        let mut settings = self.transport.performance.settings;
+        let amount = steps as f32 * if fine { 0.0001 } else { 0.001 };
+        match param {
+            Param::RepeatStart => {
+                settings.window.start =
+                    (settings.window.start + amount).clamp(0.0, settings.window.end - MIN_WINDOW)
+            }
+            Param::RepeatEnd => {
+                settings.window.end =
+                    (settings.window.end + amount).clamp(settings.window.start + MIN_WINDOW, 1.0)
+            }
+            Param::RepeatMethod => {
+                let at = Method::ALL
+                    .iter()
+                    .position(|&m| m == settings.method)
+                    .unwrap_or(2);
+                settings.method = Method::ALL[(at as i64 + i64::from(steps)).clamp(0, 5) as usize];
+            }
+            _ => return,
+        }
+        self.send_performance_settings(settings);
+    }
+
+    pub(crate) fn performance_knob(
+        &mut self,
+        port: &str,
+        control: &str,
+        param: Param,
+        value: f32,
+        takeover: bool,
+    ) {
+        if !self.performance_controls_available() || !value.is_finite() {
+            return;
+        }
+        let mut settings = self.transport.performance.settings;
+        let (target, current) = match param {
+            Param::RepeatStart => (TARGET, settings.window.start),
+            Param::RepeatEnd => (TARGET - 1, settings.window.end),
+            Param::RepeatMethod => (TARGET - 2, settings.method as u8 as f32 / 5.0),
+            _ => return,
+        };
+        let value = if takeover {
+            self.takeover.apply(port, control, target, value, current)
+        } else {
+            Ok(value)
+        };
+        let Ok(value) = value else {
+            self.performance_notice("Repeat: move the knob toward the current value.");
+            return;
+        };
+        match param {
+            Param::RepeatStart => {
+                settings.window.start = value.clamp(0.0, settings.window.end - MIN_WINDOW)
+            }
+            Param::RepeatEnd => {
+                settings.window.end = value.clamp(settings.window.start + MIN_WINDOW, 1.0)
+            }
+            Param::RepeatMethod => {
+                settings.method = Method::ALL[(value.clamp(0.0, 1.0) * 5.0).round() as usize]
+            }
+            _ => return,
+        }
+        self.send_performance_settings(settings);
+    }
+
+    pub(crate) fn performance_keyboard_press(&mut self, pad: usize, velocity: f32) {
+        if !self.performance_controls_available() || pad >= PADS_PER_BANK {
+            return;
+        }
+        if self.transport.performance.keys[pad]
+            .as_ref()
+            .is_some_and(|h| !h.released.load(SeqCst))
+        {
+            return;
+        }
+        let released = Arc::new(AtomicBool::new(false));
+        let abs = self.pads.bank * PADS_PER_BANK + pad;
+        let command = engine::Command::PerformancePress {
+            session: self.performance_session(),
+            id: next_id(),
+            pad: abs,
+            velocity,
+            released: released.clone(),
+            one_bar: !self.transport.performance.keyboard_releases,
+        };
+        if self.try_send(command) {
+            self.transport.performance.keys[pad] = Some(KeyHold { released });
+            self.pads.hit(abs);
+            self.meters.hit(Instant::now());
+            self.splash = false;
+        }
+    }
+
+    pub(crate) fn performance_key_release(
+        &mut self,
+        keymap: &Keymap,
+        key: &event::KeyEvent,
+        kitty: bool,
+        held: &mut HeldPads,
+    ) -> bool {
+        self.transport.performance.keyboard_releases = kitty;
+        if key.kind != event::KeyEventKind::Release {
+            return false;
+        }
+        let mut plain = *key;
+        plain.modifiers = event::KeyModifiers::empty();
+        let Some(Action::PadRelease { pad }) = keymap.resolve_in(Screen::Pads, false, &plain)
+        else {
+            return false;
+        };
+        let Some(hold) = self.transport.performance.keys[pad].take() else {
+            return false;
+        };
+        hold.released.store(true, SeqCst);
+        held.filter(Action::PadRelease { pad });
+        true
+    }
+
+    pub(crate) fn performance_midi_hit(
+        &mut self,
+        abs: usize,
+        velocity: f32,
+        sound: midi::PadSound,
+        released: Option<Arc<AtomicBool>>,
+    ) {
+        if self.ask.is_some()
+            || self.screen_learn.is_some()
+            || self.learning.is_some()
+            || self.midi_run.is_some()
+        {
+            return;
+        }
+        let pad = if matches!(sound, midi::PadSound::UiUnattempted { deferred: true }) {
+            self.pads.bank * PADS_PER_BANK + abs % PADS_PER_BANK
+        } else {
+            abs
+        };
+        if matches!(sound, midi::PadSound::UiUnattempted { .. }) {
+            let Some(released) = released else { return };
+            if !self.try_send(engine::Command::PerformancePress {
+                session: self.performance_session(),
+                id: next_id(),
+                pad,
+                velocity,
+                released,
+                one_bar: false,
+            }) {
+                return;
+            }
+        }
+        if sound != midi::PadSound::DirectRejected {
+            self.pads.hit(pad);
+            self.meters.hit(Instant::now());
+            self.splash = false;
+        }
+    }
+}

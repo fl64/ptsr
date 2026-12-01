@@ -179,6 +179,11 @@ These examples do not prove real kitty composition, controller operation or list
 3. Press `Shift` and a pad together. The hit has full velocity.
 4. Press `Space` on the pads screen. The transport starts or stops. Use
    `Alt+M` to turn the metronome on or off.
+5. `[217]` On Pads or Pattern, press `Shift+N` for Repeat. Hold one or several pads.
+   Use `Left/Right` to select FREE or a grid rate. Use `Ctrl+J/L` for start and `Alt+J/L` for end.
+   SMC-PAD uses P7 Repeat, then playing pads and bank 1 knobs 3 start, 4 end and 7 repeat.
+   Release ends the temporary effect. `Esc` or panel P1 Repeat off restores the ordinary controls.
+   Record the result with output recording. A1 pattern recording requires Repeat off.
 
 ## Name a pad
 

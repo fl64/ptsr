@@ -1634,14 +1634,7 @@ fn main() -> std::io::Result<()> {
             pattern_recording,
             kitty,
         );
-        let groups = match (&app.project_picker, mods.get()) {
-            _ if app.hide_keyboard_help() => Vec::new(),
-            (Some(p), _) => picker_help(p.naming.is_some()),
-            (None, Some(m)) => modifier_groups(&keymap, app.screen, m, app.ui.hide_pads),
-            (None, None) if app.pattern_view.overview => as_combos(groups),
-            (None, None) if kitty => without_modifiers(groups),
-            (None, None) => as_combos(groups),
-        };
+        let groups = app.filter_help_groups(&keymap, groups, kitty, mods.get());
         let messages = app.message_history();
         let learn_lines = app.learning_view(&keymap);
         let question = app.question_view(&keymap);
@@ -3387,8 +3380,8 @@ fn ctrl_text(a: Action) -> String {
         Action::ChopRegionClear => "region all".into(),
         Action::ChopCutsClear => "no cuts".into(),
         Action::ChopTrimSilence => "trim silence".into(),
-        Action::SliceBound { end: false, .. } => "left bound".into(),
-        Action::SliceBound { end: true, .. } => "right bound".into(),
+        Action::SliceBound { end: false, .. } | Action::RepeatStart { .. } => "left bound".into(),
+        Action::SliceBound { end: true, .. } | Action::RepeatEnd { .. } => "right bound".into(),
         Action::MarkerDelete => "delete left".into(),
         Action::SliceEndDelete => "delete right".into(),
         Action::ChopLoopToggle => "loop".into(),
@@ -14893,9 +14886,8 @@ Enter = "browser.hold"
         );
     }
 
-    /// 83a keyboard "Shipped modified chords have one role": every Ctrl/Alt chord of the
-    /// shipped map keeps one role across screens and edit layers, except Alt arrows;
-    /// no Ctrl+Shift+letter command, no plain/Shift pad command.
+    /// Scenario "Shipped modified chords have one role": Ctrl/Alt keep their meaning.
+    /// Fine tempo and Repeat bounds use Shift. Plain and Shift pads keep their sound.
     #[test]
     fn shipped_modified_chords_have_one_role() {
         let (keymap, _) = input::Keymap::from_toml(super::DEFAULT_KEYMAP).unwrap();
@@ -14923,7 +14915,7 @@ Enter = "browser.hold"
                     .or_insert(role);
             }
         }
-        // no Ctrl+Shift+letter on the shipped map, no command on the pad block
+        // Fine steps have explicit keys. The pad block has no plain command.
         let pad = "1234QWERASDFZXCV";
         for screen in [
             input::Screen::Pads,
@@ -14931,10 +14923,18 @@ Enter = "browser.hold"
             input::Screen::Settings,
         ] {
             for (k, a) in keymap.bindings(screen) {
-                let fine_tempo = matches!(a, Action::TempoStep { fine: true, .. })
-                    && matches!(k.as_str(), "Ctrl+Shift+↑" | "Ctrl+Shift+↓");
+                let fine_step = (matches!(a, Action::TempoStep { fine: true, .. })
+                    && matches!(k.as_str(), "Ctrl+Shift+↑" | "Ctrl+Shift+↓"))
+                    || (matches!(
+                        a,
+                        Action::RepeatStart { fine: true, .. }
+                            | Action::RepeatEnd { fine: true, .. }
+                    ) && matches!(
+                        k.as_str(),
+                        "Ctrl+Shift+J" | "Ctrl+Shift+L" | "Alt+Shift+J" | "Alt+Shift+L"
+                    ));
                 assert!(
-                    fine_tempo || (!k.starts_with("Ctrl+Shift+") && !k.starts_with("Alt+Shift+")),
+                    fine_step || (!k.starts_with("Ctrl+Shift+") && !k.starts_with("Alt+Shift+")),
                     "no double-modifier letter command: {k}"
                 );
                 if k.chars().count() == 1 && pad.contains(k.as_str()) {

@@ -109,7 +109,7 @@ Disconnect, stop, Panic and replacement SHALL clear affected holds safely.
 
 Shift+N and device pad 7 of Pad and Pattern SHALL toggle Repeat.
 Within Repeat, bank 1 knob 3 SHALL select start, knob 4 end and knob 7 the repeat method or rate.
-Ctrl+J/L SHALL change start, Alt+J/L end and Left/Right the repeat method, as on Chop for the bounds.
+Ctrl+J/L SHALL change start, Alt+J/L end and Left/Right or J/L the repeat method, as on Chop for the bounds.
 Pads and Pattern SHALL show the window as a bar over the full region while Repeat is active.
 P1 SHALL read `repeat off`. Exit SHALL restore the ordinary roles.
 

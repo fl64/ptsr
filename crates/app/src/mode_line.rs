@@ -85,6 +85,22 @@ impl App {
             });
         }
         let menu_back = || self.panel_target_return_hint();
+        if self.performance_active() {
+            let close = if smc {
+                self.panel_close_words(true, "PAD BANK · P1 repeat off")
+            } else {
+                "Esc repeat off".into()
+            };
+            let step = if !smc && self.performance_fallback() {
+                "1 bar per key"
+            } else {
+                "hold / release pads"
+            };
+            return Some(format!(
+                "REPEAT {} · {step} · {close}",
+                self.performance_snapshot().settings.method.label()
+            ));
+        }
         if self.screen == input::Screen::Chop
             && let (Some(plan), Some(chop)) = (&self.plan, &self.chop)
         {

@@ -35,9 +35,9 @@ Show all three role labels. Exit restores the ordinary roles.
 Keep owner assignments separate from factory mode roles.
 
 Keyboard start uses Ctrl+J/L. End uses Alt+J/L. These are the bound keys of Chop.
-Repeat selection uses Left and Right while Repeat is active.
+Repeat selection uses Left and Right, or J and L, while Repeat is active.
 The owner rejected Ctrl+Alt+Left/Right on 2026-12-01: the right hand cannot hold a three-key chord while the left hand plays.
-Left and Right lose their value and time-step roles only during Repeat.
+These value keys lose their value and time-step roles only during Repeat.
 Show the mode, method, held pad names, normalized window and exit.
 Show the window as a bar over the full region, also when no pad is held.
 Keep the bank, pattern position and transport status visible.

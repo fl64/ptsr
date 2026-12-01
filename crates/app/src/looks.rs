@@ -189,6 +189,7 @@ impl App {
         let on = |on: bool| Some(if on { "on" } else { "off" });
         let abs = self.pads.selected_abs();
         match action {
+            Action::RepeatToggle => on(self.performance_active()),
             Action::MetronomeToggle => on(self.transport.metronome),
             Action::FxMute => on(self.pads.fx[self.fx_slot].return_muted),
             Action::PatternErase => (self.erase_pads || self.pattern_erasing()).then_some("on"),

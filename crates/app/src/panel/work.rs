@@ -5,6 +5,7 @@ pub(crate) enum WorkMode {
     Mark,
     Place,
     Erase,
+    Repeat,
 }
 
 impl WorkMode {
@@ -13,6 +14,7 @@ impl WorkMode {
             Self::Mark => "mark off",
             Self::Place => "place off",
             Self::Erase => "erase off",
+            Self::Repeat => "repeat off",
         }
     }
 
@@ -21,6 +23,7 @@ impl WorkMode {
             Self::Mark => Action::PadMarkToggle,
             Self::Place => Action::PatternStepEdit,
             Self::Erase => Action::PatternErase,
+            Self::Repeat => Action::RepeatToggle,
         }
     }
 }
@@ -29,6 +32,8 @@ impl App {
     pub(crate) fn panel_work_mode(&self) -> Option<WorkMode> {
         if self.screen != Screen::Pads {
             None
+        } else if self.performance_active() {
+            Some(WorkMode::Repeat)
         } else if self.pattern_view.overview && self.pattern_view.edit {
             Some(WorkMode::Place)
         } else if self.pattern_view.overview && (self.erase_pads || self.pattern_erasing()) {
@@ -72,6 +77,12 @@ impl App {
                 action,
                 Action::MetronomeToggle | Action::PatternOverviewEmptyToggle
             ),
+            WorkMode::Repeat => matches!(
+                action,
+                Action::RecordOutputToggle
+                    | Action::MetronomeToggle
+                    | Action::PatternOverviewEmptyToggle
+            ),
         }
     }
 
@@ -85,6 +96,10 @@ impl App {
             }
             WorkMode::Place => self.leave_step_edit(),
             WorkMode::Erase => self.toggle_pattern_erase(),
+            WorkMode::Repeat => {
+                self.end_performance();
+                return;
+            }
         }
         self.post_notice(
             Level::Info,
@@ -104,7 +119,9 @@ impl App {
         tui::pads::PadRows {
             bank: self.pads.bank,
             work_mode,
-            caption: if self.screen == Screen::Pads && !self.pattern_view.overview {
+            caption: if self.performance_active() {
+                self.performance_panel_caption()
+            } else if self.screen == Screen::Pads && !self.pattern_view.overview {
                 format!("PAD BANK: pads · {}", self.pads.page().0)
             } else {
                 "PAD BANK: pads".into()
@@ -127,7 +144,8 @@ impl App {
                     } else {
                         "—".into()
                     },
-                    marked: self.pads.marked.contains(&abs),
+                    marked: self.pads.marked.contains(&abs)
+                        || (self.performance_active() && self.performance_snapshot().contains(abs)),
                     selected: index == self.pads.selected,
                     corner: feedback.corners[index].or_else(|| {
                         (!work_mode && self.plan.is_some()).then_some(

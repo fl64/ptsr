@@ -146,6 +146,11 @@ e5 = "pattern.view"
 e6 = "pattern.quantize"
 e7 = "pattern.strength"
 
+[screens.repeat]
+e3 = "repeat.start"
+e4 = "repeat.end"
+e7 = "repeat.method"
+
 [screens.fx]
 left = "smc.list_prev"
 right = "smc.list_next"

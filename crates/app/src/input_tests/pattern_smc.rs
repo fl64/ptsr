@@ -73,7 +73,7 @@ fn pattern_actions_view_shows_its_cells() {
         "",
         "place hits",
         "erase hits",
-        "",
+        "repeat",
         "clear pattern",
     ];
     for (actual, expected) in page.iter().zip(expected) {

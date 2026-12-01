@@ -560,7 +560,7 @@ fn action_pages_do_not_repeat_the_factory_knobs_or_button_taps() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 52);
+    assert_eq!(checked, 54);
 }
 
 /// Scenario "The old hit threshold role waits for review".
