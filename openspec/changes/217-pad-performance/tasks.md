@@ -41,4 +41,4 @@
 - [x] 5.3 Replace the start and end controls with the single rate control. Rename the visible words to `roll`.
 - [x] 5.4 Keep the pad grid at its ordinary size and look. Find and fix the pads that stay lit after the release, with a test.
 - [x] 5.5 Update the renders, the catalogue frames, the guides and the owner checks.
-- [ ] 5.6 Run the required checks and update PR #101.
+- [x] 5.6 Run the required checks and update PR #101.
