@@ -46,10 +46,9 @@ Consequences:
 
 ## 2. The layout
 
-This section records the layout after the review of PR #27.
-Change 124 adds the new button and knob roles and the knob strip.
-See [the route table](../CONTROLLER-PATHS.md) for the current panel paths.
-Change 125 adds the main menu, target routes and device warnings.
+This section describes the layout planned in change 216. Its implementation and physical checks remain open.
+The [layout table](PANEL-LAYOUT.md) gives every cell. The [route table](../CONTROLLER-PATHS.md) gives controls and press counts.
+Section 3 retains the historical changes 91 to 94.
 
 ### 2.1 Buttons and selection
 
@@ -60,9 +59,9 @@ The knob strip and one-row help name the list that the buttons move.
 | Screen or mode | LEFT and RIGHT | Bank 1 knob 1 |
 |---|---|---|
 | Pads | Pad banks | Neighboring pad without sound |
-| Pad edit | TONE, ENV, FILTER, SOURCE and FX pages | Parameter on the page |
+| Pad edit | TONE, ENV, FILTER, SOURCE, FX and SOUND pages | Neighboring pad without sound |
 | Pattern | Previous and next bar page | Step in the selected row |
-| Chop and Chop edit | Previous and next slice | Cursor |
+| Chop and Chop edit | Pad banks | Cursor and the slice under it |
 | Files | Parent folder and enter the selected folder | File or folder in the list |
 | Settings | Tabs | Row on Audio, MIDI or Paths |
 | FX | Effect slots | Parameter in the slot |
@@ -78,59 +77,56 @@ Knob 1 moves projects only while the project picker is open.
 | RECORD | Record a pattern where available. | Record the microphone. |
 | LEFT / RIGHT | Move in the current list. | Repeat the same move. |
 
-Use the keyboard and MIDI learn paths for the existing actions. P7 and P8 answer
-questions. PLAY and STOP keep their playback roles during a question. STOP acts on
-press and has no panel role.
+Use the keyboard and MIDI learn paths for the existing actions. P1 declines a question and P4 accepts it.
+PLAY and STOP never answer a question. With the panel open, two STOP presses run Panic.
+On Chop, stop the preview first, then use two new STOP presses for Panic.
 
 ### 2.2 The command panel
 
-Change 124 replaces the panel steps for values, parameters and edit pages with
-direct controls. Change 125 uses the main menu and target routes below.
+On preset 3, the panel follows the PAD BANK lamp. A tap opens it and the next tap returns to play.
+The application reads the bank at startup and after each tap.
 
-On preset 3, show the panel while the second bank is active. Use the bank status at startup and after each tap.
+On preset 5, Hold panel shows the panel while PAD BANK is held.
+The physical pad position follows the hold, independent of the note bank.
+With Off, the first command-layer hit reveals a hidden panel without running its action.
+A playing-layer hit closes that panel. The status line shows PANEL while it is open.
 
-On preset 5, enable `SMC-PAD PAD BANK` by default on the supported USB unit after its status-read
-check passes. F12 MIDI offers `Hold panel` and `Off`. From change 131, the panel
-shows while PAD BANK is held, and the hold, not the device layer, decides if a pad
-hit runs a cell or plays. With `Off`, the first command-layer hit only shows a hidden
-panel, and a playing-layer hit closes it. The status line shows PANEL while it is open.
+A reveal opens the first action page. Each screen has one page, except Pads with Pad and Edit.
+Screens is the leftmost page. LEFT and RIGHT browse adjacent pages without wrapping.
+The screen title stays visible. The panel header names every available page and brackets the current page.
+Read the screens rows from top to bottom and left to right.
 
-Change 127 replaces the main page and the context pages with two views.
-A reveal shows up to 12 actions of the current screen or mode. LEFT shows the
-screens view. RIGHT shows the actions again. Read the screens view rows from top
-to bottom and the cells from left to right.
+1. Pads · Chop · Pattern · FX.
+2. Files · Project · Save · empty.
+3. Settings · Help · empty · Exit.
+4. P1 · Undo · Redo · P4.
 
-1. Pads · Files · Chop · A1.
-2. FX · Mixer · Setup · Help.
-3. Save · Open · — · Exit. Learn left the screens view in change 138: normal binding changes use the keyboard. The fixed recovery entry on an idle work screen opens the SMC-PAD editor or restores its map (183 to 185). See [Restore SMC-PAD control](../CONTROLLER-PATHS.md#restore-smc-pad-control).
-4. Back or No · Undo · Redo · Yes or Apply (change 134).
+The current screen cell is white. Project opens the project picker. Help opens Controller Help.
+There is no Mixer cell. F1 keeps its Help action.
 
-A1 opens Pattern. Change `pattern-screen-layout` renames this cell to `pattern`. Setup opens Settings. Mixer stays dim until `mixer-view`.
-Help opens Controller Help. F1 still opens Help. While the panel shows, LEFT and
-RIGHT move the views. With the panel hidden, they keep their screen roles.
-Panic uses two STOP presses with the command panel open (141). During a Chop preview, STOP ends the preview first. Use two new presses for Panic.
+P1 names the result at the top level: No for a question, Close for Help or a list, Cancel for pending work.
+Work modes use Mark off, Place off or Erase off. Action pages use Screens. P1 is empty on Screens.
+Leaving a work mode keeps its changes. P2 and P3 keep Undo and Redo.
+P4 is empty unless the operation needs an accept or method control.
 
-Keep related actions side by side in a physical row. Put the earlier, lower or
-negative action on the left. For questions, P1 is No and P4 is Yes (change 134).
-Keep Undo to the left of Redo. Apply the same order to minus and plus, and to Previous
-and Next when both are on a panel page. Back closes the current mode first.
-Use the normal question route for an action that removes or replaces a target.
+Keep related actions on one physical row. The [layout table](PANEL-LAYOUT.md) defines the groups and allowed labels.
+Clear pad, Clear cuts, Clear pattern and Exit are orange. Other usable cells are bright, unavailable cells grey, and empty cells inert.
+A grey-cell press explains the refusal and the next step. A destructive operation keeps its existing question and Undo.
 
-Use the glossary in [UI style](../ui/STYLE.md) and a list of allowed cell labels.
-Each label fits within six terminal cells. Use `knobs` for the A1 controls and
-`record` for pattern recording. Use `open` for the project picker, with
-`Open project` in the help text. `projects` exceeds the label limit.
-Use `grid -` and `grid +` for grid size. Keep product names such as A1 and FX.
-Remove the panel steps for values, parameters and edit pages when a direct route replaces them.
-Keep their keyboard and MIDI learn actions. Knobs change values. LEFT and RIGHT change edit pages.
+A copy, swap, file, saved recording or To pads operation shows targets on command pads 5 to 16.
+A hit places the item without sound, then the action page returns. Playing-layer pads 1 to 4 also remain targets.
+LEFT and RIGHT change the target bank. The bottom row is Cancel, Undo, Redo and an operation-specific P4.
+To pads starts placement in order from one target hit. P4 By hand opens a manual plan before the first hit.
+In a manual or keyboard Assign plan, P4 Apply accepts the targets. No target view has a Menu cell.
 
-Change 134: use the playing layer for Take, Copy, Swap, file placement and Assign.
-All 16 pads are targets. During a hold, P1 cancels, P2 undoes, P3 opens the menu
-and P4 applies an Assign plan. A playing-layer hit closes the panel and places the item.
+Mark pads, Place hits and Erase hits keep their action page. Their active cell is white with on.
+Other permitted cells stay usable. The rest are grey and name the way out.
+Four compact pad rows and a PAD BANK caption stay above the cells at both supported sizes.
+Work-mode pad hits use the playing layer. LEFT and RIGHT stay on that screen's action pages.
 
-The [route table](../CONTROLLER-PATHS.md#target-routes) compares the software
-press counts before and after the change. Record actual counts on the device
-during the combined owner check. Include any P7 or P8 question answer.
+Owner bindings stay. Normal F10 and F12 binding changes keep keyboard confirmation.
+The fixed recovery entry and editor remain available (183 to 185).
+See [Restore SMC-PAD control](../CONTROLLER-PATHS.md#restore-smc-pad-control).
 
 ### 2.3 Knobs
 
@@ -151,9 +147,8 @@ to bottom. Give Pattern, FX and Chop their own value pages.
 Remove the global roles for project scroll, tempo and bank selection from knobs 1,
 7 and 8. Use knob 1 for project scroll only in the picker.
 
-Put tempo on the Pattern transport page with swing, quantize and length.
-The A1 actions use P6 `tap` for Tap Tempo. The keyboard uses Alt+B.
-Tap tempo stays on Alt+B: `B` is a pad key of the left half (176).
+Pattern knob 4 sets tempo. Change 216 removes the Tap cell. Alt+B keeps keyboard Tap Tempo.
+The bare B key stays a playing pad (176).
 Files, Chop and Settings have no tempo knob.
 While ptsr Note Repeat is on, bank 1 knobs 1–4 use RATE, SWING, TEMPO and LATCH.
 These roles follow the printed labels. Keep this override tied to change 100.
@@ -166,11 +161,11 @@ Use the bottom row for position and zoom or the main value. Use rows 3–4 and 5
 for two pairs. Put a single value beside master on the top row. Keep the start or
 lower value on the left. Give each pair a name and an order in the page table or
 panel data. Test that the members are neighbors on the same row and in order.
-Also test the allowed cell labels and six-cell width.
+Also test the allowed cell labels and their fit at 80x26 and 120x40.
 
 | Page | Knobs 1–2 | Knobs 3–4 | Knobs 5–6 | Knobs 7–8 |
 |---|---|---|---|---|
-| Chop | Cursor · zoom | Slice start · slice end | Region start · region end | Threshold · master |
+| Chop | Cursor · zoom | Slice start · slice end | Region start · region end | Auto cut amount · master |
 | Pad edit TONE | Pad · — | Mute group · — | Pitch · — | Volume · master |
 | Pad edit ENV | Pad · — | Release · — | Decay · Hold | Attack · master |
 | Pad edit FILTER | Pad · — | Resonance · — | Cutoff · — | Filter · master |
@@ -213,7 +208,7 @@ Use the numbers printed on the controller when explaining SHIFT. Printed PAD1–
 select presets. PAD9–12 set velocity curves. PAD13–16 set transpose and octave.
 The swing labels refer to the separate device Note Repeat mode.
 See the [manufacturer manual](https://fccid.io/m/db5542b15b2598e8c9dd9db080d605408b44fc685456f1f797e95e1da99ab5b8.pdf).
-The panel's P7 and P8 use the screen grid order.
+Panel P numbers are the physical numbers printed on the device.
 
 - An unassigned note outside the supported pad ranges on channel 10 gives one
   warning per Master connection. Use `SMC-PAD pads are shifted (SHIFT +
@@ -253,12 +248,13 @@ This section gives the SMC-PAD part of
 Change `pattern-setup-line` puts the setup knobs on F5. Change `pattern-smc` does the rest.
 It uses the same model as the keyboard.
 
-- **Pads:** the pads play sounds. In step edit, the pads are steps or sounds, as on the keyboard.
-  Step edit is a latched mode with its badge. P1 Back ends it.
-- **Actions view:** `step`, `steps / sounds`, `grid -` and `grid +` (one row), `record`,
-  `erase`, `clear`, `tap`, `metro`, `rows`, `next hit` and `count-in`. Setup has no cell, because the knobs change it.
-  `steps / sounds` is grey outside Step Edit. `next hit` selects the next hit of a cell in Step Edit.
-- **LEFT / RIGHT:** bar pages.
+- **Pads:** the pads play sounds. In Step Edit, they are steps or sounds, as on the keyboard.
+  Place hits starts that work mode. P1 Place off ends it and keeps the edits.
+- **Actions:** one page with Metro, Pads are, Next hit, Empty rows, Place hits, Erase hits and Clear pattern.
+  Pads are and Next hit stay grey outside Step Edit. Next hit selects a hit in the current cell.
+  The setup values have no cell, because the knobs change them.
+- **LEFT / RIGHT:** bar pages with the panel closed. With the panel open, they browse its pages.
+  Work modes exclude Screens.
 - **Knobs, bank 1, in pairs on one row:**
 
 | Row | Left knob | Right knob |
@@ -270,11 +266,11 @@ It uses the same model as the keyboard.
 
 In both views, knob 1 moves time and knob 2 selects the row. Knobs 3, 6 and 7 change recording settings during Step Edit.
 
-Count-in stays at one bar (owner decision, 2026-11-28). The `count-in` cell only shows «1 bar».
+Count-in stays at one bar (owner decision, 2026-11-28). The recording status line shows it. There is no Count-in cell.
 
 Write six full routes in `docs/CONTROLLER-PATHS.md` for the keyboard and the SMC-PAD.
 The routes are: record a beat, write four kicks, add a ghost snare, delete a hit,
-change the length and tap the tempo. Count the presses of each route.
+change the length and set the tempo. Count the presses of each route.
 Keep the physical results unverified until the owner checks the device.
 
 ## 3. The changes
