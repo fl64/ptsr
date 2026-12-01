@@ -31,15 +31,15 @@ With Hold panel off, the Master port SHALL map 16 second-bank notes to physical 
 
 ### Requirement: Panel fixed cells keep physical positions
 
-The panel SHALL show the 16 printed pad numbers. P1 SHALL identify the first exit action for the current state. P2 SHALL use Undo and P3 SHALL use Redo where available. Target selection and questions SHALL use their operation rows. P4 SHALL remain inactive when there is nothing to apply or accept. No panel cell SHALL run Panic.
+The panel SHALL draw 16 cells in the physical pad order. Each cell SHALL show the number printed on the device for that pad. The bottom row SHALL contain the fixed controls. Device pad 1 leaves the current level. Pads 2, 3 and 4 run undo, redo and accept. Redo SHALL be dim when no applicable step waits. Pad 4 SHALL be empty when the view has nothing to accept. The panel SHALL NOT show Panic.
 
 #### Scenario: Fixed cells stay on the bottom row
-- **WHEN** a player opens a work page with no active operation
-- **THEN** the bottom row shows Close, Undo, Redo and an inactive P4
-- **AND** P1 closes the panel and P3 runs Redo only when a step is available
+- **WHEN** the owner changes panel views or screens
+- **THEN** device pads 1 through 4 keep leave, undo, redo and accept in physical left-to-right order
+- **AND** P3 runs Redo when a step waits, and no cell shows Panic
 
 #### Scenario: Cells show the device numbers
-- **WHEN** the panel appears at either supported terminal size
+- **WHEN** the panel shows at either supported size
 - **THEN** the bottom-left cell shows 1 and the top-right cell shows 16
 
 ### Requirement: Panel configuration names logical actions
@@ -103,61 +103,70 @@ The label check SHALL include fixed cells and the shipped panel file.
 
 ### Requirement: Panel views move with LEFT and RIGHT
 
-With the panel open, LEFT and RIGHT SHALL browse adjacent pages without wrapping. Screens SHALL come first. The header SHALL list every available page in order, with the current page in brackets. Browsing SHALL preserve the selected object, playback and saved edits. A question SHALL take priority. In To pads, LEFT SHALL open Screens and P1 or Esc SHALL return to the plan. Closing the command layer SHALL reveal all 16 target pads.
+The screens view SHALL come first. Pads SHALL have the pages Pad and Edit. Each other screen SHALL have one action page. Opening the panel or changing screens SHALL show the first action page of that screen. LEFT and RIGHT SHALL select adjacent pages without wrap. The header SHALL show the current page name in square brackets and a direction arrow for each neighbor. A question SHALL keep its cells and ignore LEFT and RIGHT.
 
 #### Scenario: The panel opens on the screen actions
-- **WHEN** a player opens the command layer on Chop
-- **THEN** the panel opens on the applicable work page and shows all available pages
+- **WHEN** the owner reveals the panel on Chop
+- **THEN** the cells show the Chop actions
+- **AND** the header names the screens view on the left and no page on the right
 
 #### Scenario: LEFT and RIGHT move through the views
-- **WHEN** a player moves right from Play on Pads twice
-- **THEN** the panel shows Edit and then Organize
-- **AND** another move to the right keeps Organize open
+- **WHEN** the owner presses LEFT and RIGHT on the visible panel of Pads
+- **THEN** LEFT shows the screens view and RIGHT shows the Pad page again
+- **AND** one more RIGHT shows Edit and a further RIGHT keeps Edit
 
 #### Scenario: A screen hit opens that screen with its actions
-- **WHEN** a player selects Files in Screens
-- **THEN** the Files page opens with the current selection
+- **WHEN** the owner hits `files` in the screens view
+- **THEN** Files opens and the panel shows the Files actions
 
 ### Requirement: The screens view opens screens and global actions
 
-Screens SHALL group work screens, program actions and files as shown in the factory table. P6 SHALL show Project and open the project list. Selecting Settings again SHALL preserve the current tab. Save, Project and Exit SHALL appear only on Screens. Help SHALL keep its controller route. The factory map SHALL leave unused cells empty.
+The screens view SHALL show the cells of the screens table. The cell of the open screen SHALL be bright white. `project` SHALL open the project list. `help` SHALL open Controller Help. Global actions SHALL appear only in the screens view. The screens view SHALL NOT show learn or a screen that does not exist.
 
 #### Scenario: Global actions live in the screens view
-- **WHEN** a player opens Screens
-- **THEN** the file row shows Save, Project and Files
-- **AND** Exit appears on the program row
+- **WHEN** the owner visits the screens view and every action page of each screen
+- **THEN** `save`, `project` and `exit` appear only in the screens view
+- **AND** no action page shows help or learn, and no cell says `mixer`
 
 #### Scenario: Setup keeps Settings open on a second selection
-- **WHEN** a player opens Settings, changes tabs and selects Settings on Screens again
-- **THEN** the Settings actions use the selected tab and F12 keeps its existing toggle
+- **WHEN** the owner selects P5 `settings`, changes the Settings tab and selects `settings` again
+- **THEN** both selections show the Settings actions and keep Settings open
+- **AND** the second selection keeps the current tab
+- **AND** F12 still closes Settings
+
+#### Scenario: The open screen is white in the screens view
+- **WHEN** the owner opens the screens view from Chop
+- **THEN** `chop` is bright white and the other screen cells keep the screens colour
+
+| Row | Cells |
+| --- | --- |
+| P13–P16 | pads, chop, pattern, fx |
+| P9–P12 | files, project, save, — |
+| P5–P8 | settings, help, —, exit |
 
 ### Requirement: Each view has at most 12 actions
 
-Each factory page SHALL have at most twelve action cells above its bottom row. The factory map SHALL use the positions below. A position label identifies the logical action. For a choice or toggle, the cell SHALL show the result or value for the current state. Invalid configuration SHALL NOT replace a valid page. A saved owner binding SHALL retain its action, and its label and hints SHALL describe that action.
+Each action page SHALL have at most 12 actions in cells 1 through 12. Cells 1–4 SHALL be device pads 13–16, cells 5–8 device pads 9–12 and cells 9–12 device pads 5–8.
+The loader SHALL accept a second action page for Pads only. It SHALL report a second page for other screens.
+One row SHALL hold the cells of one task. A cell that removes work SHALL be the last filled cell of its row. The shipped actions SHALL match the table. A dash is an empty cell.
 
 #### Scenario: Shipped action pages match the table
-- **WHEN** the application loads its factory map at either supported terminal size
-- **THEN** the 12 work and navigation pages use the following positions
-- **AND** the grid has no row captions, extra dividers or group legend
-
-| Page or mode | P13–P16 | P9–P12 | P5–P8 | P1–P4 |
-| --- | --- | --- | --- | --- |
-| Chop: Sample | By hand · In order · — · — | Trim start · Trim end · Reset trim · Trim silence | Cut by hits · Fewer hits · Equal parts · Clear cuts | Close · Undo · Redo · — |
-| Chop: Slice | Prev slice · Next slice · Cursor step · — | Play range · Loop · Hear as pad · — | Cut here · Join left · Join right · — | Close · Undo · Redo · — |
-| Screens | Pads · Chop · Patterns · FX | Settings · Help · — · Exit | Save · Project · Files · — | Close · Undo · Redo · — |
-| Pads: Play | — · — · Rec mic · Rec output | Pad grid · Wave view · Pin wave · — | Play mode · Pitch gate · — · — | Close · Undo · Redo · — |
-| Pads: Edit | Tone · Sound · Peak -1 dB · — | Envelope · Filter · Pad FX · — | Source · Chop pad · — · — | Close · Undo · Redo · — |
-| Pads: Organize | Mark pad · Mark bank · — · — | Copy pad · Swap pads · — · — | — · — · — · Clear pad | Close · Undo · Redo · — |
-| Files | Star folder · — · — · — | Load to pad · Take file · — · — | Listen · Chop file · — · — | Close · Undo · Redo · — |
-| Patterns: Record | — · — · — · Clear pat. | Tap tempo · Metronome · — · — | Record · Erase hits · — · — | Close · Undo · Redo · — |
-| Patterns: Steps | — · — · — · Next hit | Grid - · Grid + · Rows · — | Step edit · Steps/sounds · — · — | Close · Undo · Redo · — |
-| FX | Mute return · — · — · — | — · — · — · — | — · — · — · — | Close · Undo · Redo · — |
-| Settings | — · — · — · — | — · — · — · — | Selected row · — · — · — | Close · Undo · Redo · — |
-| Help | — · — · — · — | — · — · — · — | Up · Down · — · — | Close · — · — · — |
+- **WHEN** the layout test reads each view of the shipped panel file
+- **THEN** each action page has the cells with the labels and actions of the table by device pad
 
 #### Scenario: A second action page is rejected
-- **WHEN** a configuration gives Settings a second action page
-- **THEN** the application reports the invalid entry and keeps the valid pages
+- **WHEN** a panel file gives Chop a second action page
+- **THEN** a notice names the file and view, and the first page keeps its cells
+
+| Page | P13–P16 | P9–P12 | P5–P8 |
+| --- | --- | --- | --- |
+| Pads: Pad | chop pad, —, rec mic, rec output | play mode, pitch gate, copy pad, swap pads | mark pads, mark all 16, —, clear pad |
+| Pads: Edit | tone, sound, envelope, filter | pad fx, source, peak −1 dB, — | pad grid, wave / rhythm, pin wave, — |
+| Chop | auto cut, trim silence, hear as pad, clear cuts | cursor step, next slice, play range, loop | cut here, join left, join right, to pads |
+| Pattern | metro, —, —, — | pads are, next hit, empty rows, — | place hits, `erase hits`, —, clear pattern |
+| Files | folder up, open folder, star folder, — | listen, —, —, — | load to pad, take file, chop file, — |
+| FX | prev slot, next slot, —, — | —, —, —, — | mute return, —, —, — |
+| Settings | prev tab, next tab, —, — | —, —, —, — | choose, —, —, — |
 
 ### Requirement: Visible questions answer with pads 1 and 4
 
@@ -189,81 +198,46 @@ Device P1 cancels and P4 confirms a visible question, except for normal MIDI bin
 
 ### Requirement: Placement targets use the playing layer
 
-An item in hand is a file, a recording, a copy or a swap. With an item in hand or an open Assign plan, a first-layer pad hit without a hold SHALL place the item on that pad. The existing placement result and questions SHALL apply. All 16 pads of the current bank SHALL be targets. Without a hold, LEFT and RIGHT SHALL change the target bank. Panel commands SHALL belong to the connection that owns the panel. Original held releases SHALL keep priority.
+A one-hit operation is a copy, a swap, a file or a recorded take in hand, or `to pads`. During it, a first-layer pad hit SHALL place the item, and all 16 pads of the bank SHALL be targets. With the panel open, device pads 5 to 16 SHALL also place the item without sound. The panel SHALL then show the action page again. The existing results, questions, connection ownership and held releases SHALL apply.
 
 #### Scenario: All sixteen pads take an item in hand
-- **WHEN** a file is in hand and the owner hits device pad 1, then takes another file and hits device pad 16
+- **WHEN** the owner takes a file and hits playing-layer device pad 1
+- **AND** the owner takes another file and hits playing-layer device pad 16
 - **THEN** each pad gets its file with the existing placement result and no layer change
 
+#### Scenario: Command layer pads 5 to 16 take a copy
+- **WHEN** the owner presses `copy pad` on the open panel and then device pad 14 without a layer change
+- **THEN** pad 14 gets the copy with the existing placement result and no sound
+- **AND** the panel shows the Pad page again
+
+#### Scenario: Pads 1 to 4 need the playing layer
+- **WHEN** a copy is in hand, the panel is open and the owner presses device pad 1
+- **THEN** the copy is cancelled and no pad changes
+- **AND** in a separate run, PAD BANK and device pad 1 place the copy on pad 1
+
 #### Scenario: Assign places slices on the playing layer and applies on a hold
-- **WHEN** the owner opens Assign, hits device pads 1 and 16 without a hold, holds PAD BANK and presses pad 4
+- **WHEN** the owner opens a keyboard Assign plan by hand
+- **AND** hits playing-layer device pads 1 and 16, opens the panel and presses pad 4
 - **THEN** the plan places the next two slices on those pads and applies once
-- **AND** pad 1 during the hold cancels the plan instead in a separate run
+- **AND** pad 1 on the open panel cancels the plan instead in a separate run
 
 #### Scenario: LEFT and RIGHT change the Assign bank
-- **WHEN** the owner opens Assign, releases PAD BANK and presses RIGHT
-- **THEN** the next bank shows and a pad hit plans the next slice on that bank
+- **WHEN** the owner presses `to pads` and then RIGHT
+- **THEN** the next bank shows and a pad hit places the slices from that bank
 
 #### Scenario: Target pads keep their connection and release
 - **WHEN** another SMC-PAD sends a panel cancel or a held first-layer pad releases during target choice
 - **THEN** the item stays in hand and the original held pad releases
 - **AND** a later pad hit places the item as before
 
-### Requirement: A hold in target mode shows the mode commands
-
-During a PAD BANK hold with an item in hand, P1/P2/P3 SHALL show Cancel/Undo/Menu. Other cells SHALL be empty. To pads SHALL use its factory operation row. LEFT SHALL open Screens without changing targets or bank. P1 or Esc SHALL return to To pads. Help and questions SHALL take priority. With PAD BANK Off, the same controls SHALL follow a reveal. A playing-layer hit SHALL hide the panel and select its target.
-
-#### Scenario: A hold in target mode shows only the mode commands
-- **WHEN** an item is in hand and the owner holds PAD BANK
-- **THEN** the panel shows Cancel, Undo and Menu on the control row and the other cells are empty
-- **AND** a release without a hit keeps the item in hand
-
-#### Scenario: Placement opens Screens without losing targets
-- **WHEN** manual or ordered placement has pending targets and the player presses LEFT with the command panel open
-- **THEN** Screens opens without changing the plan, selected method or target bank
-- **AND** P1 or Esc returns to To pads, where P3 still runs Redo
-
-#### Scenario: Help closes before the placement menu
-- **WHEN** the player opens Screens and Help over a placement plan, then presses P1 three times
-- **THEN** the first press closes Help and the second returns to To pads without changing targets
-- **AND** the third press cancels placement without changing the pads
-
-#### Scenario: A saved Back binding closes the placement menu
-- **WHEN** a saved SMC-PAD cell runs Back with the placement menu open
-- **THEN** it returns to To pads without changing targets
-- **AND** a saved screen action keeps its own behavior, with no hint that it returns to targets
-
-### Requirement: Assign shows its method and waits for the start pad
-
-To pads SHALL be one operation with two entry methods on Sample. P13 starts manual placement and P14 starts ordered placement. Once the plan is open, the same positions SHALL identify the methods. Selecting the active method SHALL retain all planned targets. P4 SHALL only apply a valid plan. An existing replacement question SHALL identify occupied targets. P1 SHALL cancel the plan. Layer changes SHALL preserve the plan.
-
-#### Scenario: Assign shows its method
-- **WHEN** a player starts ordered placement and returns to the command layer
-- **THEN** To pads shows the selected method and the same pending targets
-- **AND** page browsing from Slice does not enter placement
-
-#### Scenario: Apply waits for the start pad
-- **WHEN** ordered placement has no start pad and the player presses P4
-- **THEN** the plan remains open and the screen asks for a start pad
-
-#### Scenario: Apply waits for a manual target
-- **WHEN** manual placement has no valid target
-- **THEN** P4 stays inactive and a press asks the player to hit a pad
-- **AND** selecting a valid target makes Apply available
-
-#### Scenario: Placement shows a saved binding's action
-- **WHEN** a saved binding replaces a method cell with a screen action during placement
-- **THEN** the cell names that screen action and shows no method selection state
-- **AND** a press retains the saved action's behavior
-
 ### Requirement: The panel title keeps the screen name
 
-While the panel shows, the title SHALL keep the current screen name, and the header above the cells SHALL name the panel view. Badges, the BPM and the mode line SHALL keep their own columns. Text that does not fit SHALL be cut at its end and SHALL NOT overwrite other text. While the panel shows, the LEFT and RIGHT hint SHALL name the panel views.
+The screen title SHALL stay visible under the panel. The panel header SHALL name the active view or target operation. Badges, tempo and the mode line SHALL keep their columns. Text SHALL stop at its column boundary. LEFT and RIGHT hints SHALL name page navigation with action cells, and bank navigation with target pads.
 
 #### Scenario: The panel title names the screen without overlap
 - **WHEN** the panel shows on Chop with LISTEN on, and on Files with a file in hand, at both supported sizes
 - **THEN** the title names CHOP or FILES and each badge reads in full or cut at its end
-- **AND** the LEFT and RIGHT hint names the panel views
+- **AND** the LEFT and RIGHT hint names pages on Chop and banks with a file in hand
 
 ### Requirement: Cells behind a question show only the answers
 
@@ -275,7 +249,7 @@ While a question is visible and the panel shows, device pad 1 SHALL read `no` an
 
 ### Requirement: Every mode shows its way out on a hold
 
-A PAD BANK hold SHALL show the panel in all modes, including Help, project and folder lists, learning and text entry. In Full Help, the border SHALL show its controls. The panel SHALL show only cells that act. Device pad 1 SHALL close or cancel and keep the screen. In Help, cells 9 and 10 SHALL move. In a list, pad 4 SHALL open the selection. In learning, pad 4 SHALL stay a control to learn and Enter SHALL save the choice. Other cells SHALL be empty.
+A PAD BANK hold SHALL reveal the applicable controls in every mode. Preset 3 SHALL keep them visible while its verified lamp is on. P1 SHALL name the top exit or remain empty on Screens. Help SHALL show its controls in the border, with P5 and P6 for navigation. Lists SHALL use P4 to accept. Learning and recovery SHALL keep their existing rules. Grey cells SHALL explain the refusal.
 
 #### Scenario: A hold in Help shows the close cell
 - **WHEN** Help shows and the owner holds PAD BANK
@@ -292,47 +266,47 @@ A PAD BANK hold SHALL show the panel in all modes, including Help, project and f
 When the owner binds an action to a SMC-PAD panel cell, the panel SHALL show that action on the cell instead of the shipped label. The learning prompt SHALL name the cell by the number printed on the device.
 
 #### Scenario: A cell bound by learning shows the learned action
-- **WHEN** the owner binds pad mode to the panel cell of device pad 6 and shows the screens view
-- **THEN** the cell shows the pad mode label and no longer shows open
+- **WHEN** the owner binds pad mode to the panel cell of device pad 10 and shows the screens view
+- **THEN** the cell shows the pad mode label and no longer shows `project`
 
 ### Requirement: Panel cells have four looks
 
-A panel cell SHALL have one of four looks. A bright cell SHALL act now. An orange cell SHALL act and replace or remove the owner's work. A grey cell SHALL have an action that cannot change anything now. An empty cell SHALL have no action. The look SHALL follow the current state at once. A press on a grey cell SHALL show a notice that says why and what to do first. The screens view and the bottom row SHALL keep their colours. A display cell is not an action cell.
+A panel cell SHALL have one of four looks. A bright cell SHALL act now. An orange cell SHALL act and remove the owner's work. A grey cell SHALL have an action that cannot act now, and a press SHALL say why and what to do first. An empty cell SHALL have no action. A bright cell that shows the current choice SHALL be white. Only `clear pad`, `clear cuts`, `clear pattern` and `exit` SHALL be orange.
 
 #### Scenario: Pad cells on an empty pad are grey
-- **WHEN** the selected pad is empty and the owner holds PAD BANK on Pads
-- **THEN** `copy pad`, `chop pad` and `clear pad` are grey
+- **WHEN** the selected pad is empty and the owner opens the panel on Pads
+- **THEN** `copy pad`, `chop pad`, `clear pad`, `play mode` and `pitch gate` are grey
 - **AND** a press on `copy pad` says «Copy what? This pad holds nothing.»
 
 #### Scenario: Remove all cuts without cuts is grey
-- **WHEN** the chop has no cut and the owner holds PAD BANK on Chop
-- **THEN** `remove all cuts` is grey and a press says «no cuts to remove»
+- **WHEN** the chop has no cut and the owner opens the panel on Chop
+- **THEN** `clear cuts` and `to pads` are grey and a press on `clear cuts` says «no cuts to remove»
 
 #### Scenario: Load to pad on a folder is grey
-- **WHEN** the Files cursor is on a folder and the owner holds PAD BANK
+- **WHEN** the Files cursor is on a folder and the owner opens the panel
 - **THEN** `load to pad`, `take file` and `chop file` are grey
-- **AND** a press on `load to pad` says «RIGHT opens the folder»
+- **AND** a press on `load to pad` says «P14 opens the folder»
 
 #### Scenario: Erase hits during the count-in is grey
-- **WHEN** the A1 count-in runs and the owner holds PAD BANK on A1
-- **THEN** `erase` and `step` are grey and a press says «wait for the count-in»
+- **WHEN** the A1 count-in runs and the owner opens the panel on Pattern
+- **THEN** `erase hits` and `place hits` are grey and a press says «wait for the count-in»
 
 #### Scenario: Destructive cells are orange
-- **WHEN** the owner holds PAD BANK on Chop with cuts and a sound on the selected pad
-- **THEN** `equal parts`, `cut by hits`, `fewer hits`, `remove all cuts` and `trim silence` are orange
-- **AND** on Pads `clear pad` is orange
+- **WHEN** the owner opens the panel on Chop with cuts and on Pads with a sound on the selected pad
+- **THEN** `clear cuts` and `clear pad` are orange
+- **AND** `auto cut`, `trim silence`, `join left` and `join right` are not orange
 
 ### Requirement: Destructive actions ask when work goes and name the undo
 
-Before an action replaces cuts made by hand or removes a pad sound, the program SHALL ask, with P4 yes and P1 no. Cuts made by the program SHALL be replaced without a question. The question SHALL name what goes and the undo control. A question SHALL say «This cannot be undone.» only when no undo exists. After the action, a notice SHALL name the result and the undo control. The notice SHALL use the words of the last input device.
+Before replacing hand cuts or removing a pad sound, the program SHALL ask. P4 SHALL mean yes and P1 SHALL mean no. Cuts made by the program SHALL be replaced without a question. The question SHALL name what goes and the undo control. A question SHALL say «This cannot be undone.» only when no undo exists. After the action, a notice SHALL name the result and the undo control. The notice SHALL use the words of the last input device. The question, the cell and the notice SHALL use the same verb.
 
 #### Scenario: Equal parts asks before it replaces hand cuts
-- **WHEN** the owner made 4 cuts by hand and presses `equal parts`
+- **WHEN** the owner made 4 cuts by hand and presses `auto cut` with the method equal parts at 2
 - **THEN** a question asks «Replace 4 hand cuts with 2 equal parts? P2 undo brings them back.»
 - **AND** after yes a notice says «4 cuts replaced · P2 undo brings them back»
 
 #### Scenario: Cut by hits replaces program cuts without a question
-- **WHEN** the chop has only cuts by parts and the owner presses `cut by hits`
+- **WHEN** the chop has only cuts by parts and the owner presses `auto cut` to cut by hits
 - **THEN** the cuts change at once and no question shows
 
 #### Scenario: The threshold knob asks before it replaces hand cuts
@@ -352,7 +326,7 @@ Before an action replaces cuts made by hand or removes a pad sound, the program 
 After undo on Chop, Pads or A1, a new notice SHALL replace the current notice. It SHALL say what came back, in the words of the action. With nothing to undo, the undo cell SHALL be grey and a press SHALL say «nothing to undo».
 
 #### Scenario: Undo after cut by hits names the old slices
-- **WHEN** `cut by hits` made 9 slices from 5 and the owner presses undo
+- **WHEN** `auto cut` by hits made 9 slices from 5 and the owner presses undo
 - **THEN** the chop has 5 slices and the notice says «undo: 5 slices back (were 9)»
 
 #### Scenario: Undo after a join names the split
@@ -360,34 +334,45 @@ After undo on Chop, Pads or A1, a new notice SHALL replace the current notice. I
 - **THEN** the notice says «undo: slices 1 and 2 split again»
 
 #### Scenario: Undo with nothing to undo is grey
-- **WHEN** nothing can be undone and the owner holds PAD BANK on Chop
+- **WHEN** nothing can be undone and the owner opens the panel on Chop
 - **THEN** the undo cell is grey and a press says «nothing to undo»
 
 ### Requirement: P1 leaves the active mode first
 
-P1 SHALL act on the top input state. Its label SHALL describe what the press does. Use Close to dismiss a panel, list or Help, Cancel to discard a pending operation and No to decline a question. The panel SHALL keep a specific recovery label when a save fails. Leaving a completed edit SHALL retain its values. A regular pad hit in the playing layer SHALL retain its sound except when that layer selects a target or answers a question.
+Device pad 1 on the open panel SHALL leave the top state first. The order SHALL be a question, Help or a list, a one-hit operation or an Assign plan, a work mode, an action page. The screen SHALL stay. The next press SHALL leave the next level.
+Leaving a work mode SHALL keep all changes made in it. A notice SHALL say that the changes stay.
 
 #### Scenario: P1 stops the A1 erase and stays on A1
-- **WHEN** erase is active and a player presses P1 in the panel
-- **THEN** erase stops and the pattern remains on screen
+- **WHEN** erasure is on in A1 and the owner presses device pad 1 on the open panel
+- **THEN** erasure is off, A1 stays on the screen and a notice says `erase off · the changes stay`
 
 #### Scenario: P1 cancels a copy and stays on Pads
-- **WHEN** a copy is pending and the player presses Cancel
-- **THEN** the selection remains on Pads and no target changes
+- **WHEN** a copy is in hand on Pads and the owner presses device pad 1 on the open panel
+- **THEN** the copy is cancelled and Pads stays on the screen
+
+#### Scenario: Mark off keeps the changes
+- **WHEN** three pads are marked, the owner presses `play mode` and then P1 `mark off`
+- **THEN** no pad is marked and the three pads keep the new play mode
+- **AND** the next P1 press opens the screens view
+
+#### Scenario: P1 closes Help before it cancels an operation
+- **WHEN** a copy is in hand, Help is open over it and the owner presses device pad 1 twice
+- **THEN** the first press says `close` and closes Help with the copy still in hand
+- **AND** the second press says `cancel` and cancels the copy
 
 #### Scenario: Close Help before canceling placement
-- **WHEN** a player opens Help over a slice placement plan and presses P1 twice
-- **THEN** the first P1 says Close and closes Help without losing the plan
-- **AND** the second P1 says Cancel and discards the plan without changing a pad
+- **WHEN** Help covers a slice plan and the owner presses P1 twice
+- **THEN** the first press closes Help and keeps the plan
+- **AND** the second press cancels the plan without changing a pad
 
 #### Scenario: Keyboard and P1 close the same top input
-- **WHEN** the command panel is open over the Pattern overview and the player presses Esc or P1
-- **THEN** the panel closes and the selected pattern, time step and overview stay on screen
+- **WHEN** Step Edit owns input and the owner presses Esc or P1 in separate runs
+- **THEN** Step Edit closes and the pattern, step position and existing hits stay
 
 #### Scenario: A question keeps priority over the panel and Help
-- **WHEN** a question covers an open panel, with or without Help below it, and the player presses Esc or P1
-- **THEN** that press declines the question
-- **AND** the panel, Help and the operation below the question keep their state
+- **WHEN** a question covers a panel, with or without Help, and the owner presses Esc or P1
+- **THEN** the press declines only the question and keeps the lower states
+- **AND** declining a To pads replacement also ends that pending operation, without changing a pad
 
 ### Requirement: State cells show the current state
 
@@ -403,119 +388,90 @@ A cell whose action changes a state SHALL show the current state below its label
 
 ### Requirement: State cells and their states
 
-State cells SHALL follow their logical actions and use the values below. Peak -1 dB SHALL show the number of target pads before a press. A saved binding SHALL keep the state of its bound action.
+The panel SHALL show a state for these cells only.
 
 #### Scenario: Every state cell shows one of its states
-- **WHEN** the player opens a page with a state cell
-- **THEN** each state describes its logical action and immediately follows that action's current value
 
-| Cells | States |
+- **WHEN** the owner opens the panel on each page with a state cell
+- **THEN** each cell of the table shows one of its listed states, and no other cell shows a state
+
+| Cell | States |
 | --- | --- |
-| Loop, Hear as pad, Pitch gate, Mark pad, Pin wave, Listen, Star folder, Rec mic, Rec output, Pad grid, Metronome, Mute return, Erase hits | on, off |
-| Play range | to end, to cut, slice |
-| Cursor step | even, hits, cuts |
-| Play mode | 1 shot, gate |
-| Wave view | Sound, Rhythm |
-| Rows | used, all |
-| Steps/sounds | steps, sounds |
-| Record | off, count-in, recording, finishing |
-| Peak -1 dB | number of target pads |
-
-### Requirement: P6 opens Step Edit on an empty A1
-
-On Steps, P5 `Step edit` SHALL open and close Step Edit as Enter does. An existing empty A1 SHALL
-permit Step Edit when no other mode owns input. An absent A1 or an active
-recording pass SHALL make P5 grey. The notice SHALL name the current refusal.
-A press during count-in SHALL say «wait for the count-in».
-
-#### Scenario: P6 and F7 can add the first A1 step
-- **WHEN** the owner creates an empty A1 and opens Step Edit with P5 or F7
-- **THEN** a pad hit adds one step
-- **AND** Undo removes that step
-- **AND** the same entry request with no A1 leaves Step Edit closed
+| play mode | 1 shot, gate |
+| pitch gate | on, off |
+| rec mic | on, off |
+| rec output | on, off |
+| mark pads | on (only while mark mode is on) |
+| pad grid | shown, hidden |
+| wave / rhythm | sound, rhythm |
+| pin wave | on, off |
+| auto cut | off, hand cuts, by hits and the slice count, equal and the slice count |
+| hear as pad | on, off |
+| play range | to end, to cut, slice |
+| loop | on, off |
+| metro | on, off |
+| pads are | steps, sounds |
+| empty rows | hidden, shown |
+| place hits | on (only while the mode is on) |
+| erase hits | on (only while the mode is on) |
+| listen | on, off |
+| star folder | on, off |
+| mute return | on, off |
 
 ### Requirement: SMC-PAD selects one hit in Step Edit
 
-P16 `next hit` SHALL select the next hit of the current pad and cell in Step Edit, and return to the first after the last. The screen SHALL show the selected index and velocity, also while the panel is open at 80×26 and 120×40. The cell SHALL stay grey outside Step Edit.
+P10 `next hit` SHALL select the next hit of the current pad and cell in Step Edit, and return to the first after the last. The screen SHALL show the selected index and velocity, also while the panel is open at 80×26 and 120×40. The cell SHALL stay grey outside Step Edit.
 
 #### Scenario: The panel selects and removes the second hit
 
-- **WHEN** the owner selects the second of two hits with P16 and hits its pad in Step Edit
+- **WHEN** the owner selects the second of two hits with P10 and hits its pad in Step Edit
 - **THEN** the screen shows the second hit index and velocity before removal
 - **AND** the first hit keeps its position and velocity, and Undo restores the second hit
 
-### Requirement: Pattern actions view
-
-The Record and Steps groups SHALL use the Pattern rows in the shipped action table.
-Both groups SHALL keep the bottom row. A page change SHALL leave the transport alone.
-
-#### Scenario: Pattern actions view shows its cells
-- **WHEN** the owner holds PAD BANK on the Pattern screen at 80x26 and 120x40
-- **THEN** the Record page shows recording controls and RIGHT shows the grid and hit controls on Steps
-- **AND** the bottom row shows Close, Undo, Redo and an inactive P4, and no cell says `A1` or setup
-
-#### Scenario: Grid cells share one row
-- **WHEN** the layout check reads the shipped panel file
-- **THEN** `grid -` is on device pad 9 and `grid +` on device pad 10, the lower role on the left
-- **AND** the check rejects a split or reversed grid pair
-
-#### Scenario: Steps and sounds label fits its cell
-- **WHEN** the Pattern actions show at 120x40 and at 80x26
-- **THEN** the cell shows «steps» and «/ sounds» on two lines at 120x40, and the same words inside its cell at 80x26
-- **AND** no line of the label is cut
-
-#### Scenario: Setup has no pattern cell
-- **WHEN** the owner opens the Pattern actions
-- **THEN** no cell opens the setup focus
-- **AND** knobs 3 to 7 change bars, tempo, the view grid, record quantize and strength without a cell
-
 ### Requirement: Pattern cells act as their keys
 
-`Step edit` SHALL open and close Step Edit as Enter does.
-`steps / sounds` SHALL switch the pads mode as Tab does, only in Step Edit. Outside Step Edit, that cell SHALL be grey.
-`grid -` and `grid +` SHALL change the view as H and Y do.
-`Record`, `Erase hits`, `Clear pat.`, `Tap tempo`, `metro` and `Rows` SHALL run pattern record, erasure, clear, tap tempo, the metronome and the all-rows switch.
+`place hits` SHALL open and close Step Edit as Enter does.
+`pads are` SHALL switch the pads mode as Tab does, only in Step Edit. Outside Step Edit, that cell SHALL be grey.
+`erase hits`, `clear pattern`, `metro` and `empty rows` SHALL run pattern erasure, clear, the metronome and the all-rows switch.
 
 #### Scenario: Pattern cells match the keyboard
 - **WHEN** separate runs press each Pattern cell through raw MIDI and its key on the Pattern screen
-- **THEN** each cell and its key give the same Step Edit, pads mode, view, recording, erasure, pattern, tempo, metronome and rows
+- **THEN** each cell and its key give the same Step Edit, pads mode, erasure, pattern, metronome and rows
 - **AND** each question and notice names the control of the last input device
 
 #### Scenario: Steps and sounds waits for Step Edit
-- **WHEN** the owner presses `steps / sounds` outside Step Edit, then inside it
-- **THEN** outside Step Edit the cell is grey, the pads mode does not change and a press says to open Step Edit
+- **WHEN** the owner presses `pads are` outside Step Edit, then inside it
+- **THEN** outside Step Edit the cell is grey, the pads mode does not change and a press says to turn on place hits
 - **AND** inside Step Edit the press switches the pads mode and the badge follows
-
-### Requirement: Count-in cell only shows the fixed count-in
-
-The factory Record page SHALL show the fixed one-bar count-in beside its header. It SHALL use no action cell. A custom map MAY retain the count_in readout. That readout SHALL show one bar, run no action and add no history entry.
-
-#### Scenario: Count-in cell shows one bar and does nothing
-- **WHEN** a custom map retains the count_in readout and the player presses it
-- **THEN** the readout remains one bar and no setting, pass, history entry or notice changes
 
 ### Requirement: Settings Choose shows its availability
 
-The Settings action panel and Controller Help SHALL dim P5 Selected row on Audio and Input. On these tabs, a press of Selected row SHALL explain why there is no choice without changing the tab, row or value. The Selected row actions on MIDI and Paths SHALL stay the same.
+The Settings page and Controller Help SHALL dim P5 choose on Audio and Input. A press there SHALL explain the refusal and change no tab, row or value. On MIDI and Paths, choose SHALL keep its existing safe-row actions.
 
 #### Scenario: Settings Choose is dim on Audio and Input
 - **WHEN** the owner opens the action panel on Audio and Input and presses P5 on each tab
-- **THEN** Selected row is dim in the action panel and in Controller Help
+- **THEN** choose is dim in the action panel and in Controller Help
 - **AND** each press shows why there is no choice and leaves the tab, row and value unchanged
 - **AND** P5 still opens the selected folder picker on Paths
 
 ### Requirement: Related commands share a row
 
-Related factory actions SHALL occupy the same physical row. On Chop, knobs 3 and 4 SHALL keep their roles for the selected slice bounds. On Sample, trim commands SHALL act on the whole sample. On Slice, P10 SHALL show the loop state. Both joins SHALL act directly. No other page SHALL have a second factory loop switch. The panel SHALL keep the existing keyboard shortcuts and original held-note releases.
+Related factory actions SHALL share one physical row. Chop SHALL group whole-sample operations, listening and selected-slice operations in separate rows. Knobs 3 and 4 SHALL retain the slice bounds. Loop SHALL appear only on Chop, on P12. Both joins SHALL act directly. Keyboard shortcuts and earlier held-note releases SHALL stay unchanged.
+P9 SHALL switch cursor step and P10 SHALL select the next slice. Knob 1 SHALL also select the slice under the cursor.
 
 #### Scenario: Adjust a loop and join the selected slice
-- **WHEN** a player selects a slice with a right neighbor, enables Loop, moves a bound and presses P7 on Slice
-- **THEN** the right neighbor joins the selected slice and the panel remains on Slice
+- **WHEN** a player selects a slice with a right neighbor, enables Loop, moves a bound and presses P7 on Chop
+- **THEN** the right neighbor joins the selected slice and the panel remains on Chop
 - **AND** the next keyboard or controller preview uses the resulting bounds
+
+#### Scenario: Cursor step stays available on the single Chop page
+- **WHEN** the owner presses P9 on the Chop action page through the factory SMC-PAD profile
+- **THEN** the cursor step changes as its keyboard action does, without a second action page
+- **AND** P10 selects the next slice and knob 1 moves the cursor and selects its slice
 
 ### Requirement: Operation layouts appear only during the task
 
-Target selection, lists, questions, learning, map editing and text input SHALL take the positions below only while active. The normal work pages SHALL not include these operation layouts in their arrow order. A cell with several alternatives SHALL show only the applicable action. In an empty project list P4 SHALL offer to create a project.
+Target choice, lists, questions, learning, map editing and text entry SHALL use operation layouts only while active. They SHALL stay outside the normal page order. Target views SHALL show pads 5 to 16 above cancel, undo and redo. P4 SHALL show by hand for a new To pads operation, Apply for a manual plan, and remain empty for other one-hit operations. Lists, questions, learning and recovery SHALL keep their existing control rows.
 
 #### Scenario: Browse pages without entering a task
 - **WHEN** a player visits each work page without starting a task
@@ -524,8 +480,9 @@ Target selection, lists, questions, learning, map editing and text input SHALL t
 
 | Page or mode | P13–P16 | P9–P12 | P5–P8 | P1–P4 |
 | --- | --- | --- | --- | --- |
-| To pads | By hand · In order · — · — | — · — · — · — | — · — · — · — | Cancel · Undo · Redo · Apply |
-| Select a pad | — · — · — · — | — · — · — · — | — · — · — · — | Cancel · Undo · Menu · — |
+| To pads | Target pads | Target pads | Target pads | Cancel · Undo · Redo · By hand |
+| Manual plan | Target pads | Target pads | Target pads | Cancel · Undo · Redo · Apply |
+| Select a pad | Target pads | Target pads | Target pads | Cancel · Undo · Redo · — |
 | List | — · — · — · — | — · — · — · — | — · — · — · — | Close · — · — · Open / Pick |
 | Question | — · — · — · — | — · — · — · — | — · — · — · — | No / Close · — · — · Yes / Retry |
 | Learn | — · — · — · — | — · — · — · — | — · — · — · — | Cancel · — · — · — |
@@ -547,9 +504,159 @@ On Pads, Peak -1 dB SHALL use the selected pad's slice and the same matching rul
 
 ### Requirement: Microphone capture has a panel toggle
 
-On Pads Play, Rec mic SHALL start microphone capture with one press and stop it with the next press. Its cell SHALL show the capture state. Rec output SHALL keep its own toggle and state. A press for the other source during capture SHALL retain the active source and show the existing refusal. The dedicated record hold and its release SHALL keep their behavior.
+On the Pads Pad page, P15 rec mic SHALL start microphone capture and stop it on the next press. P16 rec output SHALL keep its toggle. Both cells SHALL show their capture state. A conflicting source request SHALL keep the active source and show the existing refusal. The RECORD hold and its release SHALL keep their behavior.
 
 #### Scenario: The microphone cell toggles capture
-- **WHEN** the player presses Rec mic on Pads Play twice
+- **WHEN** the player presses Rec mic on the Pads Pad page twice
 - **THEN** the first press starts microphone capture and the second stops it
 - **AND** each cell state identifies the active source
+
+### Requirement: Target view shows pads and fixed controls
+
+During a one-hit operation, the open panel SHALL show target pads 5 to 16 of the current bank. Each pad SHALL show its target mark. The bottom row SHALL show `cancel`, undo and redo. Pad 4 SHALL be empty. For `to pads` it SHALL read `by hand` before the first hit and `apply` in a plan by hand. The header SHALL name the operation and say that pads 1 to 4 need the playing layer. The view SHALL show no action cell and no menu cell.
+
+#### Scenario: Target view shows pads without a menu cell
+- **WHEN** an item is in hand and the owner opens the panel
+- **THEN** the panel area shows the pads of rows 2 to 4 and `cancel`, undo and redo on the bottom row
+- **AND** no cell says `menu` and a close without a hit keeps the item in hand
+
+### Requirement: P1 names the result of the press
+
+The P1 label SHALL name the result of the press. A question SHALL use `no`. Help and lists SHALL use `close`. Pending operations and plans SHALL use `cancel`. Work modes SHALL use `mark off`, `place off` or `erase off`. Action pages SHALL use `screens`. `cancel` SHALL appear only when the press discards a pending operation. On the screens view P1 SHALL be empty.
+
+#### Scenario: P1 names the result of the press
+- **WHEN** the owner reads P1 on an action page, in mark mode, with a copy in hand and behind a question in separate runs
+- **THEN** P1 reads `screens`, `mark off`, `cancel` and `no`
+- **AND** no view reads `back` or `done` on P1
+
+#### Scenario: P1 on an action page opens the screens view
+- **WHEN** the owner presses P1 on the Edit page of Pads with no mode active
+- **THEN** the screens view opens in one press and P1 is empty there
+
+### Requirement: LEFT and RIGHT follow what the panel area shows
+
+In a work mode, LEFT and RIGHT SHALL move only between the action pages of the screen. In the one-hit view, the panel area shows pads, and LEFT and RIGHT SHALL change the pad bank.
+
+#### Scenario: Mark mode moves between Pad and Edit only
+- **WHEN** mark mode is on and the owner presses RIGHT, then LEFT twice on the visible panel
+- **THEN** the panel shows Edit, then Pad, and the second LEFT keeps Pad
+- **AND** the marks stay
+
+#### Scenario: LEFT and RIGHT change the bank in the one-hit view
+- **WHEN** a copy is in hand, the panel is open and the owner presses RIGHT
+- **THEN** the panel area shows the pads of the next bank and a hit on device pad 14 places the copy there
+
+### Requirement: A cell does not repeat a knob or a button tap
+
+A shipped action cell SHALL NOT run an action that a knob of the SMC-PAD profile changes on the same screen. It SHALL NOT run an action that a tap of PLAY, STOP, RECORD, LEFT or RIGHT runs on that screen with the panel open. A cell MAY repeat a button hold, because the screen does not show a hold.
+
+#### Scenario: No action page repeats a knob role
+- **WHEN** the layout test compares each shipped action page with the knob roles of the SMC-PAD profile for that screen
+- **THEN** no cell runs trim start, trim end, the view grid, the tempo or the hit threshold step
+- **AND** `rec mic` and `metro` stay as cells
+
+### Requirement: Work modes keep the page and grey what does not apply
+
+`mark pads`, `place hits` and `erase hits` SHALL be work modes. A work mode SHALL keep the action page and all cell positions. Its own cell SHALL be white with the state `on`, and a press on it SHALL turn the mode off as P1 does. The cells of the work mode table SHALL act. The other action cells SHALL be grey, and a press SHALL say how to leave the mode. Pad hits for a work mode SHALL use the playing layer.
+
+#### Scenario: Mark mode greys the cells for one pad
+- **WHEN** the owner presses `mark pads` on Pads
+- **THEN** `mark pads` is white with `on`, `mark all 16` is bright and P1 reads `mark off`
+- **AND** `chop pad`, `rec mic`, `rec output`, `copy pad` and `swap pads` are grey, and a press on one of them names `mark off`
+
+#### Scenario: The mode cell turns its mode off
+- **WHEN** Step Edit is on and the owner presses `place hits` on the open panel
+- **THEN** Step Edit closes, the hits stay and a notice says «place hits off · the changes stay»
+
+#### Scenario: Place hits greys the cells that do not apply
+- **WHEN** the owner presses `place hits` on Pattern
+- **THEN** `pads are`, `next hit`, `metro` and `empty rows` act
+- **AND** `erase hits` and `clear pattern` are grey and P1 reads `place off`
+
+| Mode | Cells that act | P1 |
+| --- | --- | --- |
+| mark pads | mark all 16. With one mark or more: play mode, pitch gate, clear N pads, tone, sound, envelope, filter, pad fx, source, peak −1 dB | mark off |
+| place hits | pads are, next hit, metro, empty rows | place off |
+| erase hits | metro, empty rows | erase off |
+
+### Requirement: The pads stay in view during a work mode
+
+In a work mode, the open panel SHALL show the current bank above the cells. The pads SHALL show their marks or steps. A caption SHALL say that PAD BANK returns to the pads.
+
+#### Scenario: The pads stay in view during a work mode
+- **WHEN** mark mode is on with two marked pads and the panel is open at 80x26 and at 120x40
+- **THEN** the panel area shows the 16 pads of the bank with the two marks above the cells
+- **AND** the caption says that PAD BANK returns to the pads
+
+### Requirement: Mark mode follows the marks
+
+Mark mode SHALL be on while marking is on or a pad is marked. `mark pads` SHALL start marking as M does. `mark off` SHALL drop all marks as Esc does. `mark all 16` SHALL act as Ctrl+A. In mark mode, `clear pad` SHALL read `clear` and the number of marked pads with a sound.
+
+#### Scenario: Mark all marks the bank without a pad hit
+- **WHEN** the owner presses `mark all 16` and then `play mode` on the open panel
+- **THEN** all pads of the bank with a sound get the new play mode and one Undo restores them
+- **AND** the owner used no layer change
+
+#### Scenario: Clear names the number of marked pads
+- **WHEN** 16 pads are marked and 12 of them hold a sound
+- **THEN** the cell on device pad 8 reads «clear 12 pads» and is orange
+
+### Requirement: To pads places all slices from one pad hit
+
+`to pads` SHALL start a one-hit operation. A pad hit SHALL put slice 1 on that pad and the other slices after it with the existing in-order placement rules. The placement SHALL apply at once, after a question that gives the number of target pads with a sound. One Undo SHALL restore all targets. `to pads` SHALL be grey without cuts. Before the first hit, P4 SHALL read `by hand` and SHALL open the plan by hand.
+
+#### Scenario: To pads places the slices from the hit pad
+- **WHEN** the chop has 9 slices, the bank is empty and the owner presses `to pads` and then device pad 13 on the open panel
+- **THEN** slices 1 to 9 are on pads 13 to 16, 9 to 12 and 5 without a further press
+- **AND** the panel shows the Chop page again and a notice names the pads and the undo
+
+#### Scenario: To pads asks before it replaces sounds
+- **WHEN** three target pads hold sounds and the owner presses `to pads` and a pad
+- **THEN** a question says that 3 pads are replaced and names the undo
+- **AND** P1 keeps all pads and ends the operation
+
+#### Scenario: A keyboard plan keeps apply on pad 4
+- **WHEN** the owner opens an Assign plan in order from the keyboard and opens the panel before a start pad hit
+- **THEN** P4 reads `apply` in grey and a press says «hit the start pad first»
+
+### Requirement: By hand keeps a plan until apply
+
+In a manual plan, a pad hit SHALL plan the next slice on that pad. All playing pads and command pads 5 to 16 SHALL accept targets. P4 SHALL read `apply`, grey until the plan has one target. P1 SHALL read `cancel` and SHALL discard the plan. The plan SHALL use the rules of the keyboard Assign plan by hand. The view SHALL have no cell that returns to the placement in order.
+
+#### Scenario: P4 opens the plan by hand
+- **WHEN** the owner presses `to pads` and then P4 `by hand` before a pad hit
+- **THEN** the header says «by hand», P4 reads `apply` in grey and no pad changes
+- **AND** hits on device pads 13 and 10 plan slices 1 and 2 on those pads without a layer change
+
+#### Scenario: By hand applies only the planned slices
+- **WHEN** the plan by hand has slices 1 and 2 on pads 13 and 10 and the owner presses P4 `apply`
+- **THEN** only pads 13 and 10 get their slices, one Undo restores them and the panel shows the Chop page
+- **AND** P1 before the apply discards the plan and changes no pad
+
+#### Scenario: Apply by hand waits for the first target
+- **WHEN** the plan by hand has no target and the owner presses P4
+- **THEN** no pad changes and a notice says «hit a pad first»
+
+### Requirement: Pattern has one action page
+
+The Pattern screen SHALL have one action page with the Pattern row of the shipped action table. The page SHALL keep the bottom row. The page SHALL have no cell for the grid, tempo, bar or pattern recording. Knobs 5 and 4, closed-panel LEFT and RIGHT, and RECORD SHALL keep these roles. An open panel SHALL leave the transport alone.
+
+#### Scenario: The Pattern page shows its cells
+- **WHEN** the owner opens the panel on the Pattern screen at 80x26 and 120x40
+- **THEN** the page shows `metro`, `pads are`, `next hit`, `empty rows`, `place hits`, `erase hits` and `clear pattern`
+- **AND** the bottom row shows `screens`, undo and redo, and no cell says `A1`, `record`, `tap` or `grid`
+
+#### Scenario: Pattern settings have no cell
+- **WHEN** the owner opens the Pattern actions
+- **THEN** no cell opens the setup focus
+- **AND** knobs 3 to 7 change bars, tempo, the view grid, record quantize and strength without a cell
+
+### Requirement: Place hits opens Step Edit on an empty A1
+
+P5 `place hits` SHALL open and close Step Edit as Enter does. An existing empty A1 SHALL permit Step Edit when no other mode owns input. An absent A1 or an active recording pass SHALL make the cell grey. The notice SHALL name the current refusal. A press during count-in SHALL say «wait for the count-in».
+
+#### Scenario: Place hits and F7 can add the first A1 step
+- **WHEN** the owner creates an empty A1 and opens Step Edit with P5 or F7
+- **THEN** a pad hit adds one step
+- **AND** Undo removes that step
+- **AND** the same entry request with no A1 leaves Step Edit closed

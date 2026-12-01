@@ -159,15 +159,15 @@ Microphone and output recording SHALL remain mutually exclusive. CountIn, Record
 
 ### Requirement: STOP ends the output recording
 
-On any work screen, including Assign, each STOP during output recording SHALL do the first applicable action.
+On every work screen, including Assign, STOP in output recording SHALL take the first applicable step.
 
 1. Stop an active preview.
 2. Pause A1 if it plays. Keep its tail in the take.
 3. Save the take and keep the A1 position.
 
-If the next STOP arrives before A1 pauses, the app SHALL save the take when A1 pauses.
-If recording continues after the pause, the mode line SHALL say «● REC OUTPUT 0:12 · STOP end rec».
-On Pads, `record output` SHALL also end the take.
+If another STOP arrives before the A1 pause, the app SHALL save when A1 pauses.
+While recording after that pause, the mode line SHALL say «● REC OUTPUT 0:12 · STOP end rec».
+On Pads Pad, P16 rec output SHALL use the recording toggle.
 
 #### Scenario: STOP on A1 pauses A1 and keeps the recording
 - **WHEN** the output recording runs, A1 plays and the owner presses STOP on A1

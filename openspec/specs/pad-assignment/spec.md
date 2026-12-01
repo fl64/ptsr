@@ -331,10 +331,7 @@ Pad copy SHALL copy Pitch Gate with the existing sound snapshot, but SHALL NOT c
 
 ### Requirement: The hand holds one placement item
 
-A successful pickup SHALL replace the item in hand. An item is a copy, a swap
-source, a Files sample or a saved recording. A refused pickup SHALL preserve the
-previous item. A swap source SHALL have an assigned file and SHALL be ready.
-Both input devices SHALL put the current item on the target.
+A successful pickup SHALL replace the held copy, swap source, file or saved recording. A refused pickup SHALL keep it. A swap source SHALL have an assigned file and be ready. All 16 playing pads SHALL place the item. In the command-layer target view, physical pads 5 to 16 SHALL also place it without sound. Questions, undo and source data SHALL keep their existing rules.
 
 #### Scenario: Successful pickups replace the previous placement
 - **WHEN** the owner takes a copy and then a swap, or a swap and then a copy
