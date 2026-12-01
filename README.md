@@ -1,5 +1,7 @@
 # ptsr (PT's SampleR)
 
+> **Status: active development.** ptsr changes often. A release is possible, but it is not certain. Stay tuned if you want :)
+
 ```
           
   _ _/_ __
