@@ -896,7 +896,7 @@ The Pads help group for the pattern SHALL say `PATTERN`. The action that moves t
 
 ### Requirement: Help explains current SMC-PAD panel roles
 
-With the SMC-PAD connected, F1 SHALL show the current panel view and 16 physical cell labels. It SHALL show PLAY and STOP roles and the current PAD BANK rule: a hold, or the first second-bank hit without the shortcut. It SHALL name unavailable cells as unavailable. It SHALL describe Panic on two STOP presses with the panel open. It SHALL not describe SHIFT as a ptsr modifier. The keyboard help and X-Session view SHALL keep their paths.
+With an SMC-PAD connected, F1 SHALL show the current view and physical cell labels. It SHALL explain the active PAD BANK preference, PLAY, STOP and Panic. It SHALL name grey cells as unavailable, and distinguish target hits from action cells. It SHALL show the current P1 result. Keyboard and X-Session help SHALL keep their routes. SHIFT SHALL have no unmeasured shortcut.
 
 #### Scenario: Help names panel entry and current cells
 
@@ -1089,7 +1089,7 @@ While the A1 clear question is open, its confirm and cancel controls SHALL take 
 
 ### Requirement: A1 mode help follows the active SMC panel
 
-Setup and Step Edit SHALL show the SMC-PAD close gesture that applies. A verified hold SHALL use PAD BANK and P1. With the hold off or unavailable, the close cue SHALL name P1 and SHALL name the panel if it is hidden. At 80x26, active mode help SHALL use the full status line. When the A1 overview is idle, the line SHALL show the available E1 navigation role.
+Pattern mode help SHALL name the active exit. Step Edit SHALL use place off. Erasure SHALL use erase off. Other modes SHALL retain their close or cancel action. The cue SHALL follow the Hold panel preference, panel visibility and verified lamp state. At 80x26 it SHALL use the full status line and leave the pad role visible. Idle help SHALL name E1 navigation.
 
 #### Scenario: A1 tells the owner how to close the current mode
 - **WHEN** the owner uses an SMC-PAD in A1 Setup or Step Edit

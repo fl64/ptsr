@@ -89,12 +89,7 @@ F10 Learn and binding changes in normal F12 MIDI SHALL start and save from the k
 
 ### Requirement: Controller routes keep short press paths
 
-Frequent actions SHALL use a direct button, pad or knob, or the actions of the current view.
-From the visible panel, an action on the shown view SHALL take one press.
-A LEFT or RIGHT press to the other view SHALL add one press.
-A hidden panel SHALL add PAD BANK, and a reveal hit if the panel stays closed.
-Count KNOB BANK, target hits and modal answers separately. A knob turn counts as zero.
-The reach table SHALL list the route and counts for each story in `docs/USER-STORIES.md`.
+The route table SHALL record keyboard and SMC-PAD controls and counts for each user story. Count each button, target hit, layer switch and answer once. A knob turn counts as zero presses. A visible cell takes one press. A page move adds one. A hidden panel adds its entry presses. The table SHALL distinguish the verified lamp-following preset, Hold panel and the fallback reveal.
 
 #### Scenario: First entry and repeated commands have separate counts
 - **WHEN** the owner reaches a screens-view command from a hidden panel and then repeats it from a visible panel
@@ -245,12 +240,7 @@ Assign and visible questions SHALL block bound turns.
 
 ### Requirement: The list buttons follow the current SMC-PAD mode
 
-LEFT and RIGHT SHALL select pad banks on Pads and Chop, pad edit pages, Pattern bars,
-Settings tabs or FX slots in the corresponding view.
-On Files, LEFT SHALL select the parent folder. RIGHT SHALL enter the selected folder.
-The current Load and Take paths SHALL handle files.
-While the panel of that controller shows, LEFT and RIGHT SHALL move the panel views instead.
-The input overlay SHALL keep its priority.
+With the panel hidden, LEFT and RIGHT SHALL keep their screen and mode lists. With action cells visible, they SHALL browse adjacent panel pages without wrap. A work mode SHALL limit them to action pages. With target pads visible, they SHALL change the target bank. Questions and higher input states SHALL retain priority.
 
 #### Scenario: SMC-PAD list buttons name and move the same list
 - **WHEN** LEFT and RIGHT act on Pads, pad edit, Pattern, Chop, FX or Settings with the panel hidden
@@ -263,8 +253,8 @@ The input overlay SHALL keep its priority.
 - **AND** LEFT returns to the parent folder
 
 #### Scenario: A visible panel takes LEFT and RIGHT
-- **WHEN** the panel shows on Chop and the owner presses RIGHT
-- **THEN** the panel shows the next view and the selected slice stays the same
+- **WHEN** the action page shows on Chop and the owner presses RIGHT
+- **THEN** the panel stays on Chop and the selected slice stays the same
 
 ### Requirement: Both SMC-PAD banks pin master to knob 8
 
@@ -377,9 +367,7 @@ A hold SHALL leave playback and modal controls in place. It SHALL have no MIDI l
 
 ### Requirement: The PAD BANK hold routes pad hits
 
-With the hold shortcut on, a pad hit SHALL act by the hold, not by the note bank of the device.
-While held, it SHALL run the cell at the same physical position. Otherwise, it SHALL play the pad.
-A release SHALL go to the target of its press.
+With Hold panel on, a hit SHALL follow the hold and physical pad position, independent of the note bank. While held, a hit SHALL run its visible cell. During target choice, physical pads 5 to 16 SHALL instead select targets without sound. Without a hold, a hit SHALL keep its playing-layer role. A release SHALL keep the target of its press.
 
 #### Scenario: A pad hit follows the hold, not the device layer
 - **WHEN** the device sends second-bank notes without a hold and first-bank notes during a hold
@@ -452,7 +440,7 @@ A pending Learn binding can fall on an SMC-PAD panel cell. Then the prompt SHALL
 
 ### Requirement: Sound and Rhythm strip controls
 
-On Pads Alt+9 and P16 in its visible controller panel SHALL switch Sound and Rhythm. Alt+0 and P16 in the Pad Edit panel SHALL toggle the sample pin. The pin SHALL work only with a loaded selection or an active pin. A visible hint SHALL name the switch. The panel SHALL show the current view and the pin state.
+On Pads, Alt+9 and P6 on Edit SHALL switch Sound and Rhythm. Alt+0 and P7 on Edit SHALL toggle the sample pin. The pin SHALL require a loaded selection or an active pin. The panel SHALL show each state and its control. Both keyboard routes SHALL stay unchanged.
 
 #### Scenario: Keyboard and SMC-PAD switch and pin the Pads strip
 
@@ -552,14 +540,12 @@ The command panel SHALL give the work area to the folder picker while it is open
 
 ### Requirement: SMC-PAD pads follow the Step Edit pads mode
 
-In Step Edit, the 16 SMC-PAD playing pads SHALL follow the pads mode with the same pad numbers as the screen.
-The hit velocity SHALL become the step velocity. Knob 1 SHALL move the step in Step Edit.
-The command panel SHALL keep Undo, Redo and Back for Step Edit.
+In Step Edit, all 16 playing pads SHALL follow the visible pads mode and pad numbers. Hit velocity SHALL become step velocity. Knob 1 SHALL select the step. The panel SHALL keep Undo, Redo and P1 place off. Turning place hits off SHALL keep all applied changes.
 
 #### Scenario: SMC-PAD pads write steps in Step Edit
 - **WHEN** the owner enters Step Edit from the panel and hits SMC-PAD pads softly and hard, then turns knob 1
 - **THEN** the hit pads add soft and loud steps in the selected row, and knob 1 moves the step
-- **AND** panel Undo restores the last step and P1 Back ends Step Edit
+- **AND** panel Undo restores the last step and P1 place off ends Step Edit and keeps the steps
 
 ### Requirement: Pattern knobs sit in pairs on one row
 
@@ -601,14 +587,13 @@ With the panel visible, LEFT and RIGHT SHALL move the panel views.
 
 ### Requirement: Pattern routes have counted presses
 
-`docs/CONTROLLER-PATHS.md` SHALL list six pattern routes with the presses of the keyboard and of the SMC-PAD: record a beat, write four kicks, add a ghost snare, delete a hit, change the length and tap the tempo.
-A test SHALL walk each route from the Pattern screen with keyboard events and with raw MIDI.
-The presses SHALL not be more than the counts of the route scenario.
+`docs/CONTROLLER-PATHS.md` SHALL list six routes: record a beat, write four kicks, add a ghost snare, delete a hit, change the length and set the tempo. A test SHALL walk each route with keyboard events and raw MIDI. Pad hits SHALL have separate counts. Keyboard tempo taps SHALL stay available. SMC-PAD knob 4 SHALL set the tempo without a button press.
 
 #### Scenario: Six pattern routes take the counted presses
-- **WHEN** the owner starts on the Pattern screen with a kick on pad 1, a snare on pad 2, a stopped transport and a hidden SMC-PAD panel
+- **WHEN** Pattern has a kick on pad 1 and a snare on pad 2
+- **AND** transport is stopped and the SMC-PAD panel is hidden
 - **THEN** the keyboard presses are 2, 2, 2, 2, 3 and 2 for the six routes in the order of the requirement
-- **AND** the SMC-PAD presses with PAD BANK held are 2, 4, 4, 4, 0 and 3
+- **AND** the SMC-PAD presses with PAD BANK held are 2, 4, 4, 4, 0 and 0
 - **AND** the pad hits are separate: 4 for the four kicks, 2 for the ghost snare and 1 for the deleted hit
 - **AND** `docs/CONTROLLER-PATHS.md` lists each route with these counts
 
@@ -724,11 +709,10 @@ On verified USB preset 3, the enabled PAD BANK shortcut SHALL show the panel in 
 
 ### Requirement: Browse screen action groups
 
-When the normal command panel is visible, bare keyboard arrows and SMC-PAD LEFT and RIGHT SHALL reach the same adjacent groups.
-The Slice group SHALL give direct access to both join actions. Browsing Pattern groups SHALL keep the transport and step mode unchanged.
+With action cells visible, bare keyboard arrows and SMC-PAD LEFT and RIGHT SHALL browse the same pages. Chop SHALL have one action page with both joins. Pads SHALL have Pad and Edit. Pattern SHALL have one action page. Browsing SHALL preserve transport and work modes. With a work mode on, navigation SHALL exclude Screens.
 
 #### Scenario: Browse screen action groups with arrows
 
-- **WHEN** the owner opens the command panel on Chop and presses RIGHT on either device
-- **THEN** the Slice group shows both join actions and LEFT returns to Sample
+- **WHEN** the owner opens the command panel on Pads and presses RIGHT on either device
+- **THEN** Edit shows and LEFT returns to Pad
 - **AND** the fixed controls keep their positions

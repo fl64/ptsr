@@ -1287,18 +1287,6 @@ Chop SHALL have `Clear cuts` on Sample P8 and on the `Delete` key. It SHALL be g
 - **WHEN** the chop has cuts by hits only and the owner presses Delete on Chop
 - **THEN** the chop has one slice without a question
 
-### Requirement: Fewer hits acts on Chop
-
-`fewer hits` SHALL be a Sample cell on device pad P6. It SHALL act as Shift+H. It SHALL be grey only while the chop is cut by hits at −6 dB. On a chop without a cut by hits it SHALL act as the first Shift+H and cut by hits at −6 dB.
-
-#### Scenario: Fewer hits from Chop
-- **WHEN** the chop is cut by hits at −20 dB and the owner presses `fewer hits` on Chop
-- **THEN** the chop is cut by hits at a higher threshold with fewer slices
-
-#### Scenario: Fewer hits at −6 dB is grey
-- **WHEN** the chop is cut by hits at −6 dB and the owner holds PAD BANK on Chop
-- **THEN** `fewer hits` is grey and a press says «by hits stays at -6 dB»
-
 ### Requirement: In order waits for the start pad
 
 In an in-order Assign plan, `Enter` and device pad 4 SHALL place no slice until the owner hits the start pad. A press before the hit SHALL say «hit the start pad first». After the hit, `Enter` or device pad 4 SHALL apply the plan from that pad, with the overwrite question when pads are taken.
@@ -1333,3 +1321,30 @@ With Loop off, a slice pad SHALL play its slice once. Assigned pads SHALL keep t
 - **WHEN** Loop is on and the owner hits an unassigned slice on the keyboard or the SMC-PAD
 - **THEN** the preview repeats the selected slice and follows its edges, even with the Play range set to `to end`
 - **AND** with Loop off the same input plays the slice once
+
+### Requirement: Auto cut selects the method and knob 7 sets the amount
+
+`auto cut` SHALL be the only Chop cell for program cuts. Its state SHALL be `off`, `hand cuts`, or the method (`by hits` or `equal`) and the slice count. With program cuts, a press SHALL select the other method and cut with its last amount. Otherwise a press SHALL cut with the current method, after the existing question for hand cuts. SMC-PAD knob 7 SHALL change the amount of the current method in the two directions. H, Shift+H and Y SHALL keep their actions and set the method.
+
+#### Scenario: Auto cut switches the method
+- **WHEN** the chop is cut by hits into 9 slices and the owner presses `auto cut`
+- **THEN** the chop is cut into equal parts and the cell reads «equal» with the new count
+- **AND** one more press cuts by hits again with the threshold used before
+
+#### Scenario: Knob 7 changes the number of equal parts
+- **WHEN** the chop is cut into 8 equal parts and the owner turns knob 7 one step up and then two steps down
+- **THEN** the chop has 16 parts and then 4 parts, and the cell follows
+
+#### Scenario: Knob 7 keeps the hit threshold in by hits
+- **WHEN** the chop is cut by hits and the owner turns knob 7 one step down
+- **THEN** the chop is cut by hits at the next higher threshold with fewer slices, as Shift+H does
+
+#### Scenario: Auto cut shows hand cuts
+- **WHEN** the owner adds a cut with `cut here` to a chop cut by hits
+- **THEN** the cell reads «hand cuts»
+- **AND** a press asks before it replaces the cuts
+
+#### Scenario: An amount event waits behind Help or a question
+- **WHEN** an amount event is in the MIDI queue and Help, a question or a placement plan opens before it acts
+- **THEN** the event changes neither the cuts nor the amount
+- **AND** the open view stays unchanged

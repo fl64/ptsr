@@ -811,7 +811,7 @@ The F1 controller view SHALL show the first hardware pad bank in the same top-to
 
 ### Requirement: Panel replaces the pad grid without moving the frame
 
-Outside narrow A1, the panel SHALL use the pad-grid area. It SHALL keep the title, strip, bank row, right column, three-row help and status in place. Cells SHALL follow first-bank pad order. Labels SHALL fit eight cells per line. The panel SHALL stay readable with kitty graphics on or off. It SHALL keep questions, text entry and warnings visible. Full Help SHALL use its usual area. Its border SHALL show the Help panel controls.
+Outside narrow Pattern, the panel SHALL use the pad-grid area and keep the title, strip, bank row, side column, help and status in place. Target views SHALL show 12 target pads and the control row. Work modes SHALL show four compact bank rows and a PAD BANK caption above the cells. Both layouts SHALL fit at 80x26 and 120x40 with graphics on or off. Questions and text entry SHALL keep priority.
 
 #### Scenario: Panel grid fits both supported sizes
 - **WHEN** the panel shows its main and context pages at 80 by 26 and 120 by 40
@@ -820,7 +820,7 @@ Outside narrow A1, the panel SHALL use the pad-grid area. It SHALL keep the titl
 
 ### Requirement: Panel state and unavailable cells stay visible
 
-The header SHALL show every available page in navigation order, with the current name in square brackets. It SHALL fit at 80x26 and 120x40. Page changes SHALL update labels before the next cell acts. A first reveal SHALL show no action result. Disconnect SHALL remove the panel mark. Redo SHALL stay dim until available. No cell SHALL show Panic.
+The header SHALL show all page names in order, with the current name in square brackets. At 80x26 and 120x40, it SHALL show the active state and available directions. A target header SHALL name the operation and the playing-layer route for pads 1 to 4. A work mode SHALL show its white On cell, grey unavailable cells and specific exit. Disconnect SHALL hide the panel. Reveal SHALL run no cell. Redo SHALL stay dim until available.
 
 #### Scenario: Panel feedback follows the active connection and page
 - **WHEN** the player reveals the panel, changes its page and disconnects the SMC-PAD
@@ -830,7 +830,7 @@ The header SHALL show every available page in navigation order, with the current
 #### Scenario: The header names the view and its neighbors
 - **WHEN** the panel shows a work page at either supported terminal size
 - **THEN** the header shows the full page list, including pages beyond the immediate neighbors
-- **AND** the current name has square brackets and the grid keeps its four pad rows
+- **AND** the current name has square brackets and the grid keeps all four action rows and any work-mode pad summary
 
 ### Requirement: Panel cells show what they can do
 
@@ -843,7 +843,7 @@ Ordinary actions and the control row SHALL use neutral colors. Screens SHALL kee
 
 ### Requirement: Panel catalogue includes its states
 
-The offline screen catalogue SHALL cover panel main, context, question, unavailable-cell and disconnect states at both supported terminal sizes. It SHALL cover kitty images enabled and disabled where the grid intersects images. Missing entries SHALL fail the catalogue test. Generation SHALL not open audio or MIDI devices or edit a project.
+The offline catalogue SHALL cover normal pages, one-hit targets, manual plans, work modes, questions, grey cells and disconnect at both sizes. Where images meet the panel, it SHALL cover graphics enabled and disabled. Required coverage SHALL fail for a missing entry. Generation SHALL open no audio or MIDI device and change no project.
 
 #### Scenario: Catalogue covers panel pages and safety
 - **WHEN** `task screens` generates the catalogue
