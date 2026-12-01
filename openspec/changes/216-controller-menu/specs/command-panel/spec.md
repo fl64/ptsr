@@ -74,7 +74,7 @@ One row SHALL hold the cells of one task. A cell that removes work SHALL be the 
 | --- | --- | --- | --- |
 | Pads: Pad | chop pad, —, rec mic, rec output | play mode, pitch gate, copy pad, swap pads | mark pads, mark all 16, —, clear pad |
 | Pads: Edit | tone, sound, envelope, filter | pad fx, source, peak −1 dB, — | pad grid, wave / rhythm, pin wave, — |
-| Chop | auto cut, trim silence, hear as pad, clear cuts | prev slice, next slice, play range, loop | cut here, join left, join right, to pads |
+| Chop | auto cut, trim silence, hear as pad, clear cuts | cursor step, next slice, play range, loop | cut here, join left, join right, to pads |
 | Pattern | metro, —, —, — | pads are, next hit, empty rows, — | place hits, `erase hits`, —, clear pattern |
 | Files | folder up, open folder, star folder, — | listen, —, —, — | load to pad, take file, chop file, — |
 | FX | prev slot, next slot, —, — | —, —, —, — | mute return, —, —, — |
@@ -322,11 +322,17 @@ The Settings page and Controller Help SHALL dim P5 choose on Audio and Input. A 
 ### Requirement: Related commands share a row
 
 Related factory actions SHALL share one physical row. Chop SHALL group whole-sample operations, listening and selected-slice operations in separate rows. Knobs 3 and 4 SHALL retain the slice bounds. Loop SHALL appear only on Chop, on P12. Both joins SHALL act directly. Keyboard shortcuts and earlier held-note releases SHALL stay unchanged.
+P9 SHALL switch cursor step and P10 SHALL select the next slice. Knob 1 SHALL also select the slice under the cursor.
 
 #### Scenario: Adjust a loop and join the selected slice
 - **WHEN** a player selects a slice with a right neighbor, enables Loop, moves a bound and presses P7 on Chop
 - **THEN** the right neighbor joins the selected slice and the panel remains on Chop
 - **AND** the next keyboard or controller preview uses the resulting bounds
+
+#### Scenario: Cursor step stays available on the single Chop page
+- **WHEN** the owner presses P9 on the Chop action page through the factory SMC-PAD profile
+- **THEN** the cursor step changes as its keyboard action does, without a second action page
+- **AND** P10 selects the next slice and knob 1 moves the cursor and selects its slice
 
 ### Requirement: Operation layouts appear only during the task
 

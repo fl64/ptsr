@@ -22,13 +22,14 @@ Read each row from left to right in the order printed on the controller. A dash 
 | Screens | pads · chop · pattern · fx | files · project · save · — | settings · help · — · exit |
 | Pads: Pad | chop pad · — · rec mic · rec output | play mode · pitch gate · copy pad · swap pads | mark pads · mark all 16 · — · clear pad |
 | Pads: Edit | tone · sound · envelope · filter | pad fx · source · peak −1 dB · — | pad grid · wave / rhythm · pin wave · — |
-| Chop | auto cut · trim silence · hear as pad · clear cuts | prev slice · next slice · play range · loop | cut here · join left · join right · to pads |
+| Chop | auto cut · trim silence · hear as pad · clear cuts | cursor step · next slice · play range · loop | cut here · join left · join right · to pads |
 | Pattern | metro · — · — · — | pads are · next hit · empty rows · — | place hits · `erase hits` · — · clear pattern |
 | Files | folder up · open folder · star folder · — | listen · — · — · — | load to pad · take file · chop file · — |
 | FX | prev slot · next slot · — · — | — · — · — · — | mute return · — · — · — |
 | Settings | prev tab · next tab · — · — | — · — · — · — | choose · — · — · — |
 
 The rows of Chop are the whole sample, listening, and the selected slice. The rows of the Pad page are the sound source, the selected pad, and several pads.
+The owner chose `cursor step` instead of `prev slice` on P9. Select a slice with knob 1 or `next slice`.
 
 ## Operations and modes
 
@@ -76,7 +77,8 @@ The counts start with the panel open on the first page of the screen. A knob tur
 | count-in | The recording status line |
 | edit pad | RIGHT to the Edit page |
 | put on pads, fill pads, the method cell | `to pads`, then P4 `by hand` for a plan by hand |
-| edit slice, norm, cursor step | Keyboard. `peak −1 dB` is on the Edit page of Pads |
+| edit slice, norm | Keyboard. `peak −1 dB` is on the Edit page of Pads |
+| prev slice | Knob 1. `next slice` stays on P10 |
 | mixer | No screen exists |
 
 ## Open points

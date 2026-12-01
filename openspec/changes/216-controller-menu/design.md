@@ -42,10 +42,10 @@ Task 1 writes the deltas for these requirements. Stop and ask the owner only whe
 
 ## Open questions
 
-Questions 1 to 9 record defaults or resolved choices. Question 10 needs an explicit owner answer.
+Questions 1 to 10 record defaults or resolved choices.
 
 1. View cells `pad grid`, `wave / rhythm`, `pin wave` and `empty rows`: they change the picture only. Default: keep them.
-2. `prev slice` and `next slice`: knob 1 also selects the slice under the cursor. Default: keep the pair, because it is the only slice selection with the panel open.
+2. Resolved by owner choice Q1.1: keep `next slice` and replace `prev slice` with `cursor step`. Knob 1 also selects the slice under the cursor.
 3. `tap tempo` has no cell. Default: knob 4 sets the tempo, and Alt+B stays.
 4. Bar moves have no cell. Default: LEFT and RIGHT with the panel closed, as now.
 5. Resolved on 2026-11-30: placement by hand uses P4 `by hand` in `to pads`. A keyboard-only route contradicts the controller goal.
@@ -54,10 +54,9 @@ Questions 1 to 9 record defaults or resolved choices. Question 10 needs an expli
 8. P1 `screens` and LEFT give the same result on the first action page. Default: keep both. P1 is the short route from the Edit page.
 9. A keyboard map that mirrors the panel (the right 4×4 key block as the 16 cells) is a separate change. This change keeps all keys.
 
-10. Pending owner choice: the bundle removes `cursor step` from Chop and leaves only the keyboard route.
-The factory SMC-PAD profile has no other route for this action. This conflicts with the controller usability goal.
-Recommendation: replace `prev slice` with `cursor step` on the single Chop page.
-Alternatives: add a second Chop page, or approve a keyboard-only exception. Do not implement this choice before the owner answers.
+10. Resolved by owner choice Q1.1: `cursor step` replaces `prev slice` on P9 of the single Chop page.
+Knob 1 or `next slice` selects a slice. The keyboard keeps both slice directions and its cursor-step control.
+A second Chop page and a keyboard-only exception for cursor step are outside this choice.
 
 ## Scope and verification
 
@@ -85,6 +84,6 @@ Marks do not give normalization a new target scope.
 | A work mode shares the grid with a long label at 80x26 | Show all pads, cells, states and the exit | Need catalogue evidence | Offline frame and image checks |
 | Saved cells override factory labels | Keep the logical action, correct label and refusal | Preserve | Learned-map routing tests |
 | A preview runs while Cut here acts | Cut at the stationary cursor and keep preview running | Preserve | Existing cursor regression tests |
-| Cursor step has no factory cell | Resolve the controller route before code | Need owner choice | Open question 10 |
+| Cursor step must remain available from the controller | Put cursor step on P9 and retain next slice on P10 | Support now | Raw MIDI through the real profile |
 
 Physical pad timing and listening remain owner checks. They are not inferred from offline tests.

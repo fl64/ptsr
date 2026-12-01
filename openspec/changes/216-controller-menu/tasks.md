@@ -2,8 +2,8 @@
 
 - [x] 1.1 Write the command-panel, chopping and pad-playback deltas from the layout that the owner accepted in the mockup.
 - [x] 1.2 Write the deltas for the requirements that design.md lists under "Other requirements to reconcile before code". Change only the cell names, positions, routes and press counts that this layout moves. Stop and ask the owner when a requirement leaves a choice.
-- [ ] 1.3 Resolve the controller route for `cursor step`. Check each open question in design.md against the code. If a default cannot work, stop and give the owner two or three options in Russian.
-- [x] 1.4 Run `task specs:check`. Commit this draft before the code. The owner choice in task 1.3 stays open.
+- [ ] 1.3 Check each open question in design.md against the code. Owner choice Q1.1 resolves `cursor step`: P9 replaces `prev slice`. Check the compact work-mode view in the catalogue before completion. If a default cannot work, stop and give the owner two or three options in Russian.
+- [x] 1.4 Run `task specs:check`. Commit this draft before the code. Save the accepted cursor-step choice before implementation.
 - [ ] 1.5 After the owner choice, check the deltas for conflicts and update `docs/VISION.md` and the affected guides before code.
 
 ## 2. Pages and labels
@@ -38,7 +38,7 @@
 
 - [ ] 6.1 Add the `auto cut` action and its state. Keep H, Shift+H and Y, and make them set the method that the cell shows.
 - [ ] 6.2 Make SMC-PAD knob 7 change the amount of the current method. Keep the question before hand cuts go.
-- [ ] 6.3 Remove the `cut by hits`, `fewer hits`, `equal parts`, `put on pads`, `fill pads`, `edit slice`, `norm` and `cursor step` cells. Keep their keys and learn actions.
+- [ ] 6.3 Remove the `cut by hits`, `fewer hits`, `equal parts`, `put on pads`, `fill pads`, `edit slice`, `norm` and `prev slice` cells. Keep `cursor step` on P9, `next slice` on P10, all keys and learn actions.
 
 ## 7. Pads and Pattern
 
