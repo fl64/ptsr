@@ -7,7 +7,7 @@ The owner accepted the base layout on 2026-11-30. The physical walk is still ope
 ## Rules
 
 1. Knobs change amounts. Cells select modes and start actions. A cell does not repeat a knob or a button tap. A cell can repeat a button hold, because the screen does not show a hold.
-2. Device pad 1 goes up one level. Its label names the result: `no`, `close`, `cancel`, `mark off`, `place off`, `erase off`, `roll off` or `screens`. `cancel` appears only when the press discards a pending operation.
+2. Device pad 1 goes up one level. Its label names the result: `no`, `close`, `cancel`, `mark off`, `place off`, `erase off` or `screens`. Roll is a play toggle and ends on P7. `cancel` appears only when the press discards a pending operation.
 3. Changes apply at once. There is no save step. To leave a mode keeps the changes. P2 undo brings the old state back.
 4. A one-hit operation shows the pads. Device pads 5 to 16 take the hit with the panel open. The hit ends the operation and the panel returns.
 5. A work mode keeps the page and its framed cells in their rows. Its cell is white with `on`. A cell that cannot act in the mode is grey. The pad grid shows the marks, steps or held pads when the panel closes.
@@ -43,7 +43,6 @@ The owner chose `cursor step` instead of `prev slice` on P9. Select a slice with
 | `mark pads` | The framed cells of the Pad or Edit page | mark off | — |
 | `place hits` | The framed cells of the Pattern page | place off | — |
 | `erase hits` | The framed cells of the Pattern page | `erase off` | — |
-| `roll` | The framed cells of the Pad or Pattern page | roll off | — |
 | Question | Only the answers | no | yes |
 | Help | P5 up · P6 down, LEFT and RIGHT for tabs | close | — |
 | Project or folder list | Knob 1 moves | close | open |

@@ -3287,7 +3287,9 @@ The physical SMC-PAD, terminal composition and listening checks remain open.
 - [ ] Hold three pads → release one at a time. No pad stays lit.
 - [ ] Open the panel in Roll, Mark pads, Place hits and Erase hits. Each shows the framed cells in their usual rows. Inactive cells are grey.
 - [ ] RECORD → hold a pad in Roll → RECORD. The A1 pass contains the roll hits.
-- [ ] Help over Roll → P1 Close → P1 roll off. Only the top state closes at each press. A1 keeps playing.
+- [ ] Help over Roll → P1 Close → P7 roll. Help closes first, then Roll ends. A1 keeps playing.
+- [ ] Roll on → PAD BANK → P1 Screens → Pattern. Roll stays on with its rate. Then Screens → Chop: «roll off».
+- [ ] Roll on → P5 mark pads: the cell is grey and the notice names P7.
 - [ ] Check entry and exit with preset 3 and with Hold panel. Outside Roll, knob 7 has its saved role.
 
 ### Sound and screen references

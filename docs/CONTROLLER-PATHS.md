@@ -26,7 +26,7 @@ one hit to reveal the panel.
 A reveal shows the first action page of the current screen. Screens is the leftmost page.
 Pads has Pad and Edit. Each other screen has one action page. P1 or LEFT opens Screens from an idle action page.
 A screen hit opens that screen and its actions. The open screen cell is white.
-P1 names the top result: No, Close, Cancel, Mark off, Place off, Erase off, Roll off or Screens.
+P1 names the top result: No, Close, Cancel, Mark off, Place off, Erase off or Screens. Roll ends on P7.
 On Screens, P1 is empty. P2 and P3 keep Undo and Redo. P4 accepts only when needed.
 
 A work mode keeps the page and the edits. LEFT and RIGHT stay on that screen's action pages.
@@ -222,7 +222,8 @@ The SMC-PAD counts use preset 3 or Hold panel. Pad hits count separately. Knob t
 | Choose 1/32 from the initial 1/16 | Right twice (2) | Turn knob 7 right twice (0) |
 | Hold two sources | Hold two pad keys (2 pad hits) | Hold two playing pads (2 pad hits) |
 | Record the roll into A1 | Ctrl+R before and after the gesture (2) | RECORD before and after the gesture (2) |
-| Leave Roll | Esc or Shift+N (1) | PAD BANK, P1 Roll off (2) |
+| Go to Pattern with Roll on | F5 (1) | PAD BANK, P1 Screens, Pattern (3) |
+| Leave Roll | Esc or Shift+N (1) | PAD BANK, P7 Roll (2) |
 
 A roll gesture takes 2 keyboard commands or 4 SMC-PAD commands, plus its pad hits.
 Release ends each source independently. Saved pad bounds, cuts and sounds stay unchanged.

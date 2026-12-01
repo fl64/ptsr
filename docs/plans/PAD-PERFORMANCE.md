@@ -19,11 +19,13 @@ Each repeat is an ordinary hit of the pad, with its saved region and sound contr
 
 | Control | Keyboard | SMC-PAD |
 | --- | --- | --- |
-| Roll on or off | Shift+N, Esc | P7 `roll`, P1 `roll off` |
+| Roll on or off | Shift+N, Esc | P7 `roll` |
 | Rate | Left/Right or J/L | Bank 1 knob 7 |
 
 The rates are 1/8, 1/16, 1/32, 1/16T and 1/32T. Roll starts at 1/16.
 The rate stays for the next gesture until mode exit.
+Roll is a play toggle. It stays on between Pads and Pattern. P1 keeps the screens view.
+Another screen ends Roll. Mark, copy, swap, place and erase wait for Roll off.
 A press less than half a division before a boundary skips that boundary, so no double hit sounds.
 
 ## Recording
