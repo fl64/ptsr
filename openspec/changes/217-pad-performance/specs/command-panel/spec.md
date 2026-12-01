@@ -16,17 +16,17 @@ One row SHALL hold the cells of one task. A cell that erases work SHALL be the l
 
 | Page | P13–P16 | P9–P12 | P5–P8 |
 | --- | --- | --- | --- |
-| Pads: Pad | chop pad, —, rec mic, rec output | play mode, pitch gate, copy pad, swap pads | mark pads, mark all 16, repeat, clear pad |
+| Pads: Pad | chop pad, —, rec mic, rec output | play mode, pitch gate, copy pad, swap pads | mark pads, mark all 16, roll, clear pad |
 | Pads: Edit | tone, sound, envelope, filter | pad fx, source, peak −1 dB, — | pad grid, wave / rhythm, pin wave, — |
 | Chop | auto cut, trim silence, hear as pad, clear cuts | cursor step, next slice, play range, loop | cut here, join left, join right, to pads |
-| Pattern | metro, —, —, — | pads are, next hit, empty rows, — | place hits, `erase hits`, repeat, clear pattern |
+| Pattern | metro, —, —, — | pads are, next hit, empty rows, — | place hits, `erase hits`, roll, clear pattern |
 | Files | folder up, open folder, star folder, — | listen, —, —, — | load to pad, take file, chop file, — |
 | FX | prev slot, next slot, —, — | —, —, —, — | mute return, —, —, — |
 | Settings | prev tab, next tab, —, — | —, —, —, — | choose, —, —, — |
 
 ### Requirement: P1 names the result of the press
 
-The P1 label SHALL name the result of the press. A question SHALL use `no`. Help and lists SHALL use `close`. Pending operations and plans SHALL use `cancel`. Work modes SHALL use `mark off`, `place off`, `erase off` or `repeat off`. Action pages SHALL use `screens`. `cancel` SHALL appear only when the press discards a pending operation. On the screens view P1 SHALL be empty.
+The P1 label SHALL name the result of the press. A question SHALL use `no`. Help and lists SHALL use `close`. Pending operations and plans SHALL use `cancel`. Work modes SHALL use `mark off`, `place off`, `erase off` or `roll off`. Action pages SHALL use `screens`. `cancel` SHALL appear only when the press discards a pending operation. On the screens view P1 SHALL be empty.
 
 #### Scenario: P1 names the result of the press
 - **WHEN** the owner reads P1 on an action page, in mark mode, with a copy in hand and behind a question in separate runs
@@ -39,7 +39,7 @@ The P1 label SHALL name the result of the press. A question SHALL use `no`. Help
 
 ### Requirement: Work modes keep the page and grey what does not apply
 
-`mark pads`, `place hits`, `erase hits` and `repeat` SHALL be work modes. A work mode SHALL keep the action page and all cell positions. Its own cell SHALL be white with the state `on`, and a press on it SHALL turn the mode off as P1 does. The cells of the work mode table SHALL act. The other action cells SHALL be grey, and a press SHALL say how to leave the mode. Pad hits for a work mode SHALL use the playing layer.
+`mark pads`, `place hits`, `erase hits` and `roll` SHALL be work modes. A work mode SHALL keep the action page and all cell positions. Its own cell SHALL be white with the state `on`, and a press on it SHALL turn the mode off as P1 does. The cells of the work mode table SHALL act. The other action cells SHALL be grey, and a press SHALL say how to leave the mode. Pad hits for a work mode SHALL use the playing layer.
 
 #### Scenario: Mark mode greys the cells for one pad
 - **WHEN** the owner presses `mark pads` on Pads
@@ -60,34 +60,34 @@ The P1 label SHALL name the result of the press. A question SHALL use `no`. Help
 | mark pads | mark all 16. With one mark or more: play mode, pitch gate, clear N pads, tone, sound, envelope, filter, pad fx, source, peak −1 dB | mark off |
 | place hits | pads are, next hit, metro, empty rows | place off |
 | erase hits | metro, empty rows | erase off |
-| repeat | repeat, rec output, metro, empty rows | repeat off |
+| roll | roll, rec output, metro, empty rows | roll off |
 
 ### Requirement: Pattern has one action page
 
-The Pattern screen SHALL have one action page with the Pattern row of the shipped action table. The page SHALL keep the bottom row. The page SHALL have no cell for the grid, tempo, bar or pattern recording. Outside Repeat, knobs 5 and 4, closed-panel LEFT and RIGHT, and RECORD SHALL keep these roles. An open panel SHALL leave the transport alone.
+The Pattern screen SHALL have one action page with the Pattern row of the shipped action table. The page SHALL keep the bottom row. The page SHALL have no cell for the grid, tempo, bar or pattern recording. Outside Roll, knobs 5 and 4, closed-panel LEFT and RIGHT, and RECORD SHALL keep these roles. An open panel SHALL leave the transport alone.
 
 #### Scenario: The Pattern page shows its cells
 - **WHEN** the owner opens the panel on the Pattern screen at 80x26 and 120x40
-- **THEN** the page shows `metro`, `pads are`, `next hit`, `empty rows`, `place hits`, `erase hits`, `repeat` and `clear pattern`
+- **THEN** the page shows `metro`, `pads are`, `next hit`, `empty rows`, `place hits`, `erase hits`, `roll` and `clear pattern`
 - **AND** the bottom row shows `screens`, undo and redo, and no cell says `A1`, `record`, `tap` or `grid`
 
 #### Scenario: Pattern settings have no cell
-- **WHEN** the owner opens the Pattern actions with Repeat off
+- **WHEN** the owner opens the Pattern actions with Roll off
 - **THEN** no cell opens the setup focus
 - **AND** knobs 3 to 7 change bars, tempo, the view grid, record quantize and strength without a cell
 
 ## ADDED Requirements
 
-### Requirement: Repeat keeps its targets and way out visible
+### Requirement: Roll keeps its targets and way out visible
 
-Repeat SHALL use P7 on the Pad and Pattern pages and SHALL show its on state.
+Roll SHALL use P7 on the Pad and Pattern pages and SHALL show its on state.
 The open panel SHALL keep the bank and held-pad marks above its cells.
-Its caption SHALL show the method, temporary window and PAD BANK route to play.
-P1 SHALL read `repeat off` and end the mode. Questions and Help SHALL keep their higher exit priority.
-Output recording SHALL remain available on the Pad page during Repeat.
+Its caption SHALL show `ROLL`, the rate and the PAD BANK route to play, without numbers in percent.
+P1 SHALL read `roll off` and end the mode. Questions and Help SHALL keep their higher exit priority.
+Output recording SHALL remain available on the Pad page during Roll.
 A1 pattern recording SHALL refuse with the active mode name.
 
-#### Scenario: The Repeat panel keeps the live gesture visible
-- **WHEN** the owner enters Repeat and holds two playing pads at 80x26 and 120x40
-- **THEN** P7 shows repeat on, P1 shows repeat off and the bank shows the held pads
+#### Scenario: The Roll panel keeps the live gesture visible
+- **WHEN** the owner enters Roll and holds two playing pads at 80x26 and 120x40
+- **THEN** P7 shows roll on, P1 shows roll off and the bank shows the held pads
 - **AND** leaving the mode ends the gesture, preserves the original sounds and keeps A1 playing

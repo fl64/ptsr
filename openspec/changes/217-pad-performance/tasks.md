@@ -30,5 +30,14 @@
 
 - [x] 4.1 Add the open 15-minute owner walk and listening checks to `docs/LIVE-CHECKS.md`.
 - [x] 4.2 Run `task test:fast`, specification checks and names before publication.
-- [ ] 4.3 Publish one PR for this feature after the separate archive closure.
-- [ ] 4.4 Report the final checks, remaining physical checks and WAV paths.
+- [x] 4.3 Publish one PR for this feature after the separate archive closure.
+- [x] 4.4 Report the final checks, remaining physical checks and WAV paths.
+
+## 5. Rework to Roll
+
+- [x] 5.1 Record the owner decision and rewrite the specification for Roll with one control.
+- [ ] 5.2 Remove FREE loops and the window from the audio thread. Each grid hit is an ordinary pad hit.
+- [ ] 5.3 Replace the start and end controls with the single rate control. Rename the visible words to `roll`.
+- [ ] 5.4 Keep the pad grid at its ordinary size and look. Find and fix the pads that stay lit after the release, with a test.
+- [ ] 5.5 Update the renders, the catalogue frames, the guides and the owner checks.
+- [ ] 5.6 Run the required checks and update PR #101.
