@@ -3259,3 +3259,43 @@ Run `task screens`. Compare these local frames with the base:
 `pads-panel-edit-*`, `pads-panel-mark-*`, `pads-panel-place-*`, `pads-panel-erase-*`,
 `chop-panel-to-pads-*` and `chop-panel-manual-*`.
 The on/off variants cover kitty graphics enabled and disabled. Physical composition remains an owner check.
+
+## 217: Held-pad performance
+
+Folder: `changes/217-pad-performance`
+Recommended scope: level 2, about 15 minutes. Use a disposable project with three different drum sounds.
+The physical SMC-PAD, terminal composition and listening checks remain open.
+
+### Keyboard
+
+- [ ] Pads → Shift+N → hold a pad → release it. Check the Repeat badge, rate, window and exit.
+- [ ] On 1/16, tap a pad briefly. One hit sounds at the press. Hold it: the rolls follow the grid without a double hit.
+- [ ] Without a held pad, move Alt+J a few times. The bar in the badge becomes shorter.
+  Hold a pad: it uses this window. Release it and hold it again: the window stays. Esc resets it.
+- [ ] Left twice → FREE → hold a pad → Alt+J repeatedly. Listen as the window becomes a buzzing loop.
+  Use Ctrl+J/L to move its start. Hold Shift for a fine step.
+- [ ] Hold two or three pads → move both bounds → release one → release the others.
+  Check each source, continued sound from the remaining holds and unchanged original sounds after Esc.
+- [ ] Hold a pad → change bank → F1 → release it. Help stays open and the original pad ends.
+  Close Help, leave Repeat and check the original bank and cuts.
+- [ ] Play A1 → enter Repeat → hold a pattern pad → release it → leave Repeat.
+  Other pattern pads and the clock keep their timing. The released pad returns on its next pattern hit.
+- [ ] In a terminal without releases, check `KB 1 bar` and the one-bar end. MIDI holds must remain independent.
+
+### SMC-PAD
+
+- [ ] Pad or Pattern → PAD BANK → P7 Repeat → playing layer → hold a pad.
+  Bank 1 shows knob 3 start, knob 4 end and knob 7 repeat. Use knob 7 for FREE and each grid rate.
+- [ ] Hold three pads → move knobs 3 and 4 → release one at a time.
+  Open the panel during the gesture. Check its held marks, method, window and P1 Repeat off.
+- [ ] Help over Repeat → P1 Close → P1 Repeat off. Only the top state closes at each press. A1 keeps playing.
+- [ ] Check entry and exit with preset 3 and with Hold panel. Outside Repeat, the saved knob roles return.
+- [ ] Repeat → Pad P16 Rec output → play a gesture → finish output recording.
+  Listen to the take. A1 recording during Repeat must refuse and keep the active gesture.
+  Repeat entry during an A1 pass must refuse and keep the pass.
+
+### Sound and screen references
+
+- [ ] Listen to local `renders/217-pad-performance.wav`: grid rolls, a shrinking FREE loop, then three held sources with independent releases.
+- [ ] Listen to local `renders/217-pad-performance-record.wav`: the generated performance from the master capture tap.
+- [ ] Compare the local `pads-repeat-{grid,free,group,panel,pattern,fallback}-*` ANSI frames with the terminal at 80x26 and 120x40.
