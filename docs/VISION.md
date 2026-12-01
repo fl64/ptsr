@@ -465,9 +465,9 @@ On preset 3, one PAD BANK tap opens the command panel. The next tap returns to p
 On preset 5, holding PAD BANK shows the command panel (131).
 A pad hit during the hold runs its cell. A hit without the hold plays, on either device layer.
 
-The factory layout planned in change 216 gives each screen one action page. Pads has Pad and Edit. Screens comes first.
+The factory layout of change 216 gives each screen one action page. Pads has Pad and Edit. Screens comes first.
 LEFT and RIGHT browse adjacent pages without wrapping. Work modes keep navigation on the action pages.
-These layouts remain planned until change 216 passes its implementation checks.
+Physical controller and terminal checks remain open in [Live checks, change 216](LIVE-CHECKS.md#216-controller-pages-and-direct-targets).
 
 P1 names the result: no for a question, close for Help or a list, cancel for a pending operation.
 It says mark off, place off or erase off in a work mode. It says screens on an action page.
@@ -499,7 +499,7 @@ The screen title stays when the menu opens. The header names all available pages
 Entering or leaving the panel never stops the music. Knob bank 1 controls the screen.
 Bank 2 has only master on knob 8. Both banks work while the panel shows.
 
-**SMC-PAD layout (change 216, planned).** Knob 1 selects an item. Knobs 2 to 7 change values on the current screen.
+**SMC-PAD layout (change 216).** Knob 1 selects an item. Knobs 2 to 7 change values on the current screen.
 The Edit page selects pad parameter pages without opening the keyboard pad edit mode.
 
 Chop keeps one page. P9 Cursor step replaces Prev slice. Knob 1 or P10 Next slice selects a slice.

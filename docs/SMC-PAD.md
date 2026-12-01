@@ -12,6 +12,7 @@
 
 If a saved map has old assignments, select `SMC-PAD layout review` in F12 MIDI.
 Compare the current and proposed roles. Accept the roles to replace.
+Chop knob 7 offers Auto cut amount for the previous Threshold role. Other owner roles stay.
 
 The device Note Repeat uses its own clock. Leave it off when you use ptsr.
 The supported repeat path is ptsr Note Repeat in change 100.
@@ -39,7 +40,7 @@ Preset 3 keeps the lamp on until the next tap. On preset 5 it follows the hold.
 
 ## Check the layout
 
-These routes describe the planned layout of change 216. Its implementation and physical checks are not complete.
+These routes describe the factory layout of change 216. Physical checks remain open.
 Use a disposable project with a break on pad 13 and a different sound on pad 14.
 P numbers are the numbers printed on the device. Each cell shows its number.
 Use preset 3 unless the step names Hold panel.

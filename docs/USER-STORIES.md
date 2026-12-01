@@ -37,32 +37,34 @@ Notes:
 
 ## SMC-PAD command panel
 
-Change 92 gives the SMC-PAD Master port a command panel on the second physical
-pad bank. PAD BANK is local to the device. The first second-bank hit shows the
-panel without an action. Each later hit runs its visible cell. The panel uses
-the same top-to-bottom rows as the first-bank pads. A first-bank hit hides it
-and keeps that pad's sound and release.
+The command panel uses the physical rows of the SMC-PAD. Each cell shows its device number.
+Preset 3 latches the panel: tap PAD BANK for commands, then tap it again to play.
+Preset 5 shows the panel during a PAD BANK hold. Release it to play.
+F12 MIDI offers `SMC-PAD PAD BANK` for a verified USB device.
+With `Off`, the first command-layer hit reveals the panel without an action.
 
-For a supported USB SMC-PAD, F12 MIDI offers `SMC-PAD PAD BANK`. Select `Open panel` to show the panel on the button press. Wait for the menu labels before choosing a cell. If the menu stays hidden, the first cell hit still shows it. Select `Off` to use only that path.
+Each screen has one action page. Pads has Pad and Edit. LEFT and RIGHT browse the pages.
+P1 on an action page opens Screens. P1 is empty on Screens.
+Screens has Pads, Chop, Pattern, FX, Files, Project, Save, Settings, Help and Exit.
+P2 is Undo. P3 is Redo. P4 accepts only when the current operation needs it.
+Panic uses two STOP presses while the panel is open.
 
-The main page has Pads, Files, Chop, Pattern, FX, Settings, Help and More.
-Four cells show actions for the current screen. More opens a context page.
-Next cycles context pages, and Main returns to the first page. The bottom row
-keeps Back, Undo, Redo and Panic. Redo and Panic are unavailable in change 92.
-Back closes the top open mode before it closes the panel.
+A copy, swap, file, recorded take or To pads operation shows target pads above the controls.
+Command-layer pads 5 to 16 place the item without sound. LEFT and RIGHT change the target bank.
+Pads 1 to 4 need the playing layer. P1 on the open panel cancels the pending operation.
+Mark pads, Place hits and Erase hits keep their action page, with the bank above the cells.
+Their P1 labels are Mark off, Place off and Erase off. Their edits stay after exit.
 
-While a question shows, physical P7 cancels it and P8 accepts it on the first
-press. PLAY and STOP cannot answer a question. PLAY starts or continues A1 on
-Pads, Pattern, FX and Settings. On Files and Chop, it starts a preview only if
-one is not playing. The first STOP tap pauses A1 or stops a preview. A second
-STOP tap while paused returns A1 to bar 1. A PLAY hold toggles the metronome.
-The keyboard has the same context actions on `Alt+T` and `Alt+Y`. Space keeps
-its existing toggle and reset behavior.
+A question uses P1 for No and P4 for Yes, on the first press from either layer.
+PLAY and STOP do not answer questions. PLAY starts or continues A1 on Pads, Pattern, FX and Settings.
+On Files and Chop, it starts a preview. STOP pauses A1 or stops the preview.
+A PLAY hold toggles the metronome. RECORD records a pattern. Its hold records the microphone.
+The Pad page also has Rec mic and Rec output toggles.
 
-The physical SHIFT key has no ptsr shortcut without a separate measured MIDI
-message. F1 shows the panel cells and current controller roles. Change 93 adds routes for current actions. See [SMC-PAD paths](CONTROLLER-PATHS.md)
-for each story, including controller-only and text-only exceptions. Change 93a
-adds comfort actions.
+F1 shows the current cells and controller roles. SHIFT has no unmeasured shortcut.
+See [SMC-PAD paths](CONTROLLER-PATHS.md) for each story, press counts and text-only exceptions.
+The factory map is in [Command panel layout](plans/PANEL-LAYOUT.md).
+Physical checks remain in [Live checks, change 216](LIVE-CHECKS.md#216-controller-pages-and-direct-targets).
 
 ### Chop the sound of a pad
 
@@ -71,32 +73,32 @@ Use `J` and `L` for the cursor and `I` and `K` for zoom. Press `M` to cut, `Y` f
 parts, or `H` for cuts at hits. Press `P`, hit the target pads, and press `Enter` to
 apply the layout. Press `Space` to listen. Press `F2` or `Esc` to return to Pads.
 
-**SMC-PAD:** Hit the first-bank pad to select its sample. Select PAD BANK 2 and
-hit a panel cell once if the panel stays hidden. Hit Chop. Turn the first encoder on
-knob bank 1 to move the cursor. The Chop main page has Cut, Parts, Hits and
-Assign. Its context page has Commit. Use PAD BANK 1 for target pad hits. Use
-PAD BANK 2 again to reveal the panel and select Commit. A replacement question
-uses P7 to keep its target or P8 to replace it. PLAY starts a stopped preview.
+**SMC-PAD:** Select the sound on the playing layer. Open the panel and press P13 Chop pad.
+Knob 1 moves the cursor. Knob 2 zooms. Knobs 3 and 4 move slice bounds.
+Knobs 5 and 6 trim the sample. P9 changes Cursor step. P10 selects the next slice.
+P13 Auto cut selects By hits or Equal. Knob 7 sets the amount for that method.
+Press P5 Cut here for a hand cut. Press P8 To pads, then hit a target to place the slices in order.
+For a manual plan, press P4 By hand before a target hit. Hit targets, then press P4 Apply.
+P1 cancels a pending plan. A replacement question uses P1 No and P4 Yes.
+PLAY starts a stopped preview. STOP ends it.
 
-**Done when:** Change 93 verifies the complete route from the physical device
-without a keyboard action. Change 92 supplies the named panel actions.
+**Done when:** Complete the physical route without a keyboard action. Check each moved cell and both placement methods.
 
 ### Edit a pad
 
 **Keyboard:** Hit a pad and press `Enter` to open its inspector edit. Use `Tab` and
-`Shift+Tab` to select TONE, ENV, FILTER, SOURCE, or FX. Use `I` and `K` to select a
+`Shift+Tab` to select TONE, ENV, FILTER, SOURCE, FX, or SOUND. Use `I` and `K` to select a
 parameter. Use `J` and `L` to change its value. Hold Shift for a fine step. Press
 `Enter` or `Esc` to close the edit.
 
-**SMC-PAD:** Hit the first-bank pad. Select PAD BANK 2 and reveal the panel.
-Hit Edit. The four current-screen cells select the previous or next page and
-parameter. On More, Val - and Val + change the selected value. Back closes
-edit before it closes the panel. The shipped knob bank 2 controls pad volume,
-pitch, cutoff and decay, plus master volume. It has no pan or send assignment.
+**SMC-PAD:** Select a pad on the playing layer. Open the panel and press RIGHT for Edit.
+P13 Tone, P14 Sound, P15 Envelope, P16 Filter, P9 Pad FX and P10 Source select the knob page.
+The selected cell is white. The line under the bank row names the page.
+These cells keep keyboard pad edit closed. Turn the shown knobs to change values.
+P1 opens Screens when no mode owns the input.
 
-**Done when:** Change 93 verifies a path to every pad parameter without typed
-text. A command in a visible panel takes one cell hit. The first panel entry
-takes PAD BANK and two second-bank hits with the shortcut off. With the panel already open after PAD BANK, press only the action cell.
+**Done when:** Reach each parameter without typed text. Count panel entry separately from the visible route.
+A visible action takes one cell hit. With Off, count PAD BANK and the reveal hit before it.
 
 ## Read modes and operation results
 

@@ -46,7 +46,7 @@ Consequences:
 
 ## 2. The layout
 
-This section describes the layout planned in change 216. Its implementation and physical checks remain open.
+This section describes the factory layout of change 216. Physical checks remain open.
 The [layout table](PANEL-LAYOUT.md) gives every cell. The [route table](../CONTROLLER-PATHS.md) gives controls and press counts.
 Section 3 retains the historical changes 91 to 94.
 

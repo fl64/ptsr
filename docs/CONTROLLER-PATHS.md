@@ -1,8 +1,8 @@
 # SMC-PAD paths for current stories
 
 This table covers the headings in [User stories](USER-STORIES.md).
-It describes the planned factory panel of change 216 and the current SMC-PAD profile.
-The new raw MIDI checks are pending. Physical press counts remain open.
+It describes the factory panel of change 216 and the current SMC-PAD profile.
+Raw MIDI checks use the shipped profile. Physical press counts remain open.
 
 ## Count a command
 
@@ -185,7 +185,7 @@ During the same hold, P2 Undo and P1 Place off each take one hit.
 When the hold shortcut is off, use the second pad bank for commands.
 The first command pad press shows a hidden panel. Press the command again.
 
-## Pattern routes (216, planned)
+## Pattern routes (216)
 
 Start on the Pattern screen with a kick on pad 1, a snare on pad 2, a stopped transport and a hidden panel.
 Pad hits count apart. A knob turn counts as zero. The SMC-PAD counts are with PAD BANK held.

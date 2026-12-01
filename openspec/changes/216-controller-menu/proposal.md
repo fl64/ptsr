@@ -49,6 +49,20 @@ Use a disposable project with a break on pad 13 and sounds on pads 14 to 16. Use
 
 Compare `chop-panel-main-80x26.ansi`, `chop-panel-targets-120x40.ansi` and `pads-panel-context-80x26.ansi` with the base.
 
+Check these new frames at both sizes:
+
+- `pads-panel-edit-80x26.ansi`, `pads-panel-edit-120x40.ansi`
+- `pads-panel-mark-on-80x26.ansi`, `pads-panel-mark-on-120x40.ansi`
+- `pads-panel-mark-off-80x26.ansi`, `pads-panel-mark-off-120x40.ansi`
+- `pads-panel-place-on-80x26.ansi`, `pads-panel-place-on-120x40.ansi`
+- `pads-panel-place-off-80x26.ansi`, `pads-panel-place-off-120x40.ansi`
+- `pads-panel-erase-on-80x26.ansi`, `pads-panel-erase-on-120x40.ansi`
+- `pads-panel-erase-off-80x26.ansi`, `pads-panel-erase-off-120x40.ansi`
+- `chop-panel-to-pads-on-80x26.ansi`, `chop-panel-to-pads-on-120x40.ansi`
+- `chop-panel-to-pads-off-80x26.ansi`, `chop-panel-to-pads-off-120x40.ansi`
+- `chop-panel-manual-on-80x26.ansi`, `chop-panel-manual-on-120x40.ansi`
+- `chop-panel-manual-off-80x26.ansi`, `chop-panel-manual-off-120x40.ansi`
+
 ### Renders
 
 The change moves controls and adds no sound. It needs no new render.
