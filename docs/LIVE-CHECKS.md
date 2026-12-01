@@ -3262,7 +3262,7 @@ The on/off variants cover kitty graphics enabled and disabled. Physical composit
 
 ## 217: Roll
 
-Folder: `changes/217-pad-performance`
+Folder: `changes/archive/2026-12-01-217-pad-performance`
 Recommended scope: level 2, about 10 minutes. Use a disposable project with three different drum sounds.
 The physical SMC-PAD, terminal composition and listening checks remain open.
 

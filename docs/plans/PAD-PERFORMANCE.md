@@ -1,7 +1,7 @@
 # Plan: Roll for held pads (217)
 
 The owner selected this feature on 2026-12-01.
-The requirements are in `openspec/changes/217-pad-performance/`.
+The requirements are in `openspec/specs/pad-performance/spec.md`. The archived change is `openspec/changes/archive/2026-12-01-217-pad-performance/`.
 This document describes the accepted direction. It does not claim implementation or hardware acceptance.
 
 ## Why the first version changed

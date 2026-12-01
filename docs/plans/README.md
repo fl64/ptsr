@@ -53,7 +53,7 @@ The owner selected [Roll](PAD-PERFORMANCE.md) on 2026-12-01.
 Held pads repeat on the tempo grid with one rate control. An A1 pass records the hits.
 This is one owner-approved change. It precedes the remaining roadmap items below.
 The older Note Repeat and pad-loop sections remain broader plans, not requirements for this step.
-The implementation contract is `openspec/changes/217-pad-performance/`.
+The requirements are in `openspec/specs/pad-performance/spec.md`.
 
 ## Broader planning context
 
