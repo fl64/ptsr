@@ -111,19 +111,20 @@ The screen SHALL explain that limit. It SHALL NOT limit a controller that suppli
 - **WHEN** the owner presses a pad through a terminal without release events
 - **THEN** the roll ends after one bar and the screen shows the limit
 
-### Requirement: Recording preserves the audible result
+### Requirement: Recording keeps the roll
 
+An A1 recording pass SHALL record each roll hit as an ordinary hit of its pad, with the pass quantize.
+Roll and an A1 pass SHALL start in either order.
 Existing output-audio recording SHALL capture roll sound.
-Roll and pattern recording SHALL remain mutually exclusive, with a refusal that names the active operation.
-The system SHALL NOT silently store a different performance as ordinary A1 hits.
+
+#### Scenario: Record a roll into A1
+- **WHEN** an A1 recording pass runs and the owner holds a pad in Roll
+- **THEN** each roll hit becomes an ordinary A1 hit of that pad on the grid
+- **AND** Roll entry during a running pass keeps the pass
 
 #### Scenario: Record roll audio
 - **WHEN** output recording captures a held roll
 - **THEN** the retained take contains the generated roll and the existing output mix
-
-#### Scenario: Refuse incompatible pattern recording
-- **WHEN** pattern recording is requested during Roll, or Roll during a pattern pass
-- **THEN** the request refuses and preserves the active work
 
 ### Requirement: Roll stays independent of redraws
 

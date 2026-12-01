@@ -80,9 +80,12 @@ Other pattern pads remain audible. A released pad returns on its next scheduled 
 
 ### Recording
 
-Existing output recording captures the audible result.
-A1 raw hit rows store no roll without a separate project-format change.
-Roll and pattern recording are mutually exclusive. Refusal names the active operation.
+The owner selected this on 2026-12-01: a roll that cannot go into a beat has little use.
+A roll hit is an ordinary pad hit, so an A1 pass records it as an ordinary hit.
+The audio thread records each roll hit at its own frame, with the pass quantize.
+The roll end closes the recorded hit, as a release does.
+Roll and an A1 pass start in either order. Erase hits keeps its own exit before Roll entry.
+Existing output recording also captures the audible result.
 
 ### Validation
 
@@ -108,11 +111,12 @@ Cancel also closes the source signal, so a late duplicate cannot restart it.
 3. Resolved by owner on 2026-12-01: one control, knob 7 and Left/Right.
 4. The old plan used N. Default: Shift+N, because N opens Setup.
 5. Resolved by owner: keep the rate between gestures until mode exit.
-6. Default: output recording captures the live result. A1 automation needs a separate change.
+6. Resolved by owner on 2026-12-01: an A1 pass records roll hits as ordinary hits.
 7. Publish the feature after the separate archive closure. Keep their commits and PRs distinct.
 8. Default: a boundary less than half a division after the press makes no hit.
 9. Preset 3 keeps three presses to enter and to leave: the controller switches the pad bank, not ptsr. Hold panel needs one hold and one press.
 10. Default: the screen word is `roll`. The internal action names stay `repeat.*`.
+11. Default: Roll stays a toggle. A hold-to-roll button needs a free SMC-PAD button, which is not measured.
 
 ## State boundaries
 
@@ -124,7 +128,7 @@ Cancel also closes the source signal, so a late duplicate cannot restart it.
 | Rate or tempo changes on a boundary | Keep A1 phase and avoid doubled onsets | Preserve | Control render and event trace |
 | Help or a question opens | Honor releases and preserve the overlay | Support now | Mode walker and raw MIDI |
 | A project or sound changes | No old hold reaches the new sound | Support now | Epoch and replacement tests |
-| Pattern recording and Roll overlap | Refuse entry without losing work | Support now | Keyboard and raw MIDI routes |
+| Roll and an A1 pass overlap | Record roll hits as ordinary hits | Support now | Engine capture test and keyboard route |
 | Keyboard release events are absent | One bar, then end the hold | Support now | Recorded fallback sequence |
 | UI processing pauses while MIDI continues | Keep sound timing and release independent of redraws | Support now | Direct MIDI queue and offline audio |
 | A released pad stays lit | No pad stays lit after its release | Support now | Keyboard and raw MIDI sequence |

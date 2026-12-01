@@ -15,7 +15,7 @@ The owner selected a Roll mode with one control.
 - Keep the rate between holds until mode exit.
 - Show `ROLL`, the rate and the held pads in the title. Keep the pad grid at its ordinary size and look.
 - End each hold independently and preserve the original pad settings and sample data.
-- Let existing audio recording capture the result. Pattern automation is separate work.
+- Record each roll hit as an ordinary A1 hit during a recording pass. Output recording also captures the sound.
 - Supply offline WAV examples with timing and click checks.
 
 ## Capabilities
@@ -40,7 +40,7 @@ Level 2, about 10 minutes. Use a disposable project with three different drum so
 2. Hold a pad. It rolls on the grid. Release it. The roll stops and the pad goes dark.
 3. Change the rate with Left or Right while you hold a pad.
 4. Hold two pads, release one, then the other. Check the original sounds after Esc.
-5. Play A1 beneath the roll. Record the result with output recording.
+5. Start an A1 recording pass with Ctrl+R and hold a pad. Check the roll hits in A1.
 
 ### SMC-PAD
 

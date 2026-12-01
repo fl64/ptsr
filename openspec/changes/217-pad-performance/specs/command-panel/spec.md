@@ -85,7 +85,7 @@ The open panel SHALL keep the bank and held-pad marks above its cells.
 Its caption SHALL show `ROLL`, the rate and the PAD BANK route to play, without numbers in percent.
 P1 SHALL read `roll off` and end the mode. Questions and Help SHALL keep their higher exit priority.
 Output recording SHALL remain available on the Pad page during Roll.
-A1 pattern recording SHALL refuse with the active mode name.
+RECORD SHALL start an A1 pass during Roll.
 
 #### Scenario: The Roll panel keeps the live gesture visible
 - **WHEN** the owner enters Roll and holds two playing pads at 80x26 and 120x40
