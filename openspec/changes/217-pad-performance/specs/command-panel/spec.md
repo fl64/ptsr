@@ -96,12 +96,14 @@ RECORD SHALL start an A1 pass during Roll.
 In a work mode, the open panel SHALL draw the framed cells of its action page, as outside the mode.
 The work mode rules for white, grey and active cells SHALL apply to these cells.
 The pad grid SHALL show the marks, steps or held pads when the panel closes.
+After SMC-PAD input, the help line SHALL name PAD BANK as the way back to the pads.
 The owner selected this on 2026-12-01: a text layout with a short pad strip broke the common look.
 
 #### Scenario: A work mode keeps the panel cells
 - **WHEN** mark mode is on with two marked pads and the panel is open at 80x26 and at 120x40
 - **THEN** the panel shows the framed cells with `mark pads`, `clear 2 pads` and `mark off`
 - **AND** no text strip of pad names replaces the cells
+- **AND** after SMC-PAD input the help line names PAD BANK
 
 ## REMOVED Requirements
 
