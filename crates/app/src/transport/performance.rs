@@ -99,6 +99,19 @@ impl App {
         self.performance_active() && !self.transport.performance.keyboard_releases
     }
 
+    /// Pad modes that take the pad hits. Roll owns the hits, so they wait for Roll off.
+    pub(crate) fn starts_pad_mode(action: Action) -> bool {
+        matches!(
+            action,
+            Action::PadMarkToggle
+                | Action::PadMarkBank
+                | Action::PadCopy
+                | Action::PadTake
+                | Action::PatternStepEdit
+                | Action::PatternErase
+        )
+    }
+
     pub(crate) fn performance_notice(&mut self, text: &str) {
         self.post_notice(Level::Info, (text.into(), Instant::now()));
     }
@@ -148,10 +161,12 @@ impl App {
     }
 
     pub(crate) fn end_performance(&mut self) {
-        if self.transport.performance.session != 0 {
+        // Close first: a send flushes audio feedback, which must see Roll already off.
+        let open = self.transport.performance.session != 0;
+        self.close_performance();
+        if open {
             self.send(engine::Command::PerformanceSession { session: 0 });
         }
-        self.close_performance();
         self.performance_notice("roll off · original sounds stay");
     }
 
@@ -168,6 +183,11 @@ impl App {
 
     pub(crate) fn finish_performance_feedback(&mut self) {
         self.dim_released_controller_pads();
+        // Roll belongs to Pads and Pattern. Another screen ends it.
+        if self.transport.performance.session != 0 && self.screen != Screen::Pads {
+            self.end_performance();
+            return;
+        }
         let Some(audio) = self.audio.as_ref() else {
             return;
         };

@@ -5028,19 +5028,7 @@ type ModeCase = (&'static str, fn(&mut Drive), fn(&Drive) -> bool);
 
 fn mode_cases() -> Vec<ModeCase> {
     vec![
-        (
-            "Repeat on Pads",
-            |d| labelled_cell(d, panel::View::Pads, "roll"),
-            |d| d.app.performance_active(),
-        ),
-        (
-            "Repeat on Pattern",
-            |d| {
-                screens_cell(d, "pattern");
-                labelled_cell(d, panel::View::Pattern, "roll");
-            },
-            |d| d.app.performance_active(),
-        ),
+        // Roll is a play toggle with its exit on P7, not on pad 1: pad_performance checks it.
         (
             "pad edit",
             |d| {

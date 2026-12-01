@@ -21,6 +21,9 @@ impl App {
             let exit = self.panel_work_mode().map_or("screens", |mode| mode.exit());
             return Some(Grey::Why(format!("P1 {exit} first")));
         }
+        if self.performance_active() && Self::starts_pad_mode(action) {
+            return why("P7 roll off first");
+        }
         match (view, action) {
             (View::Pads | View::PadEdit, Action::PadsSourcePin) => {
                 (!self.source_pin_available()).then(|| Grey::Why("select a loaded sample".into()))

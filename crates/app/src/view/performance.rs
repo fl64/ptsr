@@ -62,9 +62,9 @@ impl App {
                     ("release".into(), "stop roll".into()),
                     (
                         if self.panel.visible() {
-                            "P1"
+                            "P7"
                         } else {
-                            "PAD BANK P1"
+                            "PAD BANK P7"
                         }
                         .into(),
                         "roll off".into(),

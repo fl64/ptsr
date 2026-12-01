@@ -5,7 +5,6 @@ pub(crate) enum WorkMode {
     Mark,
     Place,
     Erase,
-    Repeat,
 }
 
 impl WorkMode {
@@ -14,7 +13,6 @@ impl WorkMode {
             Self::Mark => "mark off",
             Self::Place => "place off",
             Self::Erase => "erase off",
-            Self::Repeat => "roll off",
         }
     }
 
@@ -23,7 +21,6 @@ impl WorkMode {
             Self::Mark => Action::PadMarkToggle,
             Self::Place => Action::PatternStepEdit,
             Self::Erase => Action::PatternErase,
-            Self::Repeat => Action::RepeatToggle,
         }
     }
 }
@@ -32,8 +29,6 @@ impl App {
     pub(crate) fn panel_work_mode(&self) -> Option<WorkMode> {
         if self.screen != Screen::Pads {
             None
-        } else if self.performance_active() {
-            Some(WorkMode::Repeat)
         } else if self.pattern_view.overview && self.pattern_view.edit {
             Some(WorkMode::Place)
         } else if self.pattern_view.overview && (self.erase_pads || self.pattern_erasing()) {
@@ -77,12 +72,6 @@ impl App {
                 action,
                 Action::MetronomeToggle | Action::PatternOverviewEmptyToggle
             ),
-            WorkMode::Repeat => matches!(
-                action,
-                Action::RecordOutputToggle
-                    | Action::MetronomeToggle
-                    | Action::PatternOverviewEmptyToggle
-            ),
         }
     }
 
@@ -96,10 +85,6 @@ impl App {
             }
             WorkMode::Place => self.leave_step_edit(),
             WorkMode::Erase => self.toggle_pattern_erase(),
-            WorkMode::Repeat => {
-                self.end_performance();
-                return;
-            }
         }
         self.post_notice(
             Level::Info,

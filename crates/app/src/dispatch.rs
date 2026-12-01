@@ -207,6 +207,10 @@ impl App {
             );
             return false;
         }
+        if self.ask.is_none() && self.performance_active() && Self::starts_pad_mode(action) {
+            self.performance_notice("Roll is on: P7 roll or Esc ends it first.");
+            return false;
+        }
         match action {
             Action::Quit => {
                 self.request_quit();

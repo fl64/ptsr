@@ -86,10 +86,15 @@ impl App {
         }
         let menu_back = || self.panel_target_return_hint();
         if self.performance_active() {
-            let close = if smc {
-                self.panel_close_words(true, "PAD BANK · P1 roll off")
+            // Roll is a play toggle: P7 ends it, P1 keeps the screens view.
+            let close = if !smc {
+                "Esc roll off"
+            } else if self.smc_panel_hold_available() {
+                "PAD BANK + 7 roll off"
+            } else if self.panel.visible() {
+                "PAD BANK: pads · P7 roll off"
             } else {
-                "Esc roll off".into()
+                "PAD BANK · P7 roll off"
             };
             let step = if !smc && self.performance_fallback() {
                 "1 bar per key"

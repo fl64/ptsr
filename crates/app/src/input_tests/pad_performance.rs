@@ -250,9 +250,10 @@ fn released_roll_pads_go_dark() {
 }
 
 /// Scenario "The Roll panel keeps the live gesture visible".
-/// The real controller enters and leaves from both applicable pages.
+/// The real controller enters and leaves from both applicable pages. Help over Roll closes
+/// on P1, and P7 then ends Roll.
 #[test]
-fn roll_cell_and_p1_keep_both_screens_and_the_running_clock() {
+fn roll_cell_toggles_and_p1_keeps_the_screens_view() {
     for overview in [false, true] {
         let mut drive = prepared();
         drive.app.pattern_view.overview = overview;
@@ -270,21 +271,80 @@ fn roll_cell_and_p1_keep_both_screens_and_the_running_clock() {
         let panel = drive.app.panel_snapshot().unwrap();
         assert_eq!(panel.labels[10].as_deref(), Some("roll"));
         assert_eq!(panel.states[10].as_deref(), Some("on"));
-        assert_eq!(panel.labels[12].as_deref(), Some("roll off"));
+        assert_eq!(panel.labels[12].as_deref(), Some("screens"));
         assert!(panel.pad_rows.is_none(), "Roll keeps the framed cells");
         let rows = mode_lines::strip_rows(&mut drive, 120, 40).join("\n");
         assert!(rows.contains("ROLL 1/16"), "{rows}");
-        assert!(rows.contains("PAD BANK"), "{rows}");
+        assert!(rows.contains("7 roll off"), "{rows}");
         hold(&mut drive, false);
         drive.tap(KeyCode::F(1), M::NONE);
         assert_eq!(exit_by_hold(&mut drive).as_deref(), Some("close"));
+        assert!(!drive.app.help_open);
         assert!(drive.app.performance_active());
-        assert_eq!(exit_by_hold(&mut drive).as_deref(), Some("roll off"));
+        labelled_cell(&mut drive, view, "roll");
         settle(&mut drive);
         assert!(!drive.app.performance_active());
         assert_eq!(drive.app.pattern_view.overview, overview);
         assert!(drive.app.transport_state().playing);
     }
+}
+
+/// Scenario "Roll stays on between Pads and Pattern".
+#[test]
+fn roll_stays_on_between_pads_and_pattern() {
+    let mut drive = prepared();
+    labelled_cell(&mut drive, panel::View::Pads, "roll");
+    settle(&mut drive);
+    for _ in 0..2 {
+        turn(&mut drive, 36, 65);
+        settle(&mut drive);
+    }
+    assert_eq!(
+        drive.app.performance_snapshot().settings.method,
+        Method::ThirtySecond
+    );
+    screens_cell(&mut drive, "pattern");
+    settle(&mut drive);
+    assert!(drive.app.pattern_view.overview);
+    assert!(drive.app.performance_active());
+    assert_eq!(
+        drive.app.performance_snapshot().settings.method,
+        Method::ThirtySecond
+    );
+    hold(&mut drive, true);
+    assert_eq!(
+        drive.app.panel_snapshot().unwrap().states[10].as_deref(),
+        Some("on")
+    );
+    hold(&mut drive, false);
+    screens_cell(&mut drive, "chop");
+    settle(&mut drive);
+    assert!(!drive.app.performance_active());
+    assert!(drive.last_notice().text.contains("roll off"));
+}
+
+/// Scenario "Pad modes wait for Roll off": panel cells and their keys.
+#[test]
+fn pad_modes_wait_for_roll_off() {
+    let mut drive = prepared();
+    start_roll(&mut drive);
+    for label in ["mark pads", "copy pad", "swap pads"] {
+        labelled_cell(&mut drive, panel::View::Pads, label);
+        assert!(drive.last_notice().text.contains("P7"), "{label}");
+    }
+    drive.tap(KeyCode::Char('m'), M::NONE);
+    assert!(drive.last_notice().text.contains("P7"));
+    assert!(!drive.app.pads.marking);
+    assert!(drive.app.copy_in_hand.is_none() && drive.app.pad_in_hand.is_none());
+    screens_cell(&mut drive, "pattern");
+    settle(&mut drive);
+    assert!(drive.app.performance_active());
+    for label in ["place hits", "erase hits"] {
+        labelled_cell(&mut drive, panel::View::Pattern, label);
+        assert!(drive.last_notice().text.contains("P7"), "{label}");
+    }
+    assert!(!drive.app.pattern_view.edit && !drive.app.erase_pads);
+    assert!(drive.app.performance_active());
 }
 
 /// Scenario "Roll hints follow keyboard and controller input".
@@ -427,11 +487,10 @@ fn the_grid_route_uses_two_keyboard_or_four_controller_commands() {
         if controller {
             hold(&mut drive, true);
             presses += 1;
-            assert_eq!(
-                drive.app.panel_snapshot().unwrap().labels[12].as_deref(),
-                Some("roll off")
-            );
-            cell(&mut drive, 52);
+            let panel = drive.app.panel_snapshot().unwrap();
+            assert_eq!(panel.labels[12].as_deref(), Some("screens"));
+            assert_eq!(panel.labels[10].as_deref(), Some("roll"));
+            cell(&mut drive, 58);
             presses += 1;
             hold(&mut drive, false);
         } else {
