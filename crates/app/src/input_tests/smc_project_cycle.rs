@@ -50,12 +50,12 @@ fn button(drive: &mut Drive, cc: u8) {
 
 fn exit(drive: &mut Drive, hold_panel: bool) {
     if hold_panel {
-        screens_cell(drive, 8);
+        screens_cell(drive, "exit");
     } else {
         cell(drive, panel_note(1));
         assert!(drive.app.panel.visible());
         list_button(drive, false);
-        cell(drive, panel_note(8));
+        cell(drive, panel_note(12));
     }
     assert!(matches!(drive.app.ask, Some(Ask::Exit { .. })));
     cell(drive, 39);
@@ -77,7 +77,7 @@ fn the_first_project_survives_a_controller_only_cycle() {
 
     let mut drive = start(&config, &projects, &samples);
     assert!(drive.app.project.is_none());
-    screens_cell(&mut drive, 10);
+    screens_cell(&mut drive, "project");
     assert!(
         drive
             .app
@@ -100,7 +100,7 @@ fn the_first_project_survives_a_controller_only_cycle() {
     assert!(file.is_file());
     advance_until(&mut drive, "new project ready", ready);
 
-    screens_cell(&mut drive, 11);
+    screens_cell(&mut drive, "files");
     assert_eq!(drive.app.screen, Screen::Files);
     assert_eq!(
         drive.app.browser.selected_file(),
@@ -108,12 +108,13 @@ fn the_first_project_survives_a_controller_only_cycle() {
     );
     labelled_cell(&mut drive, panel::View::Files, "load to pad");
     advance_until(&mut drive, "file load", |d| d.app.pads.sound[0].is_some());
-    screens_cell(&mut drive, 1);
-    labelled_cell(&mut drive, panel::View::PadEdit, "chop pad");
+    screens_cell(&mut drive, "pads");
+    labelled_cell(&mut drive, panel::View::Pads, "chop pad");
     assert_eq!(drive.app.screen, Screen::Chop);
-    labelled_cell(&mut drive, panel::View::Chop, "equal parts");
+    labelled_cell(&mut drive, panel::View::Chop, "auto cut");
+    labelled_cell(&mut drive, panel::View::Chop, "auto cut");
     assert!(drive.app.chop.as_ref().unwrap().slices().len() > 1);
-    labelled_cell(&mut drive, panel::View::Chop, "by hand");
+    manual_cell(&mut drive);
     assert!(drive.app.plan.is_some());
     cell(&mut drive, 49);
     assert_eq!(drive.app.placed_slices(), 1);
@@ -122,7 +123,7 @@ fn the_first_project_survives_a_controller_only_cycle() {
     let region = drive.app.pads.region[1];
     assert!(drive.app.pads.link[1].is_some());
 
-    screens_cell(&mut drive, 1);
+    screens_cell(&mut drive, "pads");
     cell(&mut drive, 49);
     labelled_cell(&mut drive, panel::View::PadEdit, "tone");
     labelled_cell(&mut drive, panel::View::PadEdit, "tone");
@@ -132,14 +133,14 @@ fn the_first_project_survives_a_controller_only_cycle() {
     assert_ne!(level, original);
     action_cell(&mut drive, 13);
 
-    screens_cell(&mut drive, 4);
+    screens_cell(&mut drive, "fx");
     assert_eq!(drive.app.screen, Screen::Fx);
     let original = drive.app.pads.fx[0].return_level;
     turn(&mut drive, 34, 63);
     let fx = drive.app.pads.fx[0].return_level;
     assert_ne!(fx, original);
 
-    screens_cell(&mut drive, 3);
+    screens_cell(&mut drive, "pattern");
     assert!(drive.app.pattern_view.overview);
     assert!(drive.app.pads.pattern.is_none());
     button(&mut drive, 29);
@@ -166,7 +167,7 @@ fn the_first_project_survives_a_controller_only_cycle() {
     assert_eq!(pattern.as_ref().unwrap().hits[0][1], 1);
     button(&mut drive, 28);
     let before = std::fs::read(&file).unwrap();
-    screens_cell(&mut drive, 9);
+    screens_cell(&mut drive, "save");
     advance_until(&mut drive, "saved project", |d| {
         d.app.session_dirty.is_none()
     });
@@ -189,7 +190,7 @@ fn the_first_project_survives_a_controller_only_cycle() {
     cell(&mut drive, panel_note(1));
     assert!(drive.app.panel.visible());
     list_button(&mut drive, false);
-    cell(&mut drive, panel_note(10));
+    cell(&mut drive, panel_note(6));
     assert!(drive.app.project_picker.is_some());
     cell(&mut drive, 55);
     assert_eq!(drive.app.project.as_ref().unwrap().folder, project);

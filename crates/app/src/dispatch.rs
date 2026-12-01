@@ -187,6 +187,7 @@ impl App {
                     | Action::PadMarkToggle
                     | Action::PadMarkBank
                     | Action::ChopAssign
+                    | Action::ChopToPads
                     | Action::ChopAssignOrder
                     | Action::ChopCommit
             ) || (matches!(action, Action::BrowserHold | Action::BrowserTakeOnly)
@@ -306,7 +307,13 @@ impl App {
                         }
                     }
                 }
-                Action::Back => self.ask = None,
+                Action::Back => {
+                    if self.panel.placement_panel && matches!(self.ask, Some(Ask::Plan { .. })) {
+                        self.plan = None;
+                        self.plan_undo.clear();
+                    }
+                    self.ask = None;
+                }
                 // a pad pressed before the question must still let go, or a gate pad hangs
                 Action::PadRelease { .. } => {
                     if let Action::PadRelease { pad } = a
@@ -740,6 +747,23 @@ impl App {
                     // from the selected pad and the next commit applies them (21)
                     self.plan = Some(chop::Plan::InOrder(Some(self.pads.selected_abs())));
                     self.plan_undo.clear();
+                }
+            }
+            Action::ChopAutoCut if self.screen == Screen::Chop => self.auto_cut(),
+            Action::ChopToPads if self.screen == Screen::Chop => {
+                if self
+                    .chop
+                    .as_ref()
+                    .is_some_and(|chop| !chop.markers.is_empty())
+                {
+                    self.edit = false;
+                    if let Some(chop) = self.chop.as_mut() {
+                        chop.select_slice(0);
+                    }
+                    self.plan = Some(chop::Plan::InOrder(None));
+                    self.plan_undo.clear();
+                    self.panel.to_pads = true;
+                    self.panel.placement_panel = true;
                 }
             }
             Action::ChopAssign if self.screen == Screen::Chop && !self.edit => {
@@ -1234,6 +1258,7 @@ impl App {
             }
             Action::SettingsValue(_) => {}
             Action::SettingsTab => self.move_settings_tab(true),
+            Action::SettingsTabPrev => self.move_settings_tab(false),
             // a file in hand: the list keys choose the pad it goes to
             Action::BrowserHold
                 if self.screen == Screen::Files && self.browser.in_hand.is_some() =>
@@ -1653,7 +1678,11 @@ impl App {
         }
         if self.screen == Screen::Chop && !pattern_pads {
             if matches!(sound, midi::PadSound::UiUnattempted { .. }) {
-                return self.chop_pad(local, velocity, source);
+                let result = self.chop_pad(local, velocity, source);
+                if self.panel.to_pads && self.placed_slices() > 0 {
+                    self.apply(Action::ChopCommit);
+                }
+                return result;
             }
             // A late direct notification is not a new Chop action.
         } else {
@@ -1778,47 +1807,21 @@ impl App {
         let Some(target) = self.panel_target() else {
             return false;
         };
-        let menu = self.panel.target_menu == Some(target);
-        if menu && cell == 13 {
-            self.panel_back();
-            return true;
-        }
-        if menu {
-            return false;
-        }
-        if target == Target::Assign {
-            match cell {
-                1 | 2 => {
-                    let ordered = matches!(self.plan, Some(chop::Plan::InOrder(_)));
-                    if ordered != (cell == 2) {
-                        self.apply(Action::ChopAssignOrder);
-                    }
-                }
-                13 => {
-                    self.apply(Action::Back);
-                }
-                14 => {
-                    self.apply(Action::Undo);
-                }
-                15 => {
-                    self.apply(Action::Redo);
-                }
-                16 => {
-                    self.apply(Action::ChopCommit);
-                }
-                _ => {}
-            }
-            return true;
-        }
-        if cell == 15 {
-            self.panel.target_menu = Some(target);
-            self.panel.first_actions();
-            return true;
-        }
-        // Targets are the 16 pads of the playing layer; a hold gives only the commands (134).
         match cell {
-            4 if target == Target::Assign => {
-                self.apply(Action::ChopAssignOrder);
+            1..=12 => {
+                let abs = self.pads.bank * PADS_PER_BANK + usize::from(cell - 1);
+                self.pad_hit(
+                    abs,
+                    1.0,
+                    pads::HitSource::Midi,
+                    midi::PadSound::UiUnattempted { deferred: true },
+                    None,
+                );
+                self.sync_panel_target();
+                if self.panel_target().is_none() {
+                    self.panel.sync_view(self.panel_view());
+                    self.panel.first_actions();
+                }
             }
             13 => {
                 self.apply(Action::Back);
@@ -1826,8 +1829,28 @@ impl App {
             14 => {
                 self.apply(Action::Undo);
             }
+            15 => {
+                self.apply(Action::Redo);
+            }
+            16 if target == Target::Assign && self.panel.to_pads => {
+                self.panel.to_pads = false;
+                self.plan = Some(chop::Plan::ByHand(Vec::new()));
+                self.plan_undo.clear();
+                if let Some(chop) = self.chop.as_mut() {
+                    chop.select_slice(0);
+                }
+            }
             16 if target == Target::Assign => {
-                self.apply(Action::ChopCommit);
+                if self.placed_slices() == 0 {
+                    let text = if matches!(self.plan, Some(chop::Plan::InOrder(_))) {
+                        "hit the start pad first"
+                    } else {
+                        "hit a pad first"
+                    };
+                    self.post_notice(Level::Info, (text.into(), Instant::now()));
+                } else {
+                    self.apply(Action::ChopCommit);
+                }
             }
             _ => {}
         }
@@ -2138,17 +2161,21 @@ impl App {
                     }
                     match choice {
                         super::panel::Choice::Action(action) => {
-                            if self.panel.page() > 0 && cell <= 12 && self.panel_target().is_none()
+                            if self
+                                .panel_work_mode()
+                                .is_some_and(|mode| action == mode.action())
                             {
-                                match view {
-                                    super::panel::View::PadEdit | super::panel::View::ChopEdit => {
-                                        self.edit = true
-                                    }
-                                    super::panel::View::Pads | super::panel::View::Chop => {
-                                        self.edit = false
-                                    }
-                                    _ => {}
+                                self.finish_panel_work_mode();
+                                if action == Action::PatternStepEdit {
+                                    self.post_notice(
+                                        Level::Info,
+                                        (
+                                            "place hits off · the changes stay".into(),
+                                            Instant::now(),
+                                        ),
+                                    );
                                 }
+                                return;
                             }
                             if action == Action::ChopAssignOrder
                                 && self.screen == Screen::Chop
@@ -2562,6 +2589,70 @@ impl App {
             midi::Event::Param {
                 port,
                 control,
+                param: Param::AutoCutAmount,
+                value,
+                takeover,
+            } => {
+                if self.ask.is_some() || self.help_open || self.screen_learn.is_some() {
+                    return;
+                }
+                let Some(chop) = self
+                    .chop
+                    .as_ref()
+                    .filter(|_| self.screen == Screen::Chop && self.plan.is_none())
+                else {
+                    return;
+                };
+                let equal = chop.auto_equal;
+                let current = if equal {
+                    chop::PARTS
+                        .iter()
+                        .position(|&n| Some(n) == chop.parts)
+                        .unwrap_or(0) as f32
+                        / 4.0
+                } else {
+                    (-chop.threshold_db - 6.0).clamp(0.0, 24.0) / 24.0
+                };
+                let file = {
+                    use std::hash::{Hash, Hasher};
+                    let mut hash = std::collections::hash_map::DefaultHasher::new();
+                    chop.file.hash(&mut hash);
+                    hash.finish() & 0xFFFF_FFFF
+                };
+                let target = (4u64 << 60) | (file << 4) | u64::from(equal);
+                let value = if takeover {
+                    self.takeover.apply(&port, &control, target, value, current)
+                } else {
+                    Ok(value)
+                };
+                match value {
+                    Ok(value) => {
+                        let index = (value.clamp(0.0, 1.0) * 4.0).round() as usize;
+                        if equal {
+                            self.auto_parts_amount(chop::PARTS[index]);
+                        } else {
+                            self.auto_hits_amount(-6.0 - 6.0 * index as f32);
+                        }
+                    }
+                    Err(direction) => self.post_notice(
+                        Level::Info,
+                        (
+                            format!(
+                                "turn {control} {}",
+                                if direction == Move::Up {
+                                    "up ↑"
+                                } else {
+                                    "down ↓"
+                                }
+                            ),
+                            now,
+                        ),
+                    ),
+                }
+            }
+            midi::Event::Param {
+                port,
+                control,
                 param: Param::Threshold,
                 value,
                 takeover,
@@ -2748,6 +2839,7 @@ impl App {
                     | Param::RegionStart
                     | Param::RegionEnd
                     | Param::Threshold
+                    | Param::AutoCutAmount
                     | Param::PadSource
                     | Param::PadStart
                     | Param::PadEnd
@@ -2836,6 +2928,7 @@ impl App {
                         | Param::RegionStart
                         | Param::RegionEnd
                         | Param::Threshold
+                        | Param::AutoCutAmount
                         | Param::PadSource
                         | Param::PadStart
                         | Param::PadEnd
@@ -2881,6 +2974,7 @@ impl App {
                             | Param::RegionStart
                             | Param::RegionEnd
                             | Param::Threshold
+                            | Param::AutoCutAmount
                             | Param::PadSource
                             | Param::PadStart
                             | Param::PadEnd
@@ -2932,15 +3026,24 @@ impl App {
     }
 
     fn smc_list(&mut self, next: bool) {
+        if self.panel.visible()
+            && self.panel_input_available()
+            && self.ask.is_none()
+            && self.panel_target().is_some()
+        {
+            self.apply(if next {
+                Action::BankNext
+            } else {
+                Action::BankPrev
+            });
+            return;
+        }
         // A visible panel takes LEFT and RIGHT for its views (127); a question and the
         // target view keep their own cells.
         if self.panel.visible()
             && self.panel_input_available()
             && self.ask.is_none()
-            && self.panel_snapshot().is_some_and(|panel| {
-                !panel.target
-                    || (!next && self.panel_target() == Some(super::panel::Target::Assign))
-            })
+            && self.panel_snapshot().is_some_and(|panel| !panel.target)
         {
             self.move_panel_page(if next { 1 } else { -1 });
             return;
@@ -3345,6 +3448,10 @@ impl App {
                 self.say_changed(changed, false);
                 return;
             }
+            StepTarget::Param(Param::AutoCutAmount) if self.screen == Screen::Chop => {
+                self.auto_amount(steps);
+                return;
+            }
             StepTarget::Param(Param::Threshold) if self.screen == Screen::Chop => {
                 self.step_threshold(-steps);
                 return;
@@ -3463,13 +3570,25 @@ impl App {
         if self.panel.visible()
             && self.panel_input_available()
             && self.ask.is_none()
+            && self.panel_target().is_some()
             && k.modifiers.is_empty()
             && matches!(k.code, event::KeyCode::Left | event::KeyCode::Right)
-            && self.panel_snapshot().is_some_and(|panel| {
-                !panel.target
-                    || (k.code == event::KeyCode::Left
-                        && self.panel_target() == Some(super::panel::Target::Assign))
-            })
+        {
+            if k.kind != event::KeyEventKind::Release {
+                self.apply(if k.code == event::KeyCode::Right {
+                    Action::BankNext
+                } else {
+                    Action::BankPrev
+                });
+            }
+            return false;
+        }
+        if self.panel.visible()
+            && self.panel_input_available()
+            && self.ask.is_none()
+            && k.modifiers.is_empty()
+            && matches!(k.code, event::KeyCode::Left | event::KeyCode::Right)
+            && self.panel_snapshot().is_some_and(|panel| !panel.target)
         {
             if k.kind != event::KeyEventKind::Release {
                 self.move_panel_page(if k.code == event::KeyCode::Right {

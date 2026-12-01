@@ -121,7 +121,7 @@ fn assign_ignores_preview_and_gain_changes() {
 #[test]
 fn assign_loop_refusal_names_the_smc_controls() {
     let mut drive = slice_on_pad(square(0.5));
-    press(&mut drive, panel::View::Chop, "by hand");
+    manual_cell(&mut drive);
     let targets = drive.app.plan.as_ref().unwrap().targets(2);
     let looping = drive.app.chop.as_ref().unwrap().looping;
 

@@ -7,6 +7,8 @@ use crate::*;
 pub(super) enum Act {
     /// A cut action that replaces hand cuts: it runs again once they may go.
     Recut(Action),
+    AutoParts(usize),
+    AutoHits(f32),
     /// The threshold knob step that would recut by hits.
     Threshold(i32),
     /// An absolute threshold knob position that would recut by hits.
@@ -71,6 +73,8 @@ impl App {
     pub(super) fn destroy_confirmed(&mut self, act: Act) {
         let undo = self.undo_words();
         match act {
+            Act::AutoParts(count) => self.auto_parts(count, true),
+            Act::AutoHits(db) => self.auto_hits(db, true),
             Act::Recut(action) => {
                 let count = self.hand_cuts().unwrap_or(0);
                 // the linked pads notice names the undo itself

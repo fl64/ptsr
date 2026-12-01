@@ -1,4 +1,4 @@
-//! Change 138: the Assign method cell, its question and apply waiting for the start pad.
+//! Keyboard Assign plans keep their method, questions and controller apply.
 
 use super::*;
 
@@ -15,21 +15,23 @@ fn abs(number: usize) -> usize {
     row * 4 + column
 }
 
-/// An open Assign plan by hand over five slices, from the SMC-PAD.
+/// A keyboard Assign plan with raw SMC-PAD target hits.
 fn assigning() -> Drive {
     let mut drive = hold_drive();
     drive.prepare_chop(Arc::new(Sample::mono(vec![0.2; 48_000])), 5);
-    hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Chop, "by hand");
-    hold(&mut drive, false);
+    drive.tap(KeyCode::Char('p'), M::NONE);
     assert!(matches!(drive.app.plan, Some(chop::Plan::ByHand(_))));
     drive
 }
 
 fn method_label(drive: &Drive) -> String {
     let panel = drive.app.panel_snapshot().unwrap();
-    let selected = panel.current.iter().position(|&current| current).unwrap();
-    panel.labels[selected].clone().unwrap()
+    if panel.view.contains("by hand") {
+        "by hand"
+    } else {
+        "in order"
+    }
+    .into()
 }
 
 fn linked(drive: &Drive) -> usize {
@@ -44,7 +46,7 @@ fn assign_shows_its_method() {
     let mut drive = assigning();
     hold(&mut drive, true);
     assert_eq!(method_label(&drive), "by hand");
-    cell(&mut drive, panel_note(2));
+    drive.tap(KeyCode::Tab, M::NONE);
     assert!(matches!(drive.app.plan, Some(chop::Plan::InOrder(None))));
     assert_eq!(method_label(&drive), "in order");
 }
@@ -54,7 +56,7 @@ fn assign_shows_its_method() {
 fn apply_waits_for_the_start_pad() {
     let mut drive = assigning();
     hold(&mut drive, true);
-    cell(&mut drive, panel_note(2)); // In order.
+    drive.tap(KeyCode::Tab, M::NONE); // The keyboard plan still selects In order.
     assert!(drive.app.panel_snapshot().unwrap().dim[15], "apply is grey");
     cell(&mut drive, panel_note(16));
     hold(&mut drive, false);
@@ -66,13 +68,14 @@ fn apply_waits_for_the_start_pad() {
 /// Scenario "A switch with placed slices asks" (chopping).
 #[test]
 fn a_switch_with_placed_slices_asks() {
-    // The SMC-PAD method cell, answered with device pad 4.
+    // The keyboard method switch, answered with device pad 4.
     let mut drive = assigning();
     hit(&mut drive, 1);
     hit(&mut drive, 2);
     assert_eq!(drive.app.placed_slices(), 2);
     hold(&mut drive, true);
-    cell(&mut drive, panel_note(2));
+    drive.tap(KeyCode::Tab, M::NONE);
+    turn(&mut drive, 37, 65);
     assert!(
         matches!(drive.app.plan, Some(chop::Plan::ByHand(_))),
         "asks first"
@@ -123,7 +126,7 @@ fn enter_before_the_start_pad_places_nothing() {
 fn enter_after_the_start_pad_applies_the_plan() {
     let mut drive = assigning();
     hold(&mut drive, true);
-    cell(&mut drive, panel_note(2)); // In order.
+    drive.tap(KeyCode::Tab, M::NONE); // The keyboard plan still selects In order.
     hold(&mut drive, false);
     hit(&mut drive, 9);
     drive.tap(KeyCode::Enter, M::NONE);

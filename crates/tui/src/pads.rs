@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod command;
+pub use command::{PadCell, PadRows};
 mod source;
 pub use source::{BigView, SourceRange, SourceSample, SourceStrip, SourceVoice};
 
@@ -119,6 +121,8 @@ pub struct CommandPanel {
     pub current: [bool; 16],
     /// The current state of a state cell, shown under its label (138).
     pub states: [Option<String>; 16],
+    pub pad_rows: Option<PadRows>,
+    pub knob_page: Option<&'static str>,
 }
 
 /// The orange of a cell that replaces or removes work (138): apart from the amber bound
@@ -235,9 +239,9 @@ fn panel_header(panel: &CommandPanel) -> String {
         return format!(" PANEL │ {}", panel.view);
     }
     let pages: &[&str] = match panel.view {
-        "CHOP" | "CHOP EDIT" => &["Screens", "Sample", "Slice"],
-        "PADS" | "PAD EDIT" => &["Screens", "Play", "Edit", "Organize"],
-        "PATTERN" => &["Screens", "Record", "Steps"],
+        "CHOP" | "CHOP EDIT" => &["Screens", "Chop"],
+        "PADS" | "PAD EDIT" => &["Screens", "Pad", "Edit"],
+        "PATTERN" => &["Screens", "Pattern"],
         _ => &["Screens", panel.view],
     };
     let pages = &pages[..panel.page_count.clamp(1, pages.len())];
@@ -259,8 +263,10 @@ fn panel_header(panel: &CommandPanel) -> String {
     if index + 1 < pages.len() {
         title.push_str(" ›");
     }
-    if panel.view == "PATTERN" && panel.page == 1 {
-        title.push_str(" · count-in 1 bar");
+    if panel.page != 0
+        && let Some(page) = panel.knob_page
+    {
+        title.push_str(&format!(" · {page}"));
     }
     title
 }
@@ -359,11 +365,37 @@ fn draw_command_panel(
         Line::from(panel_header(panel)).fg(accent).bg(BG).bold(),
         header,
     );
+    if command::work_mode(frame, grid, panel) {
+        if let Some(question_view) = question_view {
+            question(frame, body, question_view);
+        }
+        return;
+    }
     let rows = Layout::vertical(rows).split(grid);
+    let mut heights: [u16; 4] = std::array::from_fn(|row| rows[row].height);
+    let label_width = (grid.width / 4).saturating_sub(2);
+    for index in 0..12 {
+        let row = index / 4;
+        if panel.states[index].is_some()
+            && panel.labels[index]
+                .as_ref()
+                .is_some_and(|label| Line::raw(label).width() > usize::from(label_width))
+            && heights[row] < 5
+            && heights[3] > 3
+        {
+            // Fixed controls need one text line. A long label and state need three.
+            heights[row] += 1;
+            heights[3] -= 1;
+        }
+    }
+    let rows = Layout::vertical(heights.map(Constraint::Length)).split(grid);
     for (row, area) in rows.iter().enumerate() {
         let cells = Layout::horizontal(columns).split(*area);
         for (column, area) in cells.iter().enumerate() {
             let index = row * 4 + column;
+            if command::target(frame, *area, panel, index) {
+                continue;
+            }
             let label = panel.labels[index].as_deref().unwrap_or("");
             let active = panel.labels[index].is_some() && !panel.dim[index] && label != "mixer";
             // Keep ordinary cells neutral. Screens, selection and destructive work have accents.
@@ -1320,6 +1352,8 @@ mod tests {
             warn: [false; 16],
             current: [false; 16],
             states: std::array::from_fn(|_| None),
+            pad_rows: None,
+            knob_page: None,
         }
     }
 
@@ -1335,10 +1369,10 @@ mod tests {
                 .skip(usize::from(frame.bank.x))
                 .take(usize::from(frame.bank.width))
                 .collect();
-            assert!(header.contains("‹ Screens  [Sample]  Slice ›"), "{header}");
+            assert!(header.contains("‹ Screens  [Chop]"), "{header}");
             assert!(!header.contains('x'), "{width}x{height}: {header}");
             let (rows, screens) = render(&panel(0), width, height);
-            assert!(rows[usize::from(frame.bank.y)].contains("[Screens]  Sample  Slice ›"));
+            assert!(rows[usize::from(frame.bank.y)].contains("[Screens]  Chop ›"));
             // Action borders are neutral. Screens keep magenta borders.
             let corner = (frame.grid.x, frame.grid.y);
             assert_eq!(actions.backend().buffer()[corner].fg, TEXT);
@@ -1348,14 +1382,14 @@ mod tests {
 
     #[test]
     fn the_header_lists_all_available_pages_at_both_sizes() {
-        let names = ["Screens", "Play", "Edit", "Organize"];
+        let names = ["Screens", "Pad", "Edit"];
         for (width, height) in [(80, 26), (120, 40)] {
             let [_, body, _, _] = frame_areas(Rect::new(0, 0, width, height));
             let bank = pad_frame(body, false).bank;
-            for page in 0..4 {
+            for page in 0..3 {
                 let mut panel = panel(page);
                 panel.view = "PADS";
-                panel.page_count = 4;
+                panel.page_count = 3;
                 let (rows, _) = render(&panel, width, height);
                 let header: String = rows[usize::from(bank.y)]
                     .chars()

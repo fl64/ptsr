@@ -1545,12 +1545,8 @@ impl App {
                     let cell = |label: &str| {
                         self.panel
                             .label_slot(super::panel::View::Pattern, label)
-                            .map(|(page, slot)| {
-                                let group = if page == 2 { "Steps " } else { "Record " };
-                                format!(
-                                    "PAD BANK {group}P{}",
-                                    tui::device_number(usize::from(slot))
-                                )
+                            .map(|(_, slot)| {
+                                format!("PAD BANK P{}", tui::device_number(usize::from(slot)))
                             })
                     };
                     let cells = |pairs: &[(&str, &str)]| {
@@ -1566,15 +1562,12 @@ impl App {
                     ];
                     step.extend(cells(&[("next hit", "event")]));
                     let mut pads = vec![("pads".into(), pad_mode.into())];
-                    pads.extend(cells(&[
-                        ("steps / sounds", "steps / sounds"),
-                        ("erase hits", "erase"),
-                    ]));
+                    pads.extend(cells(&[("pads are", "pads are")]));
                     return vec![
                         tui::HelpGroup {
                             name: "STEP EDIT",
                             items: vec![
-                                ("P1".into(), "leave".into()),
+                                ("PAD BANK P1".into(), "place off".into()),
                                 ("P2".into(), "undo".into()),
                             ],
                         },

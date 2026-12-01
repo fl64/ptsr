@@ -155,6 +155,7 @@ pub const PARAMS: &[(&str, Param)] = &[
     ("chop.region_start_pos", Param::RegionStart),
     ("chop.region_end_pos", Param::RegionEnd),
     ("chop.threshold", Param::Threshold),
+    ("chop.auto_amount", Param::AutoCutAmount),
     ("edit.param_1", Param::Slot(0)),
     ("edit.param_2", Param::Slot(1)),
     ("edit.param_3", Param::Slot(2)),
@@ -207,6 +208,7 @@ pub enum Param {
     RegionEnd,
     /// Chop screen: the auto-chop threshold, 0..1 over 0…−40 dB below the loudest hit.
     Threshold,
+    AutoCutAmount,
     /// Pads edit: the envelope times of the selected pad.
     PadAttack,
     PadDecay,

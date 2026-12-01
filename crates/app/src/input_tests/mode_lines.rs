@@ -146,6 +146,7 @@ fn recording(drive: &mut Drive) {
 fn the_slice_edit_shows_its_close_control() {
     let mut drive = hold_drive();
     drive.prepare_chop(tone(), 4);
+    drive.tap(KeyCode::Enter, M::NONE);
     hold(&mut drive, true);
     labelled_press(&mut drive, panel::View::ChopEdit, "cursor step");
     hold(&mut drive, false);
@@ -227,13 +228,11 @@ fn placement_hints_follow_reveal_and_target_menu_state() {
             cell(&mut drive, panel_note(13));
             assert_eq!(drive.app.panel_target(), Some(target));
             let open = drive.app.panel_snapshot().unwrap();
-            assert!(open.view.ends_with("pad bank 1 to place"));
+            assert!(open.view.ends_with("pads 1-4: playing layer"));
             assert_eq!(open.labels[12].as_deref(), Some("cancel"));
             assert!(line(&drive).ends_with(" · P1 cancel"));
 
             cell(&mut drive, panel_note(15));
-            assert!(line(&drive).ends_with(" · P1 back to targets"));
-            cell(&mut drive, panel_note(13));
             assert_eq!(drive.app.panel_target(), Some(target));
             assert!(line(&drive).ends_with(" · P1 cancel"));
 
@@ -250,9 +249,8 @@ fn placement_hints_follow_reveal_and_target_menu_state() {
 fn tap_tempo_confirms_the_first_tap() {
     let mut drive = a1_drive();
     let bpm = drive.app.transport.bpm;
-    hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Pattern, "tap tempo");
-    hold(&mut drive, false);
+    drive.tap(KeyCode::Char('b'), M::ALT);
+    turn(&mut drive, 37, 65);
     assert_eq!(line(&drive), "TAP · 1 hit · tap again");
     assert_eq!(bpm, drive.app.transport.bpm, "one tap keeps the tempo");
 }
@@ -305,7 +303,7 @@ fn a1_shows_the_count_in_and_the_recording() {
     use engine::capture::Phase;
     let mut drive = a1_drive();
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Pattern, "record");
+    button(&mut drive, 29);
     hold(&mut drive, false);
     let mut seen = Vec::new();
     for _ in 0..4096 {
@@ -463,13 +461,13 @@ fn back_cancels_count_in_on_a1() {
 fn step_edit_names_its_next_step_and_close_control() {
     let mut drive = a1_drive();
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Pattern, "step edit");
+    labelled_press(&mut drive, panel::View::Pattern, "place hits");
     hold(&mut drive, false);
     assert!(drive.app.pattern_view.edit);
     let line = line(&drive);
     assert!(line.starts_with("STEP "), "{line}");
     assert!(line.contains("hit a pad to add or remove"), "{line}");
-    assert!(line.ends_with("PAD BANK + 1 close"), "{line}");
+    assert!(line.ends_with("PAD BANK + 1 place off"), "{line}");
 }
 
 /// Scenario "The panel selects and removes the second hit" (command-panel).
@@ -497,11 +495,11 @@ fn the_panel_selects_and_removes_the_second_hit() {
     list_button(&mut drive, true);
     assert!(drive.app.panel_snapshot().unwrap().dim[index]);
     cell(&mut drive, next);
-    assert_eq!(drive.last_notice().text, "Open Step Edit to select a hit.");
-    labelled_press(&mut drive, panel::View::Pattern, "step edit");
+    assert_eq!(drive.last_notice().text, "turn on place hits first");
+    labelled_press(&mut drive, panel::View::Pattern, "place hits");
     hold(&mut drive, false);
     assert!(drive.app.pattern_view.edit);
-    assert!(line(&drive).contains("P16 next hit"), "{}", line(&drive));
+    assert!(line(&drive).contains("P10 next hit"), "{}", line(&drive));
     assert!(line(&drive).chars().count() <= 80);
     let playing_pad = 48;
     assert!(cell(&mut drive, playing_pad).commands().is_empty());
@@ -581,10 +579,11 @@ fn a1_tells_the_owner_how_to_close_the_current_mode() {
             }
             button(&mut drive, RIGHT);
             let held = hold_panel && ready;
-            let expected = if held {
-                "PAD BANK + 1 close"
-            } else {
-                "Open panel, P1 close"
+            let expected = match (held, setup) {
+                (true, true) => "PAD BANK + 1 close",
+                (true, false) => "PAD BANK + 1 place off",
+                (false, true) => "Open panel, P1 close",
+                (false, false) => "Open panel, P1 place off",
             };
             let shown = line(&drive);
             assert!(shown.ends_with(expected), "{shown}");
@@ -596,7 +595,11 @@ fn a1_tells_the_owner_how_to_close_the_current_mode() {
             } else {
                 cell(&mut drive, 52);
                 assert!(drive.app.panel.visible());
-                assert!(line(&drive).ends_with(" · P1 close"));
+                assert!(line(&drive).ends_with(if setup {
+                    " · P1 close"
+                } else {
+                    " · P1 place off"
+                }));
             }
             cell(&mut drive, 52);
             hold(&mut drive, false);
@@ -642,10 +645,9 @@ fn step_edit_and_setup_stay_in_order() {
     cell(&mut drive, back);
     assert!(drive.app.pattern_panel.is_none());
     assert!(drive.app.pattern_view.edit);
-    labelled_press(&mut drive, panel::View::Pattern, "clear pat.");
-    assert!(matches!(drive.app.ask, Some(Ask::ClearPattern { .. })));
-    cell(&mut drive, back);
+    labelled_press(&mut drive, panel::View::Pattern, "clear pattern");
     assert!(drive.app.ask.is_none());
+    assert!(drive.last_notice().text.contains("place off"));
     assert!(drive.app.pattern_view.edit);
     assert_eq!(drive.app.pattern_view.cursor_cell, cursor);
     assert_eq!(drive.app.pads.bank, bank);
@@ -669,16 +671,16 @@ fn step_edit_and_setup_stay_in_order() {
     drive.tap(KeyCode::F(7), M::NONE);
     assert_eq!(drive.last_notice().text, "Close A1 Setup first.");
     assert!(!drive.app.pattern_view.edit);
-    panel_page(&mut drive, 2);
+    panel_page(&mut drive, 1);
     assert!(
         drive.app.panel_snapshot().unwrap().dim
-            [usize::from(slot_of(panel::View::Pattern, "step edit") - 1)]
+            [usize::from(slot_of(panel::View::Pattern, "place hits") - 1)]
     );
-    labelled_press(&mut drive, panel::View::Pattern, "step edit");
+    labelled_press(&mut drive, panel::View::Pattern, "place hits");
     assert_eq!(drive.last_notice().text, "Close A1 Setup first.");
     assert!(line(&drive).starts_with("A1 SETUP"));
 
-    labelled_press(&mut drive, panel::View::Pattern, "clear pat.");
+    labelled_press(&mut drive, panel::View::Pattern, "clear pattern");
     assert!(drive.app.ask.is_some());
     drive.tap(KeyCode::Esc, M::NONE);
     assert!(drive.app.ask.is_none());
@@ -710,6 +712,7 @@ fn pad_edit_keeps_its_close_control_at_80_by_26() {
     let mut drive = hold_drive();
     drive.load_pad(0, tone(), "kick");
     drive.frame();
+    drive.tap(KeyCode::Enter, M::NONE);
     hold(&mut drive, true);
     labelled_press(&mut drive, panel::View::PadEdit, "tone");
     hold(&mut drive, false);
@@ -735,13 +738,13 @@ fn p1_stops_the_a1_erase_and_stays_on_a1() {
     hold(&mut drive, false);
     assert!(drive.app.erase_pads);
     assert!(line(&drive).starts_with("ERASE A1"), "{}", line(&drive));
-    assert!(line(&drive).ends_with("PAD BANK + 1 off"));
+    assert!(line(&drive).ends_with("PAD BANK + 1 erase off"));
     hold(&mut drive, true);
     cell(&mut drive, 52); // device pad 1: back
     hold(&mut drive, false);
     assert!(!drive.app.erase_pads, "erase is off");
     assert!(drive.app.pattern_view.overview, "A1 stays on the screen");
-    assert_eq!(drive.last_notice().text, "erase off");
+    assert_eq!(drive.last_notice().text, "erase off · the changes stay");
 }
 
 /// Scenario "One P1 ends erasure and keeps the screen" (patterns).
@@ -756,7 +759,7 @@ fn one_p1_ends_erasure_and_keeps_the_screen() {
     assert!(!drive.app.erase_pads);
     assert_eq!(drive.app.screen, Screen::Pads);
     assert!(drive.app.pattern_view.overview);
-    assert_eq!(drive.last_notice().text, "erase off");
+    assert_eq!(drive.last_notice().text, "erase off · the changes stay");
     let hits = drive.app.pads.pattern.as_ref().unwrap().hits.len();
     drive.bytes(SMC, &[0x99, 36, 100]);
     drive.bytes(SMC, &[0x89, 36, 0]);
@@ -774,7 +777,7 @@ fn erasure_in_a_pass_shows_its_state() {
     use engine::capture::Phase;
     let mut drive = a1_drive();
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Pattern, "record");
+    button(&mut drive, 29);
     hold(&mut drive, false);
     for _ in 0..4096 {
         drive.app.flush_audio();
@@ -796,7 +799,7 @@ fn erasure_in_a_pass_shows_its_state() {
     assert!(drive.app.pattern_erasing());
     let shown = line(&drive);
     assert!(shown.starts_with("ERASE A1"), "{shown}");
-    assert!(shown.ends_with("PAD BANK + 1 off"), "{shown}");
+    assert!(shown.ends_with("PAD BANK + 1 erase off"), "{shown}");
     hold(&mut drive, true);
     cell(&mut drive, erase);
     hold(&mut drive, false);
@@ -1323,9 +1326,8 @@ fn assign_menu_names_the_way_back_to_targets() {
     assert_eq!(targets.len(), 1);
     hold(&mut drive, true);
     list_button(&mut drive, false);
-    assert_mode_controls(&mut drive, &["ASSIGN", "P1 back to targets"]);
-    assert!(!line(&drive).contains("P4 apply"));
-    cell(&mut drive, panel_note(13));
+    assert!(drive.app.panel.target_menu.is_none());
+    assert_eq!(drive.app.pads.bank, 0);
     assert_eq!(drive.app.plan.as_ref().unwrap().targets(4), targets);
     assert_mode_controls(&mut drive, &["ASSIGN", "P4 apply", "P1 cancel"]);
     cell(&mut drive, panel_note(16));

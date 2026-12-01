@@ -12,7 +12,7 @@ fn close_help_before_canceling_placement() {
     let mut drive = hold_drive();
     drive.prepare_chop(sound(), 3);
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Chop, "by hand");
+    manual_plan(&mut drive);
     let plan = drive.app.plan.clone();
     drive.tap(KeyCode::F(1), M::NONE);
     assert_eq!(
@@ -47,12 +47,12 @@ fn peak_adjustment_follows_the_selected_pad() {
         hold(&mut drive, true);
         panel_page(&mut drive, 2);
         let panel = drive.app.panel_snapshot().unwrap();
-        assert_eq!(panel.states[2].as_deref(), Some("2 pads"));
+        assert!(panel.states[6].is_none());
         let before = drive.app.pads.sound[0].clone().unwrap();
         if keyboard {
             drive.tap(KeyCode::Char('g'), M::CONTROL);
         } else {
-            cell(&mut drive, panel_note(3));
+            cell(&mut drive, panel_note(7));
         }
         assert!((drive.app.pads.sound_gain_db[0] - 5.0).abs() < 0.05);
         assert_eq!(
@@ -77,8 +77,8 @@ fn empty_pads_cannot_change_the_peak() {
     let mut drive = hold_drive();
     hold(&mut drive, true);
     panel_page(&mut drive, 2);
-    assert!(drive.app.panel_snapshot().unwrap().dim[2]);
-    cell(&mut drive, panel_note(3));
+    assert!(drive.app.panel_snapshot().unwrap().dim[6]);
+    cell(&mut drive, panel_note(7));
     assert_eq!(drive.last_notice().text, "select a loaded slice pad");
     drive.tap(KeyCode::Char('g'), M::CONTROL);
     assert_eq!(drive.last_notice().text, "select a loaded slice pad");
@@ -122,7 +122,7 @@ fn adjust_a_loop_and_join_the_selected_slice() {
             labelled_press(&mut drive, panel::View::ChopEdit, "loop");
             turn(&mut drive, 33, 65);
             labelled_press(&mut drive, panel::View::ChopEdit, "join right");
-            assert_eq!(drive.app.panel_snapshot().unwrap().page, 2);
+            assert_eq!(drive.app.panel_snapshot().unwrap().page, 1);
         }
         let chop = drive.app.chop.as_ref().unwrap();
         assert!(chop.looping);
@@ -158,6 +158,8 @@ fn browse_pages_without_entering_a_task() {
 fn keyboard_and_p1_close_the_same_top_input() {
     for keyboard in [false, true] {
         let mut drive = reach_drive_from(hold_drive(), panel::View::Pattern, sound());
+        drive.tap(KeyCode::Char('n'), M::ALT);
+        labelled_cell(&mut drive, panel::View::Pattern, "place hits");
         let cursor = drive.app.pattern_view.cursor_cell;
         let pattern = drive.app.pads.pattern.clone();
         hold(&mut drive, true);
@@ -166,7 +168,7 @@ fn keyboard_and_p1_close_the_same_top_input() {
         } else {
             cell(&mut drive, panel_note(13));
         }
-        assert!(!drive.app.panel.visible());
+        assert!(!drive.app.pattern_view.edit);
         assert!(drive.app.pattern_view.overview);
         assert_eq!(drive.app.pattern_view.cursor_cell, cursor);
         assert_eq!(drive.app.pads.pattern, pattern);
@@ -175,7 +177,8 @@ fn keyboard_and_p1_close_the_same_top_input() {
 
 #[test]
 fn learned_cells_show_their_own_action_state() {
-    let mut drive = hold_drive();
+    let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, sound());
+    drive.app.pads.gate[0] = false;
     learn::assign(
         &mut drive.app.learned,
         "SMC-PAD",
@@ -215,7 +218,8 @@ fn a_saved_single_page_map_keeps_its_cells_and_page_limit() {
         "[[view]]\nname='pads'\npage=1\ncells=[{cell=1,label='my mode',action='pad.mode_next'}]\n",
     )
     .unwrap();
-    let mut drive = hold_drive();
+    let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, sound());
+    drive.app.pads.gate[0] = false;
     drive.app.panel = panel::State::load(path.to_str().unwrap());
     hold(&mut drive, true);
     assert_eq!(
@@ -235,22 +239,23 @@ fn long_labels_and_peak_counts_fit_both_terminal_sizes() {
     for (width, height) in [(80, 26), (120, 40)] {
         let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, sound());
         hold(&mut drive, true);
+        panel_page(&mut drive, 2);
         let panel = drive.app.panel_for_frame();
         let rows =
             super::mode_lines::strip_rows_at(&mut drive, width, height, Instant::now(), panel)
                 .join("\n");
         assert!(
-            rows.contains(if width == 80 { "wave view" } else { "view" }),
+            rows.contains("wave") && rows.contains("rhythm"),
             "{width}x{height}: {rows}"
         );
-        assert!(rows.contains("Sound"), "{width}x{height}: {rows}");
+        assert!(rows.contains("sound"), "{width}x{height}: {rows}");
         panel_page(&mut drive, 2);
         let panel = drive.app.panel_for_frame();
         let rows =
             super::mode_lines::strip_rows_at(&mut drive, width, height, Instant::now(), panel)
                 .join("\n");
         assert!(rows.contains("-1 dB"), "{width}x{height}: {rows}");
-        assert!(rows.contains("1 pad"), "{width}x{height}: {rows}");
+        assert!(drive.app.panel_snapshot().unwrap().states[6].is_none());
     }
 }
 
@@ -262,7 +267,7 @@ fn a_question_keeps_priority_over_the_panel_and_help() {
             let mut drive = hold_drive();
             hold(&mut drive, true);
             panel_page(&mut drive, 0);
-            cell(&mut drive, panel_note(8));
+            cell(&mut drive, panel_note(12));
             assert!(drive.app.ask.is_some());
             // A pending operation can report a question while Help is open.
             drive.app.help_open = help;
@@ -289,12 +294,12 @@ fn apply_waits_for_a_manual_target() {
     let mut drive = hold_drive();
     drive.prepare_chop(sound(), 2);
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Chop, "by hand");
+    manual_plan(&mut drive);
     let plan = drive.app.plan.clone();
     assert!(drive.app.panel_snapshot().unwrap().dim[15]);
     cell(&mut drive, panel_note(16));
     assert_eq!(drive.app.plan, plan);
-    assert_eq!(drive.last_notice().text, "nothing planned: hit a pad");
+    assert_eq!(drive.last_notice().text, "hit a pad first");
     hold(&mut drive, false);
     drive.bytes(SMC, &[0x99, 36, 100]);
     drive.bytes(SMC, &[0x89, 36, 0]);
@@ -302,8 +307,8 @@ fn apply_waits_for_a_manual_target() {
     hold(&mut drive, true);
     assert!(!drive.app.panel_snapshot().unwrap().dim[15]);
     assert_eq!(
-        drive.app.panel_snapshot().unwrap().states[0].as_deref(),
-        Some("selected")
+        drive.app.panel_snapshot().unwrap().pad_rows.unwrap().cells[12].corner,
+        Some(tui::PadCorner::Slice(1))
     );
     cell(&mut drive, panel_note(16));
     assert!(drive.app.plan.is_none());
@@ -395,7 +400,7 @@ fn cut_here_availability_uses_the_stationary_cursor() {
     assert!(drive.app.playhead().unwrap() > 12_000);
     drive.app.chop.as_mut().unwrap().set_cursor(0);
     hold(&mut drive, true);
-    panel_page(&mut drive, 2);
+    panel_page(&mut drive, 1);
     assert!(drive.app.panel_snapshot().unwrap().dim[8]);
     cell(&mut drive, panel_note(9));
     assert!(drive.app.chop.as_ref().unwrap().markers.is_empty());
@@ -407,53 +412,28 @@ fn cut_here_availability_uses_the_stationary_cursor() {
 #[test]
 fn placement_opens_screens_without_losing_targets() {
     for keyboard in [false, true] {
-        for ordered in [false, true] {
-            let mut drive = hold_drive();
-            drive.prepare_chop(sound(), 4);
-            drive.tap(KeyCode::Char('p'), M::NONE);
-            if ordered {
-                drive.tap(KeyCode::Tab, M::NONE);
-            }
-            drive.bytes(SMC, &[0x99, 36, 100]);
-            drive.bytes(SMC, &[0x89, 36, 0]);
-            drive.frame();
-            let plan = drive.app.plan.clone();
-            let bank = drive.app.pads.bank;
-            hold(&mut drive, true);
-            if keyboard {
-                drive.tap(KeyCode::Left, M::NONE);
-            } else {
-                list_button(&mut drive, false);
-            }
-            assert_eq!(drive.app.panel.page(), 0);
-            assert_eq!(drive.app.panel.target_menu, Some(panel::Target::Assign));
-            assert_eq!(drive.app.plan, plan);
-            assert_eq!(drive.app.pads.bank, bank);
-            assert_eq!(
-                drive.app.panel_snapshot().unwrap().labels[12].as_deref(),
-                Some("close")
-            );
-            let line = drive.app.mode_line(Instant::now()).unwrap();
-            assert!(line.ends_with(if keyboard {
-                "Esc back to targets"
-            } else {
-                "P1 back to targets"
-            }));
-            if keyboard {
-                drive.tap(KeyCode::Esc, M::NONE);
-                drive.tap(KeyCode::Char('z'), M::CONTROL);
-                drive.tap(KeyCode::Char('y'), M::CONTROL);
-            } else {
-                cell(&mut drive, panel_note(13));
-                cell(&mut drive, panel_note(14));
-                cell(&mut drive, panel_note(15));
-            }
-            assert_eq!(drive.app.plan, plan);
-            assert!(drive.app.panel.target_menu.is_none());
-            let panel = drive.app.panel_snapshot().unwrap();
-            assert!(panel.target);
-            assert_eq!(panel.labels[14].as_deref(), Some("redo"));
+        let mut drive = hold_drive();
+        drive.prepare_chop(sound(), 4);
+        drive.tap(KeyCode::Char('p'), M::NONE);
+        drive.bytes(SMC, &[0x99, 36, 100]);
+        drive.bytes(SMC, &[0x89, 36, 0]);
+        drive.frame();
+        let plan = drive.app.plan.clone();
+        hold(&mut drive, true);
+        if keyboard {
+            drive.tap(KeyCode::Right, M::NONE);
+        } else {
+            list_button(&mut drive, true);
         }
+        assert_eq!(drive.app.pads.bank, 1);
+        assert_eq!(drive.app.plan, plan);
+        assert!(drive.app.panel.target_menu.is_none());
+        let panel = drive.app.panel_snapshot().unwrap();
+        assert!(panel.target);
+        assert_eq!(panel.labels[12].as_deref(), Some("cancel"));
+        cell(&mut drive, panel_note(13));
+        assert!(drive.app.plan.is_none());
+        assert!(drive.app.pads.link.iter().all(Option::is_none));
     }
 }
 
@@ -467,16 +447,10 @@ fn help_closes_before_the_placement_menu() {
     drive.bytes(SMC, &[0x89, 36, 0]);
     drive.frame();
     let plan = drive.app.plan.clone();
+    drive.tap(KeyCode::F(1), M::NONE);
     hold(&mut drive, true);
-    list_button(&mut drive, false);
-    cell(&mut drive, panel_note(6));
-    assert!(drive.app.help_open);
     cell(&mut drive, panel_note(13));
     assert!(!drive.app.help_open);
-    assert_eq!(drive.app.panel.target_menu, Some(panel::Target::Assign));
-    assert_eq!(drive.app.plan, plan);
-    cell(&mut drive, panel_note(13));
-    assert!(drive.app.panel.target_menu.is_none());
     assert_eq!(drive.app.plan, plan);
     cell(&mut drive, panel_note(13));
     assert!(drive.app.plan.is_none());
@@ -491,10 +465,6 @@ fn a_saved_back_binding_closes_the_placement_menu() {
             let mut drive = if can_hold { hold_drive() } else { smc_drive() };
             drive.prepare_chop(sound(), 4);
             drive.tap(KeyCode::Char('p'), M::NONE);
-            drive.bytes(SMC, &[0x99, 36, 100]);
-            drive.bytes(SMC, &[0x89, 36, 0]);
-            drive.frame();
-            let plan = drive.app.plan.clone();
             learn::assign(
                 &mut drive.app.learned,
                 "SMC-PAD",
@@ -508,36 +478,16 @@ fn a_saved_back_binding_closes_the_placement_menu() {
             if !drive.app.panel.visible() {
                 cell(&mut drive, panel_note(3));
             }
-            list_button(&mut drive, false);
-            let line = drive.app.mode_line(Instant::now()).unwrap();
-            if action == "ui.back" {
-                assert!(line.ends_with("P1 back to targets"), "{line}");
-                cell(&mut drive, panel_note(13));
-                assert_eq!(drive.app.plan, plan);
-                assert!(drive.app.panel.target_menu.is_none());
-            } else {
-                assert!(
-                    line.ends_with(if can_hold {
-                        "PAD BANK reopen: targets"
-                    } else {
-                        "Esc back to targets"
-                    }),
-                    "{line}"
-                );
-                assert!(!line.contains("P1 back"), "{line}");
-                if can_hold {
-                    hold(&mut drive, false);
-                    hold(&mut drive, true);
+            cell(&mut drive, panel_note(13));
+            assert!(drive.app.plan.is_none());
+            assert_eq!(
+                drive.app.screen,
+                if action == "ui.back" {
+                    Screen::Chop
                 } else {
-                    drive.tap(KeyCode::Esc, M::NONE);
+                    Screen::Pads
                 }
-                assert_eq!(drive.app.plan, plan);
-                assert!(drive.app.panel.target_menu.is_none());
-                list_button(&mut drive, false);
-                cell(&mut drive, panel_note(13));
-                assert_eq!(drive.app.screen, Screen::Pads);
-                assert!(drive.app.plan.is_none());
-            }
+            );
         }
     }
 }

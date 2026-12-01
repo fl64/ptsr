@@ -73,9 +73,13 @@ impl App {
                 )
             } else {
                 let stop = if smc {
-                    "release RECORD"
+                    self.smc_pad_cell_hint(input::Action::RecordMic(true))
+                        .map_or_else(
+                            || "release RECORD".into(),
+                            |control| format!("{control} stop"),
+                        )
                 } else {
-                    "release the key"
+                    "release the key".into()
                 };
                 format!("● REC MIC 0:{seconds:02} · stop: {stop}")
             });
@@ -84,7 +88,13 @@ impl App {
         if self.screen == input::Screen::Chop
             && let (Some(plan), Some(chop)) = (&self.plan, &self.chop)
         {
-            let controls = if !smc {
+            let controls = if self.panel.to_pads && smc {
+                if self.panel.visible() {
+                    "P4 by hand · P1 cancel"
+                } else {
+                    "PAD BANK + 4 by hand · PAD BANK + 1 cancel"
+                }
+            } else if !smc {
                 if self.panel.target_menu.is_some() {
                     "Esc back to targets"
                 } else {
@@ -124,7 +134,7 @@ impl App {
             Some(format!("{what} · hit a pad · {cancel}"))
         };
         if self.erase_pads || self.pattern_erasing() {
-            let off = if smc { "PAD BANK + 1 off" } else { "Esc off" };
+            let off = self.panel_close_words(smc, "Open panel, P1 erase off");
             return Some(format!("ERASE A1 · hit a pad to erase its hits · {off}"));
         }
         if let Some(line) = self.a1_pass_line(smc) {
@@ -166,13 +176,13 @@ impl App {
                 chop.selected + 1
             ));
         }
-        if self.pattern_view.edit {
-            let close = self.panel_close_words(smc, "Open panel, P1 close");
-            // One P16 cell goes round the hits of a cell (177).
+        if self.pattern_view.edit && self.pattern_panel.is_none() {
+            let close = self.panel_close_words(smc, "Open panel, P1 place off");
+            // P10 selects the next hit at this step.
             let several =
                 self.pattern_view.selected_event.is_some() || self.pattern_view_cell_hits() > 1;
             let choice = if smc && several {
-                " · P16 next hit"
+                " · P10 next hit"
             } else {
                 ""
             };
@@ -192,8 +202,8 @@ impl App {
             };
             return Some(format!("A1 SETUP · {controls} · {close}"));
         }
-        if self.pads.marking {
-            let drop = if smc { "PAD BANK + 1 drop" } else { "Esc drop" };
+        if self.pads.marking || !self.pads.marked.is_empty() {
+            let drop = self.panel_close_words(smc, "Open panel, P1 mark off");
             let marked = self.pads.marked.len();
             return Some(format!("MARK · hit pads · {marked} marked · {drop}"));
         }
@@ -208,15 +218,17 @@ impl App {
         (smc && self.panel.visible()).then(|| "STOP twice · stop all sound".into())
     }
 
-    fn panel_close_words(&self, smc: bool, reveal: &'static str) -> &'static str {
+    fn panel_close_words(&self, smc: bool, reveal: &'static str) -> String {
         if !smc {
-            "Esc close"
-        } else if self.smc_panel_hold_available() {
-            "PAD BANK + 1 close"
+            return "Esc close".into();
+        }
+        let label = self.panel_exit_label();
+        if self.smc_panel_hold_available() {
+            format!("PAD BANK + 1 {label}")
         } else if self.panel.visible() {
-            "P1 close"
+            format!("P1 {label}")
         } else {
-            reveal
+            reveal.into()
         }
     }
 

@@ -22,6 +22,11 @@
 - **THEN** the cell reads «hand cuts»
 - **AND** a press asks before it replaces the cuts
 
+#### Scenario: An amount event waits behind Help or a question
+- **WHEN** an amount event is in the MIDI queue and Help, a question or a placement plan opens before it acts
+- **THEN** the event changes neither the cuts nor the amount
+- **AND** the open view stays unchanged
+
 ## REMOVED Requirements
 
 ### Requirement: Fewer hits acts on Chop

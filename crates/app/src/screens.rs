@@ -116,6 +116,17 @@ enum Mode {
     PitchGateA1,
     PitchGateSource,
     PitchGatePitch,
+    PanelEdit,
+    PanelMarkOn,
+    PanelMarkOff,
+    PanelPlaceOn,
+    PanelPlaceOff,
+    PanelEraseOn,
+    PanelEraseOff,
+    PanelToPadsOn,
+    PanelToPadsOff,
+    PanelManualOn,
+    PanelManualOff,
     PanelMain,
     PanelContext,
     PanelQuestion,
@@ -234,6 +245,17 @@ impl Mode {
         Self::PitchGateA1,
         Self::PitchGateSource,
         Self::PitchGatePitch,
+        Self::PanelEdit,
+        Self::PanelMarkOn,
+        Self::PanelMarkOff,
+        Self::PanelPlaceOn,
+        Self::PanelPlaceOff,
+        Self::PanelEraseOn,
+        Self::PanelEraseOff,
+        Self::PanelToPadsOn,
+        Self::PanelToPadsOff,
+        Self::PanelManualOn,
+        Self::PanelManualOff,
         Self::PanelMain,
         Self::PanelContext,
         Self::PanelQuestion,
@@ -352,6 +374,17 @@ impl Mode {
             Self::PitchGateA1 => "pitch-gate-a1",
             Self::PitchGateSource => "pitch-gate-source",
             Self::PitchGatePitch => "pitch-gate-pitch",
+            Self::PanelEdit => "panel-edit",
+            Self::PanelMarkOn => "panel-mark-on",
+            Self::PanelMarkOff => "panel-mark-off",
+            Self::PanelPlaceOn => "panel-place-on",
+            Self::PanelPlaceOff => "panel-place-off",
+            Self::PanelEraseOn => "panel-erase-on",
+            Self::PanelEraseOff => "panel-erase-off",
+            Self::PanelToPadsOn => "panel-to-pads-on",
+            Self::PanelToPadsOff => "panel-to-pads-off",
+            Self::PanelManualOn => "panel-manual-on",
+            Self::PanelManualOff => "panel-manual-off",
             Self::PanelMain => "panel-main",
             Self::PanelContext => "panel-context",
             Self::PanelQuestion => "panel-question",
@@ -418,6 +451,17 @@ impl Mode {
             | Self::ClipEvent
             | Self::ExitRecovery
             | Self::LongLabels => screen == Screen::Pads,
+            Self::PanelEdit
+            | Self::PanelMarkOn
+            | Self::PanelMarkOff
+            | Self::PanelPlaceOn
+            | Self::PanelPlaceOff
+            | Self::PanelEraseOn
+            | Self::PanelEraseOff => screen == Screen::Pads,
+            Self::PanelToPadsOn
+            | Self::PanelToPadsOff
+            | Self::PanelManualOn
+            | Self::PanelManualOff => screen == Screen::Chop,
             Self::Bounds
             | Self::Assign
             | Self::AssignOrder
@@ -582,6 +626,13 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pattern-actions-step",
                         "pattern-knobs",
                         "pattern-erase-pads",
+                        "panel-edit",
+                        "panel-mark-on",
+                        "panel-mark-off",
+                        "panel-place-on",
+                        "panel-place-off",
+                        "panel-erase-on",
+                        "panel-erase-off",
                         "pitch-gate-off",
                         "pitch-gate-a1",
                         "pitch-gate-source",
@@ -592,6 +643,10 @@ fn validate(cases: &[Case]) -> Result<(), String> {
             }
             Screen::Chop => modes.extend(
                 [
+                    "panel-to-pads-on",
+                    "panel-to-pads-off",
+                    "panel-manual-on",
+                    "panel-manual-off",
                     "edit-bounds",
                     "assign-hand",
                     "assign-order",
@@ -740,7 +795,18 @@ fn fixture(case: Case, now: Instant) -> App {
     app.notices = Notices::new(now);
     if matches!(
         case.mode,
-        Mode::PanelMain
+        Mode::PanelEdit
+            | Mode::PanelMarkOn
+            | Mode::PanelMarkOff
+            | Mode::PanelPlaceOn
+            | Mode::PanelPlaceOff
+            | Mode::PanelEraseOn
+            | Mode::PanelEraseOff
+            | Mode::PanelToPadsOn
+            | Mode::PanelToPadsOff
+            | Mode::PanelManualOn
+            | Mode::PanelManualOff
+            | Mode::PanelMain
             | Mode::PanelContext
             | Mode::PanelQuestion
             | Mode::PanelTargets
@@ -754,6 +820,33 @@ fn fixture(case: Case, now: Instant) -> App {
         fixture_smc_knob_strip(&mut app, now);
     }
     match case.mode {
+        Mode::PanelEdit => {
+            app.panel.reveal("SMC-PAD-Master offline");
+            app.move_panel_page(1);
+        }
+        Mode::PanelMarkOn | Mode::PanelMarkOff => {
+            app.pads.marked.extend([0, 1]);
+            app.pads.marking = true;
+            app.panel.reveal("SMC-PAD-Master offline");
+        }
+        Mode::PanelPlaceOn | Mode::PanelPlaceOff => {
+            add_pattern_step(&mut app, Mode::PatternStepSteps);
+            app.panel.reveal("SMC-PAD-Master offline");
+        }
+        Mode::PanelEraseOn | Mode::PanelEraseOff => {
+            add_pattern_overview(&mut app, Mode::PatternOverviewStraight);
+            app.erase_pads = true;
+            app.panel.reveal("SMC-PAD-Master offline");
+        }
+        Mode::PanelToPadsOn | Mode::PanelToPadsOff | Mode::PanelManualOn | Mode::PanelManualOff => {
+            app.panel.reveal("SMC-PAD-Master offline");
+            app.apply(Action::ChopToPads);
+            if matches!(case.mode, Mode::PanelManualOn | Mode::PanelManualOff) {
+                app.plan = Some(chop::Plan::ByHand(Vec::new()));
+                app.panel.to_pads = false;
+            }
+        }
+
         Mode::PanelMain | Mode::PanelUnavailable | Mode::PanelImageOn | Mode::PanelImageOff => {
             app.panel.press("SMC-PAD-Master offline", 1);
         }
@@ -1417,6 +1510,11 @@ fn render_app_layers(
             | Mode::PatternViewSafety
             | Mode::PatternStepSafety
             | Mode::PanelImageOff
+            | Mode::PanelMarkOff
+            | Mode::PanelPlaceOff
+            | Mode::PanelEraseOff
+            | Mode::PanelToPadsOff
+            | Mode::PanelManualOff
     );
     let help_keys = app.help_page_rows(keymap, kitty, pattern_recording);
     if app.help_open {
@@ -1734,18 +1832,49 @@ fn check_frame(case: Case, buffer: &Buffer) {
         ),
     }
     match case.mode {
+        Mode::PanelEdit => {
+            require("[Edit]");
+            require("tone");
+        }
+        Mode::PanelMarkOn | Mode::PanelMarkOff => {
+            require("mark off");
+            require("PAD BANK");
+            require("kick");
+            require("snare");
+        }
+        Mode::PanelPlaceOn | Mode::PanelPlaceOff => {
+            require("place off");
+            require("PAD BANK");
+            require("step");
+        }
+        Mode::PanelEraseOn | Mode::PanelEraseOff => {
+            require("erase off");
+            require("PAD BANK");
+            require("kick");
+        }
+        Mode::PanelToPadsOn | Mode::PanelToPadsOff => {
+            require("TO PADS");
+            require("by hand");
+            require("cancel");
+        }
+        Mode::PanelManualOn | Mode::PanelManualOff => {
+            require("TO PADS");
+            require("apply");
+            require("cancel");
+        }
+
         Mode::PanelMain | Mode::PanelImageOn | Mode::PanelImageOff => {
             require("‹ Screens  [");
-            require("close");
+            require("screens");
             require("redo");
         }
         Mode::PatternActions => {
-            require("[Record]");
-            require("count-in");
+            require("[Pattern]");
+            require("metro");
         }
         Mode::PatternActionsStep => {
             require("[STEP");
-            require("/ sounds");
+            require("place off");
         }
         Mode::PatternKnobs => {
             require("F5 PATTERN");
@@ -1759,13 +1888,13 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("redo");
         }
         Mode::PanelTargets => {
-            require("hit a pad");
+            require("pads 1-4: playing layer");
             require("cancel");
             if case.screen == Screen::Chop {
                 require("redo");
                 require("apply");
             } else {
-                require("menu");
+                require("redo");
             }
         }
         Mode::PanelQuestion => {
@@ -4485,12 +4614,15 @@ L="none"
         let (_, open) = render_app(case, &keymap, make(), now);
         let shown = text(&open);
         assert!(
-            shown.contains("F5 PATTERN") && shown.contains("[Record]"),
+            shown.contains("F5 PATTERN") && shown.contains("[Pattern]"),
             "{shown}"
         );
         assert!(!shown.contains("BANKS · pads"), "{shown}");
         assert_eq!(open[(79, 3)].symbol(), "┐", "{shown}");
-        assert!(shown.contains("clear") && shown.contains("tap"), "{shown}");
+        assert!(
+            shown.contains("clear") && shown.contains("metro"),
+            "{shown}"
+        );
 
         let mut picker = make();
         picker.project_picker = Some(ProjectPicker {
@@ -4622,25 +4754,28 @@ L="none"
                         "[Screens]".to_string()
                     } else {
                         let name = match screen {
-                            Screen::Pads => "Play",
+                            Screen::Pads => "Pad",
                             Screen::Files => "FILES",
-                            Screen::Chop => "Sample",
+                            Screen::Chop => "Chop",
                             Screen::Fx => "FX",
                             Screen::Settings => "SETTINGS",
                         };
                         format!("[{name}]")
                     };
                     assert!(text.contains(&shown), "{screen:?} {size:?} {page}: {shown}");
-                    for label in ["close", "undo", "redo"] {
+                    for label in ["undo", "redo"] {
                         assert!(text.contains(label), "{screen:?} {size:?} {page}: {label}");
+                    }
+                    if page == 1 {
+                        assert!(text.contains("screens"), "{text}");
                     }
                     let first = match (page, screen) {
                         (0, _) => "files",
                         (1, Screen::Pads) => "pitch",
                         (1, Screen::Files) => "take",
                         (1, Screen::Chop) => "cut",
-                        (1, Screen::Settings) => "selected",
-                        _ => "close",
+                        (1, Screen::Settings) => "choose",
+                        _ => "slot",
                     };
                     assert!(text.contains(first), "{screen:?} {size:?} {page}: {first}");
                 }
@@ -5022,8 +5157,7 @@ L="none"
                 mode: Mode::PanelMain,
                 size,
             };
-            let mut app = fixture(case, now);
-            app.move_panel_page(2);
+            let app = fixture(case, now);
             let rows = drawn_rows(case, app, now);
             let all = rows.join("\n");
             assert!(
@@ -5078,7 +5212,7 @@ L="none"
                 .map(|row| row.iter().map(|cell| cell.symbol()).collect())
                 .collect();
             let all = text.join("\n");
-            assert!(all.contains("[Slice]"), "{all}");
+            assert!(all.contains("[Chop]"), "{all}");
             // each two-word label: the first word, and the second word right under it
             for (first, second) in [("join", "left"), ("join", "right")] {
                 let found = text.windows(2).any(|pair| {

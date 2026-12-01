@@ -40,6 +40,10 @@ Task 1 writes the deltas for these requirements. Stop and ask the owner only whe
 - `midi-learn`: "The Setup choose cell changes no binding" (the cell is `choose` on the `settings` screen cell route).
 - `recording`: the requirements that name the `record output` cell.
 
+The first `auto cut` uses By hits at -6 dB, as H does. Equal starts at 2 parts.
+Knob 7 starts from the unset hit threshold and uses the existing 6 dB hit steps.
+One Undo restores the cuts and method before a continuous knob turn.
+
 ## Open questions
 
 Questions 1 to 10 record defaults or resolved choices.
@@ -49,7 +53,7 @@ Questions 1 to 10 record defaults or resolved choices.
 3. `tap tempo` has no cell. Default: knob 4 sets the tempo, and Alt+B stays.
 4. Bar moves have no cell. Default: LEFT and RIGHT with the panel closed, as now.
 5. Resolved on 2026-11-30: placement by hand uses P4 `by hand` in `to pads`. A keyboard-only route contradicts the controller goal.
-6. The work mode view needs four pad lines, one caption line and four cell rows in the pad-grid area at 80×26. Default: one line for each pad row and one line for each cell row at that size. If the catalogue shows that this does not fit, stop and give the owner two or three options.
+6. The work mode view uses four pad lines, one caption line and four cell rows at 80×26. Each cell row has two text lines for its label and state. The offline drawing test fits these 13 lines in the grid area. Check the same view in the catalogue.
 7. The recovery entry uses P4 on an idle work screen, but P4 shows no label there. Default: keep the route unchanged.
 8. P1 `screens` and LEFT give the same result on the first action page. Default: keep both. P1 is the short route from the Edit page.
 9. A keyboard map that mirrors the panel (the right 4×4 key block as the 16 cells) is a separate change. This change keeps all keys.
@@ -81,9 +85,10 @@ Marks do not give normalization a new target scope.
 | A To pads question is declined | Keep every pad and end the one-hit operation | Support now | Raw MIDI P1 and unchanged target snapshots |
 | A manual plan has no target | Dim Apply and retain the plan after a refusal | Support now | P4 with no target at both sizes |
 | A work mode ends after edits | Keep edits and drop only the mode or marks | Support now | P1, mode cell and undo tests |
-| A work mode shares the grid with a long label at 80x26 | Show all pads, cells, states and the exit | Need catalogue evidence | Offline frame and image checks |
+| A work mode shares the grid with a long label at 80x26 | Show all pads, cells, states and the exit | Verified offline | 558 catalogue frames, 22 new frames at both sizes, visual check of work modes |
 | Saved cells override factory labels | Keep the logical action, correct label and refusal | Preserve | Learned-map routing tests |
 | A preview runs while Cut here acts | Cut at the stationary cursor and keep preview running | Preserve | Existing cursor regression tests |
 | Cursor step must remain available from the controller | Put cursor step on P9 and retain next slice on P10 | Support now | Raw MIDI through the real profile |
+| A queued absolute amount event reaches Help, a question or a placement plan | Keep the cuts, amount and open view | Verified offline | Raw X-Session CC through the saved amount role, with a control run for each method |
 
 Physical pad timing and listening remain owner checks. They are not inferred from offline tests.

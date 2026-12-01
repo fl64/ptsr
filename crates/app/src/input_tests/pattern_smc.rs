@@ -55,48 +55,34 @@ fn labels(drive: &mut Drive) -> [Option<String>; 16] {
     snapshot.labels
 }
 
+/// Scenario "The Pattern page shows its cells"
+/// Scenario "Pattern settings have no cell"
 /// Scenario "Pattern actions view shows its cells" (command-panel).
 #[test]
 fn pattern_actions_view_shows_its_cells() {
     let mut drive = two_rows();
-    let record = labels(&mut drive);
-    hold(&mut drive, true);
-    list_button(&mut drive, true);
-    let steps = drive.app.panel_snapshot().unwrap().labels;
-    let record_labels = [
-        "",
-        "",
-        "",
-        "clear pat.",
-        "tap tempo",
+    let page = labels(&mut drive);
+    let expected = [
         "metro",
         "",
         "",
-        "record",
+        "",
+        "pads are",
+        "next hit",
+        "empty rows",
+        "",
+        "place hits",
         "erase hits",
         "",
-        "",
+        "clear pattern",
     ];
-    let step_labels = [
-        "",
-        "",
-        "",
-        "next hit",
-        "grid -",
-        "grid +",
-        "rows",
-        "",
-        "step edit",
-        "steps / sounds",
-        "",
-        "",
-    ];
-    for (page, expected) in [(&record, record_labels), (&steps, step_labels)] {
-        for (actual, expected) in page.iter().zip(expected) {
-            assert_eq!(actual.as_deref().unwrap_or(""), expected);
-        }
+    for (actual, expected) in page.iter().zip(expected) {
+        assert_eq!(actual.as_deref().unwrap_or(""), expected);
     }
-    assert_eq!(record[12..], steps[12..]);
+    hold(&mut drive, true);
+    list_button(&mut drive, true);
+    assert_eq!(drive.app.panel_snapshot().unwrap().page, 1);
+    assert_eq!(drive.app.panel_snapshot().unwrap().labels, page);
 }
 
 /// Scenario "Setup has no pattern cell" (command-panel).
@@ -270,7 +256,7 @@ fn keyboard_setup_keeps_the_controller_step_and_row_roles() {
 fn knob_2_selects_the_row_in_step_edit() {
     let mut drive = two_rows();
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Pattern, "step edit");
+    labelled_press(&mut drive, panel::View::Pattern, "place hits");
     hold(&mut drive, false);
     assert!(drive.app.pattern_view.edit);
     let cursor = drive.app.pattern_view.cursor_cell;
@@ -385,7 +371,7 @@ fn knob_strip_names_the_pattern_roles_in_plain_words() {
         ]
     );
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Pattern, "step edit");
+    labelled_press(&mut drive, panel::View::Pattern, "place hits");
     hold(&mut drive, false);
     assert_eq!(roles(&drive)[0], "step");
     assert!(roles(&drive).iter().all(|role| *role != "STEP"));
@@ -461,7 +447,7 @@ fn device_pad(drive: &mut Drive, number: u8, velocity: u8) -> Frame {
 #[test]
 fn steps_and_sounds_waits_for_step_edit() {
     let mut drive = two_rows();
-    let slot = slot_of(panel::View::Pattern, "steps / sounds");
+    let slot = slot_of(panel::View::Pattern, "pads are");
     let index = usize::from(slot - 1);
     hold(&mut drive, true);
     list_button(&mut drive, true);
@@ -471,13 +457,13 @@ fn steps_and_sounds_waits_for_step_edit() {
     hold(&mut drive, false);
     assert_eq!(drive.app.pattern_view.pads_steps, steps);
     assert!(
-        drive.last_notice().text.contains("Step Edit"),
+        drive.last_notice().text.contains("place hits"),
         "{}",
         drive.last_notice().text
     );
     hold(&mut drive, true);
     list_button(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Pattern, "step edit");
+    labelled_press(&mut drive, panel::View::Pattern, "place hits");
     assert!(drive.app.pattern_view.edit);
     assert!(!drive.app.panel_snapshot().unwrap().dim[index]);
     cell(&mut drive, panel_note(slot));
@@ -488,8 +474,63 @@ fn steps_and_sounds_waits_for_step_edit() {
 }
 
 /// Scenario "Six pattern routes take the counted presses" (controller-reach).
+/// This test restores five MIDI drives and records two passes, so it uses the slow group.
 #[test]
 fn six_pattern_routes_take_the_counted_presses() {
+    // Record a pass through each real input route. Pad hits do not count as commands.
+    for controller in [false, true] {
+        let mut drive = two_rows();
+        let mut commands = 0;
+        let record = |drive: &mut Drive, commands: &mut usize| {
+            *commands += 1;
+            if controller {
+                smc_button(drive, 29)
+            } else {
+                drive.tap(KeyCode::Char('r'), M::CONTROL)
+            }
+        };
+        let start = record(&mut drive, &mut commands);
+        assert!(
+            start
+                .commands()
+                .iter()
+                .any(|command| matches!(command, Command::PatternRecordStart { .. }))
+        );
+        for _ in 0..512 {
+            drive.app.flush_audio();
+            drive.render_blocks(8);
+            drive.frame();
+            if drive
+                .app
+                .pattern_record_state()
+                .is_some_and(|s| s.phase == engine::capture::Phase::Recording)
+            {
+                break;
+            }
+        }
+        assert!(
+            drive
+                .app
+                .pattern_record_state()
+                .is_some_and(|s| s.phase == engine::capture::Phase::Recording)
+        );
+        if controller {
+            device_pad(&mut drive, 13, 100);
+        } else {
+            drive.tap(KeyCode::Char('1'), M::NONE);
+        }
+        drive.render_blocks(2);
+        record(&mut drive, &mut commands);
+        settle(&mut drive);
+        assert_eq!(commands, 2, "record a beat, controller {controller}");
+        assert!(
+            drive
+                .app
+                .pattern_record_state()
+                .is_none_or(|s| s.phase != engine::capture::Phase::Recording)
+        );
+    }
+
     // The route starts with a snare hit and no kick hit.
     let start = |mut drive: Drive| {
         drive.app.pads.pattern.as_mut().unwrap().hits = vec![[960, 1, 100, 0]];
@@ -578,7 +619,7 @@ fn six_pattern_routes_take_the_counted_presses() {
     let step_cell = |drive: &mut Drive, presses: &mut u32| {
         *presses += 2;
         hold(drive, true);
-        labelled_press(drive, panel::View::Pattern, "step edit");
+        labelled_press(drive, panel::View::Pattern, "place hits");
         hold(drive, false);
     };
     let back = |drive: &mut Drive, presses: &mut u32| {
@@ -597,19 +638,40 @@ fn six_pattern_routes_take_the_counted_presses() {
     assert_eq!(kick(&smc), 4);
     assert!(!smc.app.pattern_view.edit);
     presses = 0;
+    device_pad(&mut smc, 14, 100);
+    let before = snare(&smc);
+    step_cell(&mut smc, &mut presses);
+    device_pad(&mut smc, 10, 40);
+    back(&mut smc, &mut presses);
+    assert_eq!(presses, 4, "add a ghost snare");
+    assert_eq!(snare(&smc), before + 1);
+    assert!(
+        smc.app
+            .pads
+            .pattern
+            .as_ref()
+            .unwrap()
+            .hits
+            .iter()
+            .any(|hit| hit[1] == 1 && hit[2] == 40)
+    );
+    presses = 0;
+    step_cell(&mut smc, &mut presses);
+    device_pad(&mut smc, 10, 100);
+    back(&mut smc, &mut presses);
+    assert_eq!(presses, 4, "delete a hit");
+    assert_eq!(snare(&smc), before);
+
+    presses = 0;
     let bars = smc.app.pads.pattern.as_ref().unwrap().bars;
     turn(&mut smc, 32, 65);
     assert_eq!(presses, 0, "change the length");
     assert_eq!(smc.app.pads.pattern.as_ref().unwrap().bars, bars + 1);
     presses = 0;
-    hold(&mut smc, true);
-    presses += 1;
-    for _ in 0..2 {
-        labelled_press(&mut smc, panel::View::Pattern, "tap tempo");
-        presses += 1;
-    }
-    hold(&mut smc, false);
-    assert_eq!(presses, 3, "tap the tempo");
+    let tempo = smc.app.transport.bpm;
+    turn(&mut smc, 33, 65);
+    assert_eq!(presses, 0, "set the tempo with knob 4");
+    assert!(smc.app.transport.bpm > tempo);
 }
 
 /// Scenario "Pattern help follows the last input device" (screen-help).
@@ -617,7 +679,7 @@ fn six_pattern_routes_take_the_counted_presses() {
 fn pattern_help_follows_the_last_input_device() {
     let mut drive = two_rows();
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Pattern, "step edit");
+    labelled_press(&mut drive, panel::View::Pattern, "place hits");
     hold(&mut drive, false);
     turn(&mut drive, 31, 65);
     let shown = |drive: &Drive| {
@@ -635,10 +697,7 @@ fn pattern_help_follows_the_last_input_device() {
             .join(" | ")
     };
     let smc = shown(&drive);
-    assert!(
-        smc.contains("steps / sounds") && smc.contains("E2 row"),
-        "{smc}"
-    );
+    assert!(smc.contains("pads are") && smc.contains("E2 row"), "{smc}");
     assert!(!smc.contains("Enter") && !smc.contains("Tab"), "{smc}");
     drive.tap(KeyCode::Tab, M::NONE);
     let keys = shown(&drive);

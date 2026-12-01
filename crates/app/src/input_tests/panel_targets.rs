@@ -17,10 +17,7 @@ fn target(drive: &Drive, name: &str) {
     assert!(panel.view.starts_with(name), "{}", panel.view);
     assert_eq!(panel.labels[12].as_deref(), Some("cancel"));
     assert_eq!(panel.labels[13].as_deref(), Some("undo"));
-    assert_eq!(
-        panel.labels[14].as_deref(),
-        Some(if name == "TO PADS" { "redo" } else { "menu" })
-    );
+    assert_eq!(panel.labels[14].as_deref(), Some("redo"));
 }
 
 /// A first-layer hit on the device pad printed `number` (1 bottom left, 16 top right).
@@ -130,13 +127,14 @@ fn all_sixteen_pads_take_an_item_in_hand() {
     assert!(drive.last_notice().text.starts_with("swapped"));
 }
 
+/// Scenario "A keyboard plan keeps apply on pad 4".
 /// Scenario "Assign places slices on the playing layer and applies on a hold" (command-panel).
 #[test]
 fn assign_places_slices_on_the_playing_layer_and_applies_on_a_hold() {
     let source = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, source.clone());
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Chop, "by hand");
+    drive.tap(KeyCode::Char('p'), M::NONE);
     target(&drive, "ASSIGN");
     assert_eq!(
         drive.app.panel_snapshot().unwrap().labels[15].as_deref(),
@@ -157,7 +155,7 @@ fn assign_places_slices_on_the_playing_layer_and_applies_on_a_hold() {
 
     let mut cancel = reach_drive_from(hold_drive(), panel::View::Chop, source);
     hold(&mut cancel, true);
-    labelled_press(&mut cancel, panel::View::Chop, "by hand");
+    cancel.tap(KeyCode::Char('p'), M::NONE);
     hold(&mut cancel, false);
     hit(&mut cancel, 1);
     hold(&mut cancel, true);
@@ -171,7 +169,7 @@ fn assign_places_slices_on_the_playing_layer_and_applies_on_a_hold() {
 #[test]
 fn a_hold_in_target_mode_shows_only_the_mode_commands() {
     let source = Arc::new(Sample::mono(vec![0.2; 4_800]));
-    let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, source);
+    let mut drive = reach_drive_from(hold_drive(), panel::View::Pads, source.clone());
     hold(&mut drive, true);
     labelled_press(&mut drive, panel::View::Pads, "copy pad");
     let panel = drive.app.panel_snapshot().unwrap();
@@ -179,19 +177,19 @@ fn a_hold_in_target_mode_shows_only_the_mode_commands() {
         let want = match index {
             12 => Some("cancel"),
             13 => Some("undo"),
-            14 => Some("menu"),
+            14 => Some("redo"),
             _ => None,
         };
         assert_eq!(label.as_deref(), want, "cell {}", index + 1);
     }
-    let before = drive.seen();
-    cell(&mut drive, panel_note(1));
-    assert_eq!(drive.seen(), before, "a dim cell does nothing");
-    hold(&mut drive, false);
-    assert!(
-        drive.app.copy_in_hand.is_some(),
-        "a release keeps the item in hand"
-    );
+    assert!(panel.pad_rows.is_some());
+    check_silent(&cell(&mut drive, panel_note(2)));
+    assert!(Arc::ptr_eq(
+        drive.app.pads.sound[1].as_ref().unwrap(),
+        &source
+    ));
+    assert!(drive.app.copy_in_hand.is_none());
+    assert!(!drive.app.panel_snapshot().unwrap().target);
 }
 
 /// Scenario "Target pads keep their connection and release" (command-panel).
@@ -231,7 +229,7 @@ fn assign_apply_names_the_pads() {
     let source = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, source);
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Chop, "by hand");
+    manual_plan(&mut drive);
     hold(&mut drive, false);
     for number in [5, 6, 9] {
         hit(&mut drive, number);
@@ -251,16 +249,13 @@ fn left_and_right_change_the_assign_bank() {
     let source = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, source);
     hold(&mut drive, true);
-    labelled_press(&mut drive, panel::View::Chop, "by hand");
+    labelled_press(&mut drive, panel::View::Chop, "to pads");
     hold(&mut drive, false);
     assert_eq!(drive.app.pads.bank, 0);
     list_button(&mut drive, true);
     assert_eq!(drive.app.pads.bank, 1);
     hit(&mut drive, 1);
-    assert!(drive.app.plan.is_some());
-    hold(&mut drive, true);
-    cell(&mut drive, panel_note(16));
-    hold(&mut drive, false);
+    assert!(drive.app.plan.is_none());
     assert!(
         drive.app.pads.link[16 + abs(1)].is_some(),
         "the slice lies on bank 2"
@@ -293,9 +288,9 @@ fn assign_works_for_any_chop_size_bank_occupancy_and_order() {
                 list_button(&mut drive, false);
                 list_button(&mut drive, false);
                 hold(&mut drive, true);
-                labelled_press(&mut drive, panel::View::Chop, "by hand");
-                if in_order {
-                    cell(&mut drive, panel_note(2)); // Order.
+                labelled_press(&mut drive, panel::View::Chop, "to pads");
+                if !in_order {
+                    cell(&mut drive, panel_note(16));
                 }
                 hold(&mut drive, false);
                 if drive.app.plan.is_none() {
@@ -321,7 +316,9 @@ fn assign_works_for_any_chop_size_bank_occupancy_and_order() {
                     failures.push(format!("{case}: keyboard words: {line}"));
                 }
                 hold(&mut drive, true);
-                cell(&mut drive, panel_note(16));
+                if !in_order || drive.app.ask.is_some() {
+                    cell(&mut drive, panel_note(16));
+                }
                 hold(&mut drive, false);
                 if drive.app.ask.is_some() {
                     hit(&mut drive, 4); // Device pad 4 answers yes.

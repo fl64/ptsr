@@ -618,7 +618,7 @@ fn chop_help_identifies_the_slice_and_region_knobs() {
         drive.frame();
         drive.prepare_chop(Arc::new(Sample::mono(vec![0.25; 48_000])), 4);
         drive.app.resize_help(size.0, size.1);
-        // Hold PAD BANK, LEFT to the screens view, Help (cell 8).
+        // Hold PAD BANK, LEFT to the screens view, Help (device pad 6).
         drive
             .midi()
             .recorded_pad_bank(SMC, std::time::Instant::now(), true);
@@ -626,8 +626,8 @@ fn chop_help_identifies_the_slice_and_region_knobs() {
         drive.bytes(SMC, &[0xB0, 25, 127]);
         drive.bytes(SMC, &[0xB0, 25, 0]);
         drive.frame();
-        drive.bytes(SMC, &[0x99, 61, 100]);
-        drive.bytes(SMC, &[0x89, 61, 0]);
+        drive.bytes(SMC, &[0x99, 57, 100]);
+        drive.bytes(SMC, &[0x89, 57, 0]);
         drive.frame();
         assert_eq!(drive.app.help_overlay.page, Page::Controller);
         assert_eq!(current(&mut drive), "SMC-PAD");
