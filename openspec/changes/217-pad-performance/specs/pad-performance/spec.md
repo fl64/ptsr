@@ -79,8 +79,7 @@ Disconnect, stop, Panic and replacement SHALL clear affected holds safely.
 Shift+N and device pad 7 of Pad and Pattern SHALL toggle Roll.
 Within Roll, bank 1 knob 7 SHALL select the rate. Left/Right or J/L SHALL select the rate on the keyboard.
 Other knobs and keys SHALL keep their ordinary roles.
-The title SHALL show `ROLL`, the rate and the held pad names. The pad grid SHALL keep its ordinary size and look.
-A held pad SHALL light as an ordinary hit while it is held. Its light SHALL end at the release.
+The title SHALL show `ROLL`, the rate and the held pad names.
 P1 SHALL read `roll off`. Exit SHALL restore the ordinary roles.
 
 #### Scenario: Enter adjust and leave the roll
@@ -89,10 +88,6 @@ P1 SHALL read `roll off`. Exit SHALL restore the ordinary roles.
 - **AND** it shows the playing-layer route
 - **AND** exit ends the roll without stopping A1
 
-#### Scenario: A released pad goes dark
-- **WHEN** the owner holds three pads in Roll and releases them
-- **THEN** each held pad lights while held
-- **AND** no pad stays lit after its release
 
 #### Scenario: Saved owner roles survive the roll
 - **WHEN** an owner with saved bindings enters and leaves Roll
@@ -101,6 +96,17 @@ P1 SHALL read `roll off`. Exit SHALL restore the ordinary roles.
 #### Scenario: Overlays keep the release
 - **WHEN** Help or a question opens over held pads
 - **THEN** releases end the relevant rolls without closing or answering the overlay
+
+### Requirement: Roll looks like the other pad modes
+
+The pad grid SHALL keep its ordinary size and look.
+While Roll is active, every pad frame SHALL use the pad-mode color, as in the other pad modes.
+A held pad SHALL show the white hit flash while it is held, not the marked fill. Its light SHALL end at the release.
+
+#### Scenario: A released pad goes dark
+- **WHEN** the owner holds three pads in Roll and releases them
+- **THEN** each held pad shows the white hit flash while held and every pad frame is yellow
+- **AND** no pad stays lit or marked after its release
 
 ### Requirement: Missing keyboard releases have a visible limit
 

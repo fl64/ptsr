@@ -49,9 +49,13 @@ These value keys lose their value and time-step roles only during Roll.
 The internal action names stay `repeat.*`, so saved Learn assignments keep working.
 
 The title shows `ROLL`, the rate and the held pad names, or `hold pads`.
-The pad grid keeps its ordinary size and look. A held pad lights as an ordinary hit while it is held.
+The pad grid keeps its ordinary size and look. Roll is a pad mode: every pad frame is yellow, as in mark and copy.
+A held pad shows the white hit flash while it is held. Yellow fill stays reserved for marked pads.
 Its light ends at the release. A pad must not stay lit after its release.
-The panel caption shows `ROLL`, the rate and the PAD BANK route, without numbers in percent.
+The owner selected on 2026-12-01 to follow `docs/ui/STYLE.md` and `docs/plans/VISUAL.md` here.
+In every work mode, the open panel keeps the framed cells of its page. The text layout of change 216 is removed.
+The owner asked for this in the same PR. Mark, place and erase change with Roll.
+With the open panel, the help line shows `ROLL`, the rate and the PAD BANK route, without numbers in percent.
 Keep the bank, pattern position and transport status visible.
 Mark, Place, Erase and pad editing keep their own exits before Roll entry.
 

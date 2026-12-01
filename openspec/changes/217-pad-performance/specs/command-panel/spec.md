@@ -81,13 +81,31 @@ The Pattern screen SHALL have one action page with the Pattern row of the shippe
 ### Requirement: Roll keeps its targets and way out visible
 
 Roll SHALL use P7 on the Pad and Pattern pages and SHALL show its on state.
-The open panel SHALL keep the bank and held-pad marks above its cells.
-Its caption SHALL show `ROLL`, the rate and the PAD BANK route to play, without numbers in percent.
 P1 SHALL read `roll off` and end the mode. Questions and Help SHALL keep their higher exit priority.
+With the open panel, the SMC-PAD help line SHALL show `ROLL`, the rate and the PAD BANK route to play, without numbers in percent.
 Output recording SHALL remain available on the Pad page during Roll.
 RECORD SHALL start an A1 pass during Roll.
 
 #### Scenario: The Roll panel keeps the live gesture visible
 - **WHEN** the owner enters Roll and holds two playing pads at 80x26 and 120x40
-- **THEN** P7 shows roll on, P1 shows roll off and the bank shows the held pads
+- **THEN** P7 shows roll on, P1 shows roll off and the help line names PAD BANK to play
 - **AND** leaving the mode ends the gesture, preserves the original sounds and keeps A1 playing
+
+### Requirement: Work modes keep the panel cells
+
+In a work mode, the open panel SHALL draw the framed cells of its action page, as outside the mode.
+The work mode rules for white, grey and active cells SHALL apply to these cells.
+The pad grid SHALL show the marks, steps or held pads when the panel closes.
+The owner selected this on 2026-12-01: a text layout with a short pad strip broke the common look.
+
+#### Scenario: A work mode keeps the panel cells
+- **WHEN** mark mode is on with two marked pads and the panel is open at 80x26 and at 120x40
+- **THEN** the panel shows the framed cells with `mark pads`, `clear 2 pads` and `mark off`
+- **AND** no text strip of pad names replaces the cells
+
+## REMOVED Requirements
+
+### Requirement: The pads stay in view during a work mode
+
+**Reason**: The owner rejected the text layout on 2026-12-01. It did not use the framed cells of the other panel pages, and its pad strip was too small to read.
+**Migration**: The panel keeps its framed cells in a work mode. The pad grid shows the marks, steps and held pads when the panel closes.

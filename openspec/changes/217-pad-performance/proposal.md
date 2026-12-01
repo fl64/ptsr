@@ -14,6 +14,8 @@ The owner selected a Roll mode with one control.
 - Offer the rates 1/8, 1/16, 1/32, 1/16T and 1/32T on knob 7 and on Left/Right.
 - Keep the rate between holds until mode exit.
 - Show `ROLL`, the rate and the held pads in the title. Keep the pad grid at its ordinary size and look.
+- Draw every pad frame yellow during Roll. A held pad shows the white hit flash.
+- In every work mode (mark, place, erase and Roll), keep the framed panel cells instead of the text layout of change 216.
 - End each hold independently and preserve the original pad settings and sample data.
 - Record each roll hit as an ordinary A1 hit during a recording pass. Output recording also captures the sound.
 - Supply offline WAV examples with timing and click checks.
@@ -28,7 +30,7 @@ The owner selected a Roll mode with one control.
 
 - `controller-reach`: Roll entry, the knob 7 role, exit and recorded input routes.
 - `screen-help`: Roll instructions for the last input device.
-- `command-panel`: The Roll cell and work-mode exit.
+- `command-panel`: The Roll cell, work-mode exit and framed cells in every work mode.
 
 ## Owner Checks
 
