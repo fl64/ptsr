@@ -1334,7 +1334,8 @@ impl App {
                 || mode.copy_in_hand
                 || mode.swap_in_hand
                 || mode.screen_learn
-                || mode.midi_learn,
+                || mode.midi_learn
+                || mode.repeat,
             ..Default::default()
         };
         if mode.screen_learn {
@@ -1891,14 +1892,10 @@ impl App {
         v.feedback = self.pad_feedback();
         self.erase_pad_marks(&mut v, recording);
         if self.performance_active() {
+            // A held roll shows the hit flash. Yellow fill stays for marked pads (STYLE.md).
             let held = self.performance_snapshot();
             for (index, pad) in v.pads.iter_mut().enumerate() {
-                let active = held.contains(self.pads.bank * PADS_PER_BANK + index);
-                pad.marked = active;
-                pad.flash |= active;
-                if active {
-                    pad.note = Some(format!("held · {}", held.settings.method.label()));
-                }
+                pad.flash |= held.contains(self.pads.bank * PADS_PER_BANK + index);
             }
         }
         if let Some(audio) = &self.audio {

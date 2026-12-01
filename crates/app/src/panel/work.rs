@@ -110,51 +110,26 @@ impl App {
         );
     }
 
-    pub(crate) fn panel_pad_rows(&self, work_mode: bool) -> tui::pads::PadRows {
+    /// The target pads of a placement, shown in place of the empty panel cells.
+    pub(crate) fn panel_pad_rows(&self) -> tui::pads::PadRows {
         let feedback = self.pad_feedback();
-        let steps = (self.pattern_view.edit && self.pattern_view.pads_steps)
-            .then(|| self.step_model().ok())
-            .flatten();
-        let first = self.pattern_view.cursor_cell / PADS_PER_BANK * PADS_PER_BANK;
         tui::pads::PadRows {
-            bank: self.pads.bank,
-            work_mode,
-            caption: if self.performance_active() {
-                self.performance_panel_caption()
-            } else if self.screen == Screen::Pads && !self.pattern_view.overview {
-                format!("PAD BANK: pads · {}", self.pads.page().0)
-            } else {
-                "PAD BANK: pads".into()
-            },
             cells: std::array::from_fn(|index| {
                 let abs = self.pads.bank * PADS_PER_BANK + index;
-                if let Some(model) = &steps {
-                    let cell = first + index;
-                    let hits = model.events_in_cell(self.pads.selected_abs(), cell).len();
-                    return tui::pads::PadCell {
-                        name: format!("step {} {}", cell + 1, if hits == 0 { "·" } else { "●" }),
-                        marked: hits > 0,
-                        selected: cell == self.pattern_view.cursor_cell,
-                        corner: None,
-                    };
-                }
                 tui::pads::PadCell {
                     name: if self.pads.file[abs].is_some() {
                         pad_name(&self.pads, abs)
                     } else {
                         "—".into()
                     },
-                    marked: self.pads.marked.contains(&abs)
-                        || (self.performance_active() && self.performance_snapshot().contains(abs)),
-                    selected: index == self.pads.selected,
                     corner: feedback.corners[index].or_else(|| {
-                        (!work_mode && self.plan.is_some()).then_some(
-                            if self.pads.file[abs].is_some() {
+                        self.plan
+                            .is_some()
+                            .then_some(if self.pads.file[abs].is_some() {
                                 tui::PadCorner::Replace
                             } else {
                                 tui::PadCorner::Available
-                            },
-                        )
+                            })
                     }),
                 }
             }),

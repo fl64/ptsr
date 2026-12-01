@@ -217,6 +217,15 @@ fn released_roll_pads_go_dark() {
         for pad in 0..3 {
             assert!(drive.app.pads.held[pad], "pad {pad} lights while held");
         }
+        let app = &mut drive.app;
+        let view = pads_view(&mut app.pads, None, None, Vec::new(), None, app.rate);
+        let view = app.mark_pads(view);
+        for pad in &view.pads[..3] {
+            assert!(
+                pad.flash && !pad.marked,
+                "white hit flash, not the marked fill"
+            );
+        }
         for (index, key) in keys.into_iter().enumerate() {
             if controller {
                 drive.bytes(SMC, &[0x89, 48 + index as u8, 0]);
@@ -236,6 +245,7 @@ fn released_roll_pads_go_dark() {
         let view = pads_view(&mut app.pads, None, None, Vec::new(), None, app.rate);
         let view = app.mark_pads(view);
         assert!(view.pads.iter().all(|pad| !pad.flash && !pad.marked));
+        assert!(view.feedback.outline, "every pad frame is yellow in Roll");
     }
 }
 
@@ -261,8 +271,10 @@ fn roll_cell_and_p1_keep_both_screens_and_the_running_clock() {
         assert_eq!(panel.labels[10].as_deref(), Some("roll"));
         assert_eq!(panel.states[10].as_deref(), Some("on"));
         assert_eq!(panel.labels[12].as_deref(), Some("roll off"));
-        let caption = &panel.pad_rows.as_ref().unwrap().caption;
-        assert_eq!(caption, "ROLL 1/16 · PAD BANK: pads");
+        assert!(panel.pad_rows.is_none(), "Roll keeps the framed cells");
+        let rows = mode_lines::strip_rows(&mut drive, 120, 40).join("\n");
+        assert!(rows.contains("ROLL 1/16"), "{rows}");
+        assert!(rows.contains("PAD BANK"), "{rows}");
         hold(&mut drive, false);
         drive.tap(KeyCode::F(1), M::NONE);
         assert_eq!(exit_by_hold(&mut drive).as_deref(), Some("close"));

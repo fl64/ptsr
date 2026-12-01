@@ -1876,21 +1876,19 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("[Edit]");
             require("tone");
         }
+        // A work mode keeps the framed cells. P1 wraps its exit label by words.
+        // The keyboard needs no PAD BANK route; the SMC-PAD line has it (layout_216).
         Mode::PanelMarkOn | Mode::PanelMarkOff => {
-            require("mark off");
-            require("PAD BANK");
-            require("kick");
-            require("snare");
+            require("mark");
+            require("┌1─");
         }
         Mode::PanelPlaceOn | Mode::PanelPlaceOff => {
-            require("place off");
-            require("PAD BANK");
-            require("step");
+            require("place");
+            require("┌1─");
         }
         Mode::PanelEraseOn | Mode::PanelEraseOff => {
-            require("erase off");
-            require("PAD BANK");
-            require("kick");
+            require("erase");
+            require("┌1─");
         }
         Mode::PanelToPadsOn | Mode::PanelToPadsOff => {
             require("TO PADS");
@@ -1914,7 +1912,10 @@ fn check_frame(case: Case, buffer: &Buffer) {
         }
         Mode::PatternActionsStep => {
             require("[STEP");
-            require("place off");
+            // Framed cells wrap a label by words: P1 reads "place off" over two lines.
+            require("place");
+            require("undo");
+            require("┌1─");
         }
         Mode::PatternKnobs => {
             require("F5 PATTERN");

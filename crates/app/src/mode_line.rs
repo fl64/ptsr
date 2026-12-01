@@ -241,6 +241,9 @@ impl App {
         let label = self.panel_exit_label();
         if self.smc_panel_hold_available() {
             format!("PAD BANK + 1 {label}")
+        } else if self.panel.visible() && self.panel_work_mode().is_some() {
+            // The framed cells cover the pads: name the way back to them.
+            format!("PAD BANK: pads · P1 {label}")
         } else if self.panel.visible() {
             format!("P1 {label}")
         } else {

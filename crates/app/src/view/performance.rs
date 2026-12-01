@@ -53,11 +53,6 @@ impl App {
         ))
     }
 
-    pub(crate) fn performance_panel_caption(&self) -> String {
-        let settings = self.performance_snapshot().settings;
-        format!("ROLL {} · PAD BANK: pads", settings.method.label())
-    }
-
     pub(crate) fn performance_help_groups(&self, keymap: &input::Keymap) -> Vec<tui::HelpGroup> {
         if self.input_sources.last_is_smc() {
             return vec![tui::HelpGroup {

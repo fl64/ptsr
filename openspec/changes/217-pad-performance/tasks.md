@@ -46,6 +46,6 @@
 ## 6. Common look
 
 - [x] 6.1 Record the owner decision: follow the style guide, framed cells in every work mode.
-- [ ] 6.2 Draw yellow pad frames and the white held flash in Roll.
-- [ ] 6.3 Remove the text layout of work modes. Keep the framed cells.
-- [ ] 6.4 Update tests, catalogue frames and guides. Run the checks and update PR #101.
+- [x] 6.2 Draw yellow pad frames and the white held flash in Roll.
+- [x] 6.3 Remove the text layout of work modes. Keep the framed cells.
+- [x] 6.4 Update tests, catalogue frames and guides. Run the checks and update PR #101.
