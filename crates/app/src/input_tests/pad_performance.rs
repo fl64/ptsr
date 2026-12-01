@@ -214,8 +214,8 @@ fn released_roll_pads_go_dark() {
         drive.midi().recorded_fence();
         drive.frame();
         settle(&mut drive);
-        for pad in 0..3 {
-            assert!(drive.app.pads.held[pad], "pad {pad} lights while held");
+        for (pad, held) in drive.app.pads.held[..3].iter().enumerate() {
+            assert!(held, "pad {pad} lights while held");
         }
         let app = &mut drive.app;
         let view = pads_view(&mut app.pads, None, None, Vec::new(), None, app.rate);
