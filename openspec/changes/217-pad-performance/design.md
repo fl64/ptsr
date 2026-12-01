@@ -75,7 +75,15 @@ Keep the original absolute pad across bank changes and preserve each source hold
 A stale release must not stop a newer hold.
 Without keyboard releases, one press has a one-bar limit, shown on the screen.
 Stop, Panic, project replacement, disconnect and sound replacement clear affected holds.
-The pattern clock continues independently. Define same-pad voice priority from the existing ownership path before code.
+The pattern clock continues independently.
+Held pads temporarily take priority over their ordinary pattern voices.
+Consume their pattern events on time without starting a second voice for them.
+Other pattern pads remain audible. A released pad returns on its next scheduled hit.
+
+FREE uses a continuous held envelope with short entry and release fades.
+Keep the pad's gain, velocity response, pitch, pan, filter, drive and sends.
+Do not let a one-shot decay stop a FREE loop while the pad remains held.
+Grid hits keep the ordinary pad envelope within the temporary window.
 
 ### Recording
 

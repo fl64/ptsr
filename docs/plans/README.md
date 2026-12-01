@@ -47,6 +47,14 @@ See [V1 owner questions](V1.md#6-owner-questions) for the hardware-dependent wor
 The [friction log](../V1-FRICTION.md) starts with current-program sessions. It has no recorded sessions yet.
 These documents do not activate a change or claim success on a release criterion.
 
+## Current owner priority: held-pad performance (217)
+
+The owner selected [held-pad performance](PAD-PERFORMANCE.md) on 2026-12-01.
+It combines grid rolls and temporary FREE loops with three shared controls for all held pads.
+This is one owner-approved change. It precedes the remaining roadmap items below.
+The older Note Repeat and pad-loop sections remain broader plans, not requirements for this step.
+The implementation contract is `openspec/changes/217-pad-performance/`.
+
 ## Broader planning context
 
 These plans were imported from the owner's eight planning documents on 2026-11-03.
@@ -356,6 +364,7 @@ answer, take the default and write the question into `design.md` under "Open que
 
 | Before | Question | Default |
 |---|---|---|
+| 217 | Which held sounds and controls form the performance? | The owner chose all held pads together, knobs 3/4 for start/end and knob 7 for FREE or a grid rate. |
 | Phase D | Is the SMC-PAD at hand for changes 91–93a? | Do 88–90, then phase E. Return to 91–93a when the device arrives. |
 | 88 | When does confirmation work resume? | The owner resumed it on 2026-11-15. The physical controller check remains open. |
 | 0.4 | One swing amount in 1.0? | Yes, if 96 makes it cheap |

@@ -57,6 +57,22 @@ Grid onsets SHALL stay within one audio frame of the musical grid.
 - **THEN** future repeats follow the selected method without a doubled onset
 - **AND** A1 keeps its clock position
 
+### Requirement: Held pads have temporary voice priority
+
+The performance SHALL take priority over ordinary pattern voices of held pads.
+Their scheduled events SHALL still advance on time.
+Other pads SHALL retain their audible pattern events.
+FREE SHALL sustain while held, with smooth entry and release, and retain pad gain, pitch, pan, filter and effects.
+
+#### Scenario: Release returns a pad to its running pattern
+- **WHEN** a pad performs over A1 and the owner releases it
+- **THEN** its ordinary pattern sound returns on its next scheduled hit
+- **AND** the other pattern pads and clock retain their original timing
+
+#### Scenario: A one-shot decay cannot stop a held FREE loop
+- **WHEN** a pad with a finite one-shot envelope stays held in FREE beyond that envelope
+- **THEN** its loop continues until release with its pad sound controls
+
 ### Requirement: Performance holds retain their owners
 
 Holds SHALL retain source identities and original absolute pads.
