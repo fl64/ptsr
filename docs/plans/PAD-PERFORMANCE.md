@@ -1,58 +1,53 @@
-# Plan: temporary held-pad performance (217)
+# Plan: Roll for held pads (217)
 
 The owner selected this feature on 2026-12-01.
 The requirements are in `openspec/changes/217-pad-performance/`.
 This document describes the accepted direction. It does not claim implementation or hardware acceptance.
 
+## Why the first version changed
+
+The first version had FREE loops, a start/end window and three knobs.
+The owner tried it and could not use it.
+The panel covered the pads, released pads stayed lit and the window numbers told nothing.
+The owner selected Roll, as Note Repeat on an MPC or Roll on an SP-404.
+
 ## The gesture
 
-Enter Repeat on Pads or Pattern. Hold one or several pads.
-Use the three controls to change every held sound together:
+Enter Roll on Pads or Pattern. Hold one or several pads.
+Each pad plays at once, then repeats on the tempo grid until the release.
+Each repeat is an ordinary hit of the pad, with its saved region and sound controls.
 
-| SMC-PAD bank 1 knob | Temporary role | Keyboard |
+| Control | Keyboard | SMC-PAD |
 | --- | --- | --- |
-| 3 | Window start | Ctrl+J/L |
-| 4 | Window end | Alt+J/L |
-| 7 | FREE or a grid rate | Ctrl+Alt+Left/Right |
+| Roll on or off | Shift+N, Esc | P7 `roll`, P1 `roll off` |
+| Rate | Left/Right or J/L | Bank 1 knob 7 |
 
-Each pad keeps its own source. Boundaries are relative to its original playable region.
-A new held pad joins the current controls.
-Release one pad to end its performance. Other held pads continue.
-After all releases, the temporary window returns to the full source region.
-Keep the repeat selection for the next gesture until mode exit.
+The rates are 1/8, 1/16, 1/32, 1/16T and 1/32T. Roll starts at 1/16.
+The rate stays for the next gesture until mode exit.
+A press less than half a division before a boundary skips that boundary, so no double hit sounds.
 
-## Two ways to repeat
+## Recording
 
-In FREE, the selected region loops continuously.
-Move end toward start to change a drum loop into a short, tonal repeat.
-Smooth the seam and the boundary movement.
+Start an A1 recording pass with Ctrl+R or RECORD. Hold a pad in Roll.
+Each roll hit becomes an ordinary A1 hit. The owner can edit it on the Pattern screen.
+Output recording also captures the sound.
 
-On the grid, play the selected region once at each boundary.
-Offer 1/8, 1/16, 1/32, 1/16T and 1/32T. Start at 1/16.
-A short region waits for the next boundary instead of adding extra loop hits.
-The project clock continues independently.
+## Screen
 
-## Visible entry and exit
-
-Shift+N toggles Repeat. N keeps the existing Setup action.
-Device pad 7 on the Pad and Pattern pages is the controller entry.
-The screen shows the method, rate, window, held targets and playing-layer instruction.
-In the panel, P1 reads `repeat off`.
-Leaving the mode restores ordinary knob roles.
+The title shows `ROLL`, the rate and the held pads.
+The pad grid keeps its size. A held pad lights while held and goes dark at the release.
 
 ## Boundaries
 
 The source files, saved bounds, cuts and pad settings stay unchanged.
-Existing output recording captures the audible result.
-The current A1 rows cannot store moving windows. A1 recording and Repeat are mutually exclusive in this step.
-The broader Note Repeat plan's velocity ramps and captured rolls remain future work.
-Permanent pad loops, full-mix stutter and the 4x4 roll matrix remain separate changes.
+Velocity ramps, pressure control of the rate and the 4x4 roll matrix remain future work.
+A stutter loop with a moving window is a possible separate effect.
 
 ## Checks
 
 Use keyboard events and raw MIDI through the real profile.
-Check independent releases, different sample lengths, bank changes, overlays and project changes.
-Render the grid rates, a continuous FREE-window sweep and two or three simultaneous held pads.
+Check independent releases, bank changes, overlays, project changes and A1 recording.
+Render every rate and two or three simultaneous held pads.
 Check timing, level, finite output, silence after release and unintended clicks.
 Measure the 32-voice callback load and compare the two screen sizes with the base.
-The owner then performs a targeted 15-minute controller and listening walk.
+The owner then performs a targeted 10-minute controller and listening walk.

@@ -389,12 +389,13 @@ The sound moves without hands on the knobs, and one hand moves many parameters a
 - **Snapshots and morph:** a snapshot keeps the values of the pads, the effects and the macros. There are 8 snapshot slots per project. A knob morphs smoothly between two snapshots; a pad jumps to a snapshot on the next beat. Snapshots never change samples, slices or patterns.
 - All modulation is smoothed. No change makes a click. The sequencer can record macro and morph moves as automation.
 
-**Held-pad performance (active change 217):** the owner selected a temporary mode with three controls.
-Hold one or several pads. Knobs 3 and 4 move the window start and end for all held pads.
-Knob 7 selects FREE or a grid rate. FREE can shorten a drum loop into a buzzing tone.
-Releases end the temporary performance. Original samples, cuts and pad settings stay unchanged.
-Existing output recording captures the result. A1 knob automation is separate work.
-This feature is planned, not shipped. See [the performance plan](plans/PAD-PERFORMANCE.md).
+**Roll (active change 217):** the owner selected a temporary mode with one control.
+Hold one or several pads. Each pad plays at once, then repeats on the tempo grid.
+Knob 7 or Left/Right selects 1/8, 1/16, 1/32, 1/16T or 1/32T.
+Releases end the roll. Original samples, cuts and pad settings stay unchanged.
+An A1 recording pass records each roll hit as an ordinary hit.
+A stutter loop with a moving window is a possible separate effect.
+This feature is planned, not shipped. See [the Roll plan](plans/PAD-PERFORMANCE.md).
 
 ## 16b. Sample workflows: tempo, breaks, bass and mix
 

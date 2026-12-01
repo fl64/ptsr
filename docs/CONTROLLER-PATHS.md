@@ -1,7 +1,7 @@
 # SMC-PAD paths for current stories
 
 This table covers the headings in [User stories](USER-STORIES.md).
-It describes the factory panel from change 216, Repeat from change 217 and the current SMC-PAD profile.
+It describes the factory panel from change 216, Roll from change 217 and the current SMC-PAD profile.
 Raw MIDI checks use the shipped profile. Physical press counts remain open.
 
 ## Count a command
@@ -26,7 +26,7 @@ one hit to reveal the panel.
 A reveal shows the first action page of the current screen. Screens is the leftmost page.
 Pads has Pad and Edit. Each other screen has one action page. P1 or LEFT opens Screens from an idle action page.
 A screen hit opens that screen and its actions. The open screen cell is white.
-P1 names the top result: No, Close, Cancel, Mark off, Place off, Erase off, Repeat off or Screens.
+P1 names the top result: No, Close, Cancel, Mark off, Place off, Erase off, Roll off or Screens.
 On Screens, P1 is empty. P2 and P3 keep Undo and Redo. P4 accepts only when needed.
 
 A work mode keeps the page and the edits. LEFT and RIGHT stay on that screen's action pages.
@@ -148,7 +148,7 @@ Both controls stay on Edit. Each takes one hit with that page visible.
 
 ## First A1 recording
 
-Repeat must be off before an A1 recording. Output-audio recording can run during Repeat.
+An A1 recording can run during Roll. Each roll hit becomes an ordinary A1 hit.
 
 The SMC-PAD counts give visible panel / PAD BANK held / reveal.
 
@@ -209,23 +209,22 @@ The Pattern knobs work in pairs: 1 step and 2 row, 3 bars and 4 tempo.
 Knobs 5 and 6 are the view grid and record quantize. Knobs 7 and 8 are strength and master.
 Turn E1 to move one step in either view. Turn E2 to select a row. The physical controller check remains open.
 
-The ordinary Pattern knob roles apply with Repeat off. Repeat temporarily replaces bank 1 knobs 3, 4 and 7.
+The ordinary Pattern knob roles apply with Roll off. Roll temporarily replaces bank 1 knob 7.
 
-## Held-pad performance (217)
+## Roll (217)
 
 Start on the Pad or Pattern action page, with the panel hidden and bank 1 knobs active.
 The SMC-PAD counts use preset 3 or Hold panel. Pad hits count separately. Knob turns count as zero.
 
 | Action | Keyboard | SMC-PAD |
 | --- | --- | --- |
-| Enter Repeat | Shift+N (1) | PAD BANK, P7 Repeat (2), then return to the playing layer |
-| Choose FREE from the initial 1/16 | Left twice (2) | Turn knob 7 left twice (0) |
-| Move the group start and end | Ctrl+J/L and Alt+J/L (1 per step), with Shift for fine | Turn knobs 3 and 4 (0) |
+| Enter Roll | Shift+N (1) | PAD BANK, P7 Roll (2), then return to the playing layer |
+| Choose 1/32 from the initial 1/16 | Right twice (2) | Turn knob 7 right twice (0) |
 | Hold two sources | Hold two pad keys (2 pad hits) | Hold two playing pads (2 pad hits) |
-| Leave Repeat | Esc or Shift+N (1) | PAD BANK, P1 Repeat off (2) |
+| Record the roll into A1 | Ctrl+R before and after the gesture (2) | RECORD before and after the gesture (2) |
+| Leave Roll | Esc or Shift+N (1) | PAD BANK, P1 Roll off (2) |
 
-A grid gesture takes 2 keyboard commands or 4 SMC-PAD commands, plus its pad hits.
-A first FREE gesture adds 2 keyboard commands. It adds no controller button press.
+A roll gesture takes 2 keyboard commands or 4 SMC-PAD commands, plus its pad hits.
 Release ends each source independently. Saved pad bounds, cuts and sounds stay unchanged.
 Without keyboard releases, each key has a one-bar limit. MIDI holds keep their releases.
 

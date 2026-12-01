@@ -3260,42 +3260,36 @@ Run `task screens`. Compare these local frames with the base:
 `chop-panel-to-pads-*` and `chop-panel-manual-*`.
 The on/off variants cover kitty graphics enabled and disabled. Physical composition remains an owner check.
 
-## 217: Held-pad performance
+## 217: Roll
 
 Folder: `changes/217-pad-performance`
-Recommended scope: level 2, about 15 minutes. Use a disposable project with three different drum sounds.
+Recommended scope: level 2, about 10 minutes. Use a disposable project with three different drum sounds.
 The physical SMC-PAD, terminal composition and listening checks remain open.
 
 ### Keyboard
 
-- [ ] Pads → Shift+N → hold a pad → release it. Check the Repeat badge, rate, window and exit.
-- [ ] On 1/16, tap a pad briefly. One hit sounds at the press. Hold it: the rolls follow the grid without a double hit.
-- [ ] Without a held pad, move Alt+J a few times. The bar in the badge becomes shorter.
-  Hold a pad: it uses this window. Release it and hold it again: the window stays. Esc resets it.
-- [ ] Left twice → FREE → hold a pad → Alt+J repeatedly. Listen as the window becomes a buzzing loop.
-  Use Ctrl+J/L to move its start. Hold Shift for a fine step.
-- [ ] Hold two or three pads → move both bounds → release one → release the others.
-  Check each source, continued sound from the remaining holds and unchanged original sounds after Esc.
-- [ ] Hold a pad → change bank → F1 → release it. Help stays open and the original pad ends.
-  Close Help, leave Repeat and check the original bank and cuts.
-- [ ] Play A1 → enter Repeat → hold a pattern pad → release it → leave Repeat.
-  Other pattern pads and the clock keep their timing. The released pad returns on its next pattern hit.
-- [ ] In a terminal without releases, check `KB 1 bar` and the one-bar end. MIDI holds must remain independent.
+- [ ] Pads → Shift+N → «ROLL 1/16 · hold pads». The pad grid keeps its size.
+- [ ] Tap a pad briefly. One hit sounds at once. Hold it: the hits follow the grid without a double hit.
+- [ ] Release the pad. The roll stops and the pad goes dark.
+- [ ] Hold a pad and press Right twice. The title shows 1/32 and the roll is faster. Left goes back.
+- [ ] Hold three pads, release one at a time. Each released pad stops and goes dark. The others continue.
+- [ ] Esc → «roll off». Tap a pad: the original sound, cuts and bank stay unchanged.
+- [ ] Pattern → Shift+N → Ctrl+R → wait for the count-in → hold a hi-hat → release → Ctrl+R.
+  The pattern shows the roll hits on the grid. Play A1 without Roll: the hits play back.
+- [ ] Play A1 → hold a pattern pad in Roll → release it. Other pattern pads and the clock keep their timing.
+- [ ] In a terminal without key releases, check `KB 1 bar` and the one-bar end. MIDI holds remain independent.
 
 ### SMC-PAD
 
-- [ ] Pad or Pattern → PAD BANK → P7 Repeat → playing layer → hold a pad.
-  Bank 1 shows knob 3 start, knob 4 end and knob 7 repeat. Use knob 7 for FREE and each grid rate.
-- [ ] Hold three pads → move knobs 3 and 4 → release one at a time.
-  Open the panel during the gesture. Check its held marks, method, window and P1 Repeat off.
-- [ ] Help over Repeat → P1 Close → P1 Repeat off. Only the top state closes at each press. A1 keeps playing.
-- [ ] Check entry and exit with preset 3 and with Hold panel. Outside Repeat, the saved knob roles return.
-- [ ] Repeat → Pad P16 Rec output → play a gesture → finish output recording.
-  Listen to the take. A1 recording during Repeat must refuse and keep the active gesture.
-  Repeat entry during an A1 pass must refuse and keep the pass.
+- [ ] Pad or Pattern → PAD BANK → P7 roll → playing layer → hold a pad.
+  The knob strip shows knob 7 rate. Turn it through all rates.
+- [ ] Hold three pads → release one at a time. No pad stays lit.
+- [ ] RECORD → hold a pad in Roll → RECORD. The A1 pass contains the roll hits.
+- [ ] Help over Roll → P1 Close → P1 roll off. Only the top state closes at each press. A1 keeps playing.
+- [ ] Check entry and exit with preset 3 and with Hold panel. Outside Roll, knob 7 has its saved role.
 
 ### Sound and screen references
 
-- [ ] Listen to local `renders/217-pad-performance.wav`: grid rolls, a shrinking FREE loop, then three held sources with independent releases.
-- [ ] Listen to local `renders/217-pad-performance-record.wav`: the generated performance from the master capture tap.
-- [ ] Compare the local `pads-repeat-{grid,free,group,panel,pattern,fallback}-*` ANSI frames with the terminal at 80x26 and 120x40.
+- [ ] Listen to local `renders/217-pad-performance.wav`: a drum at each rate, then three held pads released one at a time.
+- [ ] Listen to local `renders/217-pad-performance-record.wav`: a roll that changes rate, from the master capture tap.
+- [ ] Compare the local `pads-repeat-{grid,group,panel,pattern,fallback}-*` ANSI frames with the terminal at 80x26 and 120x40.
