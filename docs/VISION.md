@@ -488,7 +488,7 @@ These command-layer pads place the item without sound. LEFT and RIGHT change the
 Pads 1 to 4 need the playing layer. To pads places all slices from one hit.
 P4 By hand opens a manual plan, and P4 Apply accepts it. There is no Menu cell.
 
-Mark pads, Place hits and Erase hits keep their action page and show the bank above the cells.
+Mark pads, Place hits, Erase hits and Roll keep the framed cells of their action page.
 Their active cell is white with on. Unavailable cells are grey and name the way out.
 Ending a work mode keeps its edits.
 

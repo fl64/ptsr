@@ -52,8 +52,9 @@ Panic uses two STOP presses while the panel is open.
 A copy, swap, file, recorded take or To pads operation shows target pads above the controls.
 Command-layer pads 5 to 16 place the item without sound. LEFT and RIGHT change the target bank.
 Pads 1 to 4 need the playing layer. P1 on the open panel cancels the pending operation.
-Mark pads, Place hits and Erase hits keep their action page, with the bank above the cells.
-Their P1 labels are Mark off, Place off and Erase off. Their edits stay after exit.
+Mark pads, Place hits, Erase hits and Roll keep the framed cells of their action page.
+The pad grid shows their marks, steps or held pads when the panel closes.
+Their P1 labels are Mark off, Place off, Erase off and Roll off. Their edits stay after exit.
 
 A question uses P1 for No and P4 for Yes, on the first press from either layer.
 PLAY and STOP do not answer questions. PLAY starts or continues A1 on Pads, Pattern, FX and Settings.

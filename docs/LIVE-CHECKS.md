@@ -3225,7 +3225,7 @@ These physical, terminal and listening checks remain open.
 - [ ] `Pad` → [P6] Mark all 16 → [P9] Play mode → [P1] Mark off.
   Check that marks clear, the values stay and P2 Undo restores the previous values.
 - [ ] [P5] Mark pads → [PAD BANK] → hit three pads → [PAD BANK].
-  Check the marks above the cells. Press P10 Pitch gate, then P1 Mark off. Check both PAD BANK presses.
+  Check the marks in the pad grid. Press P10 Pitch gate, then P1 Mark off. Check both PAD BANK presses.
 - [ ] [P11] Copy pad → hit P14 without changing layers.
   Answer P1 No for an occupied target. Repeat and answer P4 Yes. Check a single copy and silent target selection.
 - [ ] Repeat Copy and Swap with targets 5 to 16. Use LEFT or RIGHT to change the target bank.
@@ -3268,7 +3268,8 @@ The physical SMC-PAD, terminal composition and listening checks remain open.
 
 ### Keyboard
 
-- [ ] Pads → Shift+N → «ROLL 1/16 · hold pads». The pad grid keeps its size.
+- [ ] Pads → Shift+N → «ROLL 1/16 · hold pads». The pad grid keeps its size, and every pad frame is yellow.
+- [ ] Hold a pad: it shows the white hit flash, not a yellow fill.
 - [ ] Tap a pad briefly. One hit sounds at once. Hold it: the hits follow the grid without a double hit.
 - [ ] Release the pad. The roll stops and the pad goes dark.
 - [ ] Hold a pad and press Right twice. The title shows 1/32 and the roll is faster. Left goes back.
@@ -3284,6 +3285,7 @@ The physical SMC-PAD, terminal composition and listening checks remain open.
 - [ ] Pad or Pattern → PAD BANK → P7 roll → playing layer → hold a pad.
   The knob strip shows knob 7 rate. Turn it through all rates.
 - [ ] Hold three pads → release one at a time. No pad stays lit.
+- [ ] Open the panel in Roll, Mark pads, Place hits and Erase hits. Each shows the framed cells in their usual rows. Inactive cells are grey.
 - [ ] RECORD → hold a pad in Roll → RECORD. The A1 pass contains the roll hits.
 - [ ] Help over Roll → P1 Close → P1 roll off. Only the top state closes at each press. A1 keeps playing.
 - [ ] Check entry and exit with preset 3 and with Hold panel. Outside Roll, knob 7 has its saved role.

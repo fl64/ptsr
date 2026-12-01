@@ -10,7 +10,7 @@ The owner accepted the base layout on 2026-11-30. The physical walk is still ope
 2. Device pad 1 goes up one level. Its label names the result: `no`, `close`, `cancel`, `mark off`, `place off`, `erase off`, `roll off` or `screens`. `cancel` appears only when the press discards a pending operation.
 3. Changes apply at once. There is no save step. To leave a mode keeps the changes. P2 undo brings the old state back.
 4. A one-hit operation shows the pads. Device pads 5 to 16 take the hit with the panel open. The hit ends the operation and the panel returns.
-5. A work mode keeps the page. Its cell is white with `on`. A cell that cannot act in the mode is grey. The pads of the bank stay in view above the cells.
+5. A work mode keeps the page and its framed cells in their rows. Its cell is white with `on`. A cell that cannot act in the mode is grey. The pad grid shows the marks, steps or held pads when the panel closes.
 6. Each screen has one action page. Only Pads has a second page. LEFT and RIGHT move what the panel area shows: panel pages or pad banks.
 7. One row holds the cells of one task. A cell that removes work is last in its row and orange. Its label names the object: `clear 12 pads`.
 8. A grey cell says why and what to do first. An empty cell does nothing.
@@ -40,10 +40,10 @@ The owner chose `cursor step` instead of `prev slice` on P9. Select a slice with
 | Copy, swap, file or take in hand | Pads of rows 2 to 4, which take the hit | cancel | — |
 | `to pads` before the first hit | Pads of rows 2 to 4. One hit places all slices in order | cancel | by hand |
 | `to pads` by hand | Pads of rows 2 to 4. Each hit takes the next slice | cancel | apply |
-| `mark pads` | Pads above the Pad or Edit page | mark off | — |
-| `place hits` | Steps above the Pattern page | place off | — |
-| `erase hits` | Pads above the Pattern page | `erase off` | — |
-| `roll` | Held pads above the Pad or Pattern page, with the rate | roll off | — |
+| `mark pads` | The framed cells of the Pad or Edit page | mark off | — |
+| `place hits` | The framed cells of the Pattern page | place off | — |
+| `erase hits` | The framed cells of the Pattern page | `erase off` | — |
+| `roll` | The framed cells of the Pad or Pattern page | roll off | — |
 | Question | Only the answers | no | yes |
 | Help | P5 up · P6 down, LEFT and RIGHT for tabs | close | — |
 | Project or folder list | Knob 1 moves | close | open |

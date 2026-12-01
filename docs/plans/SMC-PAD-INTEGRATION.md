@@ -121,7 +121,7 @@ In a manual or keyboard Assign plan, P4 Apply accepts the targets. No target vie
 
 Mark pads, Place hits and Erase hits keep their action page. Their active cell is white with on.
 Other permitted cells stay usable. The rest are grey and name the way out.
-Four compact pad rows and a PAD BANK caption stay above the cells at both supported sizes.
+The framed cells keep their rows at both supported sizes. The owner rejected the compact pad rows on 2026-12-01.
 Work-mode pad hits use the playing layer. LEFT and RIGHT stay on that screen's action pages.
 
 Owner bindings stay. Normal F10 and F12 binding changes keep keyboard confirmation.
