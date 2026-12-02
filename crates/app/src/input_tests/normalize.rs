@@ -1,4 +1,4 @@
-//! Change 138: `norm` sets the sound gain of the pads of the selected slice, not their volume.
+//! Changes 138 and 227: `norm` sets one sound gain on the pads of the sample, not their volume.
 
 use super::*;
 
@@ -360,4 +360,43 @@ fn a_new_sound_starts_without_the_old_gain() {
     drive.tap(KeyCode::Backspace, M::NONE);
     drive.tap(KeyCode::Enter, M::NONE);
     assert_eq!(drive.app.pads.sound_gain_db[0], 0.0);
+}
+
+/// Scenario "Normalize keeps the slice levels" (chopping): one gain for both slices.
+#[test]
+fn normalize_keeps_the_slice_levels() {
+    // the kick half peaks at 0.5 (-6 dB), the hi-hat half at 0.25 (-12 dB)
+    let sound = Arc::new(Sample::mono(
+        (0..48_000)
+            .map(|i| {
+                let peak = if i < 24_000 { 0.5 } else { 0.25 };
+                if (i / 60) % 2 == 0 { peak } else { -peak }
+            })
+            .collect(),
+    ));
+    let mut drive = hold_drive();
+    drive.prepare_chop(sound, 2);
+    drive.link_chop_pad(0, 0);
+    drive.link_chop_pad(1, 1);
+    drive.app.chop.as_mut().unwrap().select_slice(1);
+    norm(&mut drive);
+    assert!((drive.app.pads.sound_gain_db[0] - 5.0).abs() < 0.05);
+    assert_eq!(
+        drive.app.pads.sound_gain_db[1], drive.app.pads.sound_gain_db[0],
+        "the hi-hat stays 6 dB quieter than the kick"
+    );
+}
+
+/// Scenario "A later slice takes the gain" (chopping).
+#[test]
+fn a_later_slice_takes_the_gain() {
+    let mut drive = slice_on_pad(square(0.5));
+    norm(&mut drive);
+    drive.tap(KeyCode::Esc, M::NONE);
+    drive.app.chop.as_mut().unwrap().select_slice(1);
+    drive.tap(KeyCode::Char('p'), M::NONE);
+    drive.tap(KeyCode::Char('w'), M::NONE);
+    let target = 5;
+    assert!(drive.app.pads.link[target].is_some(), "slice 2 is on pad W");
+    assert!((drive.app.pads.sound_gain_db[target] - 5.0).abs() < 0.05);
 }

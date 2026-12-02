@@ -38,8 +38,9 @@ fn peak_adjustment_follows_the_selected_pad() {
         let mut drive = hold_drive();
         drive.prepare_chop(sound(), 2);
         drive.link_chop_pad(0, 0);
-        drive.link_chop_pad(1, 0);
-        drive.link_chop_pad(2, 1);
+        drive.link_chop_pad(1, 1);
+        // a pad of another file keeps its gain (227)
+        drive.load_pad(2, sound(), "other");
         drive.app.chop.as_mut().unwrap().select_slice(1);
         drive.app.goto(Screen::Pads);
         drive.app.pads.selected = 0;

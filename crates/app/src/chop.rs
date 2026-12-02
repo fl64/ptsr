@@ -1678,35 +1678,55 @@ impl App {
             .collect()
     }
 
-    pub(super) fn normalization_pads(&self) -> Vec<usize> {
+    /// The sample that `norm` measures (227): the Chop file on Chop, else the file of the
+    /// selected loaded pad.
+    fn normalization_file(&self) -> Option<&std::path::Path> {
         if self.screen == Screen::Chop {
-            return self.slice_pads();
+            return self.chop.as_ref().map(|c| c.file.as_path());
         }
         let selected = self.pads.selected_abs();
-        let Some(file) = self.pads.file[selected].as_ref() else {
-            return Vec::new();
-        };
         if self.pads.sound[selected].is_none()
             || self.pads.missing[selected]
             || self.pads.loading[selected].is_some()
         {
-            return Vec::new();
+            return None;
         }
+        self.pads.file[selected].as_deref()
+    }
+
+    /// Every loaded pad that plays a part of the sample (227).
+    pub(super) fn normalization_pads(&self) -> Vec<usize> {
+        let Some(file) = self.normalization_file() else {
+            return Vec::new();
+        };
+        self.loaded_pads_of(file)
+    }
+
+    fn loaded_pads_of(&self, file: &std::path::Path) -> Vec<usize> {
         (0..PADS)
             .filter(|&pad| {
-                self.pads.file[pad].as_ref() == Some(file)
+                self.pads.file[pad].as_deref() == Some(file)
                     && self.pads.sound[pad].is_some()
                     && !self.pads.missing[pad]
                     && self.pads.loading[pad].is_none()
-                    && (self.pads.region[pad] == self.pads.region[selected]
-                        || self.pads.link[selected].is_some()
-                            && self.pads.link[pad] == self.pads.link[selected])
             })
             .collect()
     }
 
-    /// `norm` and Ctrl+G (138): the sound gain of each pad of the selected slice puts the
-    /// peak of what the pad plays at −1 dB. The pad volume stays; one undo step on Pads.
+    /// The gain that all other loaded pads of `file` share, if they share one (227).
+    fn shared_gain(&self, file: &std::path::Path, except: usize) -> Option<f32> {
+        let mut gains = self
+            .loaded_pads_of(file)
+            .into_iter()
+            .filter(|&pad| pad != except)
+            .map(|pad| self.pads.sound_gain_db[pad]);
+        let first = gains.next()?;
+        gains.all(|gain| gain == first).then_some(first)
+    }
+
+    /// `norm` and Ctrl+G (138, 227): one sound gain on every pad of the sample puts the
+    /// peak of the sample, or of its Chop region, at −1 dB. The levels between the slices
+    /// stay; the pad volume stays; one undo step on Pads.
     pub(super) fn normalize_pad(&mut self) {
         let pads = self.normalization_pads();
         if pads.is_empty() {
@@ -1725,26 +1745,27 @@ impl App {
             return;
         }
         let before = self.before();
-        let (mut stopped, mut last) = (false, 0.0f32);
-        for &abs in &pads {
-            let Some(sound) = self.pads.sound[abs].clone() else {
-                continue;
-            };
-            let (start, end) = (
-                self.pads.region[abs].start.min(sound.len()),
-                self.pads.region[abs].end.min(sound.len()),
-            );
-            let mut peak = 0.0f32;
-            for ch in std::iter::once(&sound.left).chain(sound.right.as_ref()) {
-                for x in &ch[start..end.max(start)] {
-                    peak = peak.max(x.abs());
-                }
+        let Some(sound) = self.pads.sound[pads[0]].clone() else {
+            return;
+        };
+        // the Chop region of the sample when its chop is open, else the whole file
+        let span = self
+            .chop
+            .as_ref()
+            .filter(|c| self.pads.file[pads[0]].as_ref() == Some(&c.file))
+            .map_or(Region::WHOLE, |c| c.range);
+        let (start, end) = (span.start.min(sound.len()), span.end.min(sound.len()));
+        let mut peak = 0.0f32;
+        for ch in std::iter::once(&sound.left).chain(sound.right.as_ref()) {
+            for x in &ch[start..end.max(start)] {
+                peak = peak.max(x.abs());
             }
-            // measured from the sound each time, so a second press keeps the level
-            let raw = -1.0 - 20.0 * peak.max(f32::MIN_POSITIVE).log10();
-            let db = (raw.clamp(-pads::SOUND_GAIN_DB, pads::SOUND_GAIN_DB) * 10.0).round() / 10.0;
-            stopped |= raw > pads::SOUND_GAIN_DB;
-            last = db;
+        }
+        // measured from the sound each time, so a second press keeps the level
+        let raw = -1.0 - 20.0 * peak.max(f32::MIN_POSITIVE).log10();
+        let db = (raw.clamp(-pads::SOUND_GAIN_DB, pads::SOUND_GAIN_DB) * 10.0).round() / 10.0;
+        let (stopped, last) = (raw > pads::SOUND_GAIN_DB, db);
+        for &abs in &pads {
             self.pads.sound_gain_db[abs] = db;
             self.send(self.pads.sound_gain_command(abs));
         }
@@ -2447,7 +2468,8 @@ impl App {
         self.pads.loading[abs] = None;
         self.pads.missing[abs] = false;
         self.pads.custom_name[abs] = None;
-        self.pads.sound_gain_db[abs] = 0.0;
+        // a later slice plays at the level of the other pads of its sample (227)
+        self.pads.sound_gain_db[abs] = self.shared_gain(&file, abs).unwrap_or(0.0);
         self.send(self.pads.sound_gain_command(abs));
         if let Some(command) = self.pads.first_assignment_shape(abs) {
             self.send(command);
