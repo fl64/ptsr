@@ -246,13 +246,13 @@ fn panel_header(panel: &CommandPanel) -> String {
     };
     let pages = &pages[..panel.page_count.clamp(1, pages.len())];
     let index = panel.page.min(pages.len() - 1);
-    let mut title = String::from(" ");
+    let mut title = String::from(" PANEL ");
     if index > 0 {
         title.push_str("‹ ");
     }
     for (page, name) in pages.iter().enumerate() {
         if page > 0 {
-            title.push_str("  ");
+            title.push_str(" · ");
         }
         if page == index {
             title.push_str(&format!("[{name}]"));
@@ -266,7 +266,7 @@ fn panel_header(panel: &CommandPanel) -> String {
     if panel.page != 0
         && let Some(page) = panel.knob_page
     {
-        title.push_str(&format!(" · {page}"));
+        title.push_str(&format!(" knobs {page}"));
     }
     title
 }
@@ -1362,10 +1362,10 @@ mod tests {
                 .skip(usize::from(frame.bank.x))
                 .take(usize::from(frame.bank.width))
                 .collect();
-            assert!(header.contains("‹ Screens  [Chop]"), "{header}");
+            assert!(header.contains("‹ Screens · [Chop]"), "{header}");
             assert!(!header.contains('x'), "{width}x{height}: {header}");
             let (rows, screens) = render(&panel(0), width, height);
-            assert!(rows[usize::from(frame.bank.y)].contains("[Screens]  Chop ›"));
+            assert!(rows[usize::from(frame.bank.y)].contains("[Screens] · Chop ›"));
             // Action borders are neutral. Screens keep magenta borders.
             let corner = (frame.grid.x, frame.grid.y);
             assert_eq!(actions.backend().buffer()[corner].fg, TEXT);

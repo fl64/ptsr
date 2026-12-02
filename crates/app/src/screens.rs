@@ -2109,7 +2109,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
         }
 
         Mode::PanelMain | Mode::PanelImageOn | Mode::PanelImageOff => {
-            require("‹ Screens  [");
+            require("‹ Screens · [");
             require("screens");
             require("redo");
         }
@@ -4821,7 +4821,7 @@ L="none"
                 assert!(app.help_key(&KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
                 assert_eq!(app.screen, screen);
                 let shown = text(render_app(case, &keymap, app, now).1);
-                assert!(shown.contains("‹ Screens  ["), "{shown}");
+                assert!(shown.contains("‹ Screens · ["), "{shown}");
             }
             let case = Case {
                 screen: Screen::Pads,

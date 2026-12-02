@@ -171,3 +171,14 @@ fn edit_frames_name_edit_and_their_pages() {
         );
     }
 }
+
+/// Scenario "The panel line names the panel page and the knob page".
+#[test]
+fn the_panel_line_names_the_panel_page_and_the_knob_page() {
+    for size in SIZES {
+        let text = rows_of(Screen::Pads, Mode::PanelEdit, size).join("\n");
+        for part in ["PANEL", "Screens · Pad · [Edit]", "knobs "] {
+            assert!(text.contains(part), "{size:?} lacks {part}:\n{text}");
+        }
+    }
+}
