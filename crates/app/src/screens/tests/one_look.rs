@@ -60,3 +60,29 @@ fn pattern_uses_the_common_title() {
         assert!(text.contains("STEP"), "{text}");
     }
 }
+
+/// Scenario "An item in hand shows its hint on every screen".
+#[test]
+fn an_item_in_hand_shows_its_hint_on_every_screen() {
+    for size in SIZES {
+        for mode in [Mode::Copy, Mode::Swap, Mode::File] {
+            for screen in [
+                Screen::Pads,
+                Screen::Files,
+                Screen::Chop,
+                Screen::Fx,
+                Screen::Settings,
+            ] {
+                if !mode.applies(screen) {
+                    continue;
+                }
+                let text = rows_of(screen, mode, size).join("\n");
+                assert!(
+                    text.contains("IN HAND") && text.contains("put back"),
+                    "{} {mode:?} {size:?}:\n{text}",
+                    screen.key()
+                );
+            }
+        }
+    }
+}

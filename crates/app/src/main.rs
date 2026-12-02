@@ -2899,24 +2899,9 @@ fn help_groups(keymap: &Keymap, screen: Screen, st: &HelpState) -> Vec<tui::Help
         }];
     }
     let mut groups = match screen {
-        Screen::Files | Screen::Pads if st.hand.is_some() => vec![
-            tui::HelpGroup {
-                name: "IN HAND",
-                items: if screen == Screen::Files {
-                    vec![
-                        ("1-4 Q-R A-F Z-V".into(), st.hand.unwrap_or_default().into()),
-                        item(&[Action::BrowserHold], "on the selected pad".into()),
-                        item(&[Action::Back], "put back".into()),
-                    ]
-                } else {
-                    vec![
-                        ("1-4 Q-R A-F Z-V".into(), st.hand.unwrap_or_default().into()),
-                        item(&[Action::Back], "put back".into()),
-                    ]
-                },
-            },
-            bank(),
-        ],
+        Screen::Files | Screen::Pads if st.hand.is_some() => {
+            vec![help::in_hand_group(keymap, screen, st), bank()]
+        }
         Screen::Fx => vec![
             tui::HelpGroup {
                 name: "SHARED FX",
@@ -3189,6 +3174,9 @@ fn help_groups(keymap: &Keymap, screen: Screen, st: &HelpState) -> Vec<tui::Help
             }]
         }
     };
+    if st.hand.is_some() && !matches!(screen, Screen::Files | Screen::Pads) {
+        groups.insert(0, help::in_hand_group(keymap, screen, st));
+    }
     groups.push(transport_help(keymap, screen));
     groups.push(tui::HelpGroup {
         name: "REC",

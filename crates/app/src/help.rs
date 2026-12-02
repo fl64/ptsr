@@ -3,6 +3,27 @@
 use super::{Action, App, Keymap, Screen, event};
 use super::{NUDGE_FINE_MS, NUDGE_MS};
 
+/// The IN HAND group: the same item and way back on every screen (224).
+pub(super) fn in_hand_group(
+    keymap: &Keymap,
+    screen: Screen,
+    st: &super::HelpState,
+) -> tui::HelpGroup {
+    let item = |action, text: &str| (super::keys(keymap, screen, &[action]), text.to_string());
+    let mut items = vec![(
+        "1-4 Q-R A-F Z-V".to_string(),
+        st.hand.unwrap_or_default().to_string(),
+    )];
+    if screen == Screen::Files {
+        items.push(item(Action::BrowserHold, "on the selected pad"));
+    }
+    items.push(item(Action::Back, "put back"));
+    tui::HelpGroup {
+        name: "IN HAND",
+        items,
+    }
+}
+
 pub(super) fn describe(a: Action) -> String {
     match a {
         Action::RepeatToggle => {
