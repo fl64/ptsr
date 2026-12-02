@@ -3335,3 +3335,41 @@ Use preset 3: PAD BANK opens and closes the panel.
 - [ ] On Pattern, tap P14 `tap tempo` 4 times in time. The tempo follows the taps.
 - [ ] Keyboard: do the trim, undo, `to pads` and F1 steps with keys. Hints name keys.
 - [ ] No new render: the sound stays the same.
+
+## 224 to 229: One look, pad pages, normalize and Roll
+
+Folders: `changes/archive/2026-12-02-224-one-look` to
+`changes/archive/2026-12-02-229-mark-during-roll`
+
+Use preset 3: PAD BANK opens and closes the panel.
+
+- [ ] 224: Open PADS, CHOP, FILES, FX, SETTINGS and PATTERN at 80x26. The «■» transport
+  badge stays in one column. The PATTERN title starts with «F5 PATTERN».
+- [ ] 224: Take a pad copy. Open CHOP, FX and SETTINGS. Each screen shows IN HAND and
+  «put back».
+- [ ] 224: Select a row in each list and edit frame. The selected row starts with «▸».
+  No list shows an inverse bar.
+- [ ] 224: Open the pad edit, the CHOP slice edit, FX and SETTINGS. Each frame title
+  starts with «EDIT ·», and the open page is lit.
+- [ ] 224: Read the hints after a key and after an SMC-PAD press. No hint joins two
+  controls with `/`, and no control has a colon after it. Questions keep `Enter: ...`.
+- [ ] 224: On PADS, hold PAD BANK, open the Edit page and press P10 Source. The panel
+  line says «PANEL», «Screens · Pad · [Edit]» and «knobs SOURCE».
+- [ ] 225: Open CHOP. The play range cell says «slice». Space plays only the slice.
+- [ ] 226: Open the pad edit. TONE has volume, pitch, pan and fine tune. HIT has
+  velocity, curve and mute. Only the block of the knob page is open. The other blocks
+  show their titles with «▸».
+- [ ] 226: On TONE, turn E3 and E6. Pan and fine tune change. Hold PAD BANK and turn E6.
+  Each detent changes one cent. The pitch row shows only semitones.
+- [ ] 227: Put 4 slices of one sample on 4 pads. Normalize one slice. All 4 pads get the
+  same gain. The quiet slices stay quieter than the loud slice. Put slice 5 on a new
+  pad. It gets the same gain.
+- [ ] 228: Turn Roll on. Turn knob 5. The decay of the selected pad changes, and the
+  rate stays. Knob 7 changes the rate.
+- [ ] 229: Turn Roll on at 1/16. Press `mark pads`. The title shows MARK and ROLL. Hit
+  pads 1 and 2. Each hit sounds once, and both pads are marked. Press P1 for mark off.
+  Hold pad 1. It repeats at 1/16.
+- [ ] 229: With Roll on, press `copy pad`. A notice tells that Roll is on and names P7.
+- [ ] Listen to `renders/227-normalize-slices-before.wav` and
+  `renders/227-normalize-slices-after.wav`. After normalize, the low hit is louder, and
+  the high hit stays about 12 dB quieter than the low hit.
