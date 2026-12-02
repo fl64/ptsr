@@ -4730,7 +4730,7 @@ mod tests {
             .filter(|(_, _, bg)| *bg == CYAN)
             .map(|(s, _, _)| s.as_str())
             .collect();
-        assert_eq!(lit.concat().trim(), "+0 st +0 ct", "{lit:?}");
+        assert_eq!(lit.concat().trim(), "+0 st", "{lit:?}");
     }
 
     /// The chop screen of the marker test: 4 slices, slice 2 selected, the cursor at 0.6.

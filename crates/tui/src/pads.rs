@@ -684,7 +684,7 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                 p,
                 PadParam::Pitch,
                 "pitch   ",
-                format!("{:+} st {:+} ct", sel.pitch, sel.shape.cents),
+                format!("{:+} st", sel.pitch),
             ),
             param_line(p, PadParam::Pan, "pan     ", pan_text(sel.shape.pan)),
             param_line(
