@@ -3511,7 +3511,8 @@ impl App {
                         up: right,
                         fine: selected != pads::Param::FineTune || fine,
                     };
-                    if self.screen == Screen::Fx {
+                    // in Roll the value keys select the rate; a page knob keeps its value (228)
+                    if self.screen == Screen::Fx || self.performance_active() {
                         let commands = self.pads.apply(action);
                         if !commands.is_empty() {
                             for command in commands {

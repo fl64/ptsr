@@ -504,3 +504,30 @@ fn the_grid_route_uses_two_keyboard_or_four_controller_commands() {
         assert_eq!(presses, if controller { 4 } else { 2 });
     }
 }
+
+/// Scenario "Page knobs keep their roles in Roll" (pad-performance).
+#[test]
+fn page_knobs_keep_their_roles_in_roll() {
+    let mut drive = prepared();
+    drive.app.pads.param = pads::Param::Attack; // the ENV page
+    start_roll(&mut drive);
+    let pad = drive.app.pads.selected_abs();
+    let decay = drive.app.pads.decay_ms[pad];
+    // knob 5 is the decay row of the ENV page
+    drive.bytes(SMC, &[0xb0, 34, 65]);
+    drive.frame();
+    settle(&mut drive);
+    assert_eq!(
+        drive.app.performance_snapshot().settings.method,
+        Method::Sixteenth
+    );
+    assert!(drive.app.pads.decay_ms[pad] > decay, "the decay changes");
+    drive.bytes(SMC, &[0xb0, 36, 65]);
+    drive.frame();
+    settle(&mut drive);
+    assert_eq!(
+        drive.app.performance_snapshot().settings.method,
+        Method::SixteenthTriplet,
+        "knob 7 selects the rate"
+    );
+}
