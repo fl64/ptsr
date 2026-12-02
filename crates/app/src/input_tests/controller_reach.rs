@@ -59,6 +59,18 @@ mod layout_216;
 #[path = "pad_performance.rs"]
 mod pad_performance;
 
+#[path = "file_in_hand.rs"]
+mod file_in_hand;
+
+#[path = "loop_during_play.rs"]
+mod loop_during_play;
+
+#[path = "short_bounds.rs"]
+mod short_bounds;
+
+#[path = "swap_waiting.rs"]
+mod swap_waiting;
+
 #[path = "short_words.rs"]
 mod short_words;
 

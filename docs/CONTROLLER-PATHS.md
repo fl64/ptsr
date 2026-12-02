@@ -125,6 +125,18 @@ In a manual or keyboard Assign plan, P4 reads Apply. It stays grey until a targe
 The target view has no Menu cell. LEFT and RIGHT select the target bank.
 Repeat with an occupied target and count P1 or P4 separately. Physical press counts remain open.
 
+### Place a file on the next bank
+
+Start on Files with the sound selected and the panel hidden.
+
+| Input | Steps | Presses |
+| --- | --- | --- |
+| Keyboard | Enter, Right, target pad. | 3 |
+| SMC-PAD, preset 3 | PAD BANK, P6 Take file, PAD BANK, RIGHT, target pad. | 5 |
+| SMC-PAD, hold panel | Hold PAD BANK, P6 Take file, release, RIGHT, target pad. | 4 |
+
+While the file is in hand, E1 and E3 select the target pad and E4 its bank. Up and Down select a pad row. The file list stays until the owner places the file or puts it back (232).
+
 ### Replace a copy with a file
 
 Start on Pads with a copy in hand and a file selected in Files.
@@ -136,6 +148,15 @@ On SMC-PAD, start with the target panel visible. Cancel the copy to reach the no
 | SMC-PAD | P1 Cancel, P1 Screens, P9 Files, P6 Take file, target P14. | 5 |
 
 The badge changes from COPY to IN HAND. The target gets the file.
+
+### Retry a swap after a load
+
+Start with a swap source in hand and a target that loads. Hit the target once. The source and the selection stay (233). After the load, hit the same pad again.
+
+| Action after the refusal | Keyboard | SMC-PAD, preset 3 | SMC-PAD, hold panel |
+| --- | --- | --- | --- |
+| Retry on the ready target | Hit the target pad (1) | Hit the target pad (1) | Hit the target pad (1) |
+| Cancel | Esc (1) | PAD BANK, P1 Cancel, PAD BANK (3) | Hold PAD BANK, P1 Cancel (2) |
 
 ## Pads Sound strip
 

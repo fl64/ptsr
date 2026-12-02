@@ -2131,10 +2131,11 @@ impl App {
     /// Swaps the pad in hand with `abs`.
     pub(super) fn swap_with(&mut self, abs: usize) {
         self.flush_audio();
-        let Some(from) = self.pad_in_hand.take() else {
+        let Some(from) = self.pad_in_hand else {
             return;
         };
         if from == abs {
+            self.pad_in_hand = None;
             return;
         }
         if self.pads.loading[from].is_some() || self.pads.loading[abs].is_some() {
@@ -2148,6 +2149,7 @@ impl App {
             );
             return;
         }
+        self.pad_in_hand = None;
         let before = vec![
             (from, self.pads.snapshot(from)),
             (abs, self.pads.snapshot(abs)),
@@ -2757,11 +2759,13 @@ impl App {
         let Some((start, stop, len)) = self.pad_bounds(abs) else {
             return;
         };
-        let gap = (self.rate as usize / 100).max(1); // 10 ms, as the chop region
+        let gap = (self.rate as usize / 100)
+            .max(1)
+            .min(stop.saturating_sub(start).max(1));
         let region = if end {
             Region {
                 start,
-                end: to.clamp(start + gap, len),
+                end: to.clamp(start.saturating_add(gap).min(len), len),
             }
         } else {
             Region {
