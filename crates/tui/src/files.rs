@@ -12,11 +12,8 @@ pub(super) fn project_picker(p: &ProjectPickerView, s: &Status, width: u16) -> P
     let empty = p.entries.is_empty();
     for (i, name) in p.entries.iter().enumerate() {
         let row = format!("   {}", clip_name(name, width.saturating_sub(3) as usize));
-        lines.push(Line::from(if i == p.selected {
-            Span::styled(row, Style::new().fg(BG).bg(CYAN))
-        } else {
-            row.into()
-        }));
+        let cyan = Style::new().fg(CYAN).bold();
+        lines.push(list_line(row, i == p.selected, Style::new(), cyan));
     }
     lines.push(Line::default());
     match &p.naming {
@@ -188,12 +185,18 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, f: &Files, s: &Status) {
         let room = (list.width as usize)
             .saturating_sub(Span::raw(prefix).width() + Span::raw(suffix).width());
         let text = format!("{prefix}{}{suffix}", clip_name(name, room));
-        lines.push(match (i == f.selected, in_hand) {
-            (_, true) => Line::from(Span::styled(text, Style::new().fg(BG).bg(MAGENTA))),
-            (true, false) => Line::from(Span::styled(text, Style::new().fg(BG).bg(CYAN))),
-            (false, false) if *is_dir => Line::from(text).fg(TEXT),
-            (false, false) => Line::from(text).fg(DIM),
-        });
+        let hand = Style::new().fg(BG).bg(MAGENTA);
+        let plain = match (in_hand, *is_dir) {
+            (true, _) => hand,
+            (false, true) => Style::new().fg(TEXT),
+            (false, false) => Style::new().fg(DIM),
+        };
+        let chosen = if in_hand {
+            hand
+        } else {
+            Style::new().fg(CYAN).bold()
+        };
+        lines.push(list_line(text, i == f.selected, plain, chosen));
     }
     // keep the selection on screen
     let offset = (f.selected as u16 + 1).saturating_sub(list.height);

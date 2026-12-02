@@ -123,11 +123,8 @@ fn settings_body(st: &Settings, height: u16) -> Paragraph<'static> {
             let start = (p.selected + 1).saturating_sub(visible);
             for (i, name) in p.entries.iter().enumerate().skip(start).take(visible) {
                 let row = format!("   {name}");
-                lines.push(Line::from(if i == p.selected {
-                    Span::styled(row, Style::new().fg(BG).bg(CYAN))
-                } else {
-                    row.into()
-                }));
+                let cyan = Style::new().fg(CYAN).bold();
+                lines.push(list_line(row, i == p.selected, Style::new(), cyan));
             }
             lines.push(Line::default());
             lines.push(" knob 1/↑↓ select · LEFT/RIGHT folder".fg(DIM).into());

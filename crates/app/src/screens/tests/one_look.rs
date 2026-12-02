@@ -86,3 +86,53 @@ fn an_item_in_hand_shows_its_hint_on_every_screen() {
         }
     }
 }
+
+/// Scenario "A selected row starts with the mark".
+#[test]
+fn a_selected_row_starts_with_the_mark() {
+    use ratatui::style::{Color, Modifier};
+    let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+    let cyan = Color::Rgb(0x33, 0xE1, 0xFF);
+    for size in SIZES {
+        for (screen, mode) in [
+            (Screen::Files, Mode::Normal),
+            (Screen::Settings, Mode::Normal),
+            (Screen::Settings, Mode::PathsTab),
+            (Screen::Settings, Mode::FolderPicker),
+            (Screen::Chop, Mode::Bounds),
+            (Screen::Fx, Mode::Normal),
+            (Screen::Pads, Mode::Tone),
+            (Screen::Files, Mode::Picker),
+        ] {
+            let case = Case { screen, mode, size };
+            let now = Instant::now();
+            let (_, buffer) = render_app(case, &keymap, fixture(case, now), now);
+            let marks: Vec<_> = buffer
+                .content()
+                .chunks(usize::from(size.0))
+                .enumerate()
+                .flat_map(|(y, row)| {
+                    row.iter()
+                        .enumerate()
+                        .filter(|(_, cell)| cell.symbol() == "▸")
+                        .map(move |(x, cell)| {
+                            (
+                                x,
+                                y,
+                                *cell.style().fg.get_or_insert(Color::Reset),
+                                cell.modifier,
+                            )
+                        })
+                })
+                .collect();
+            // a folded block title also ends with `▸`; it is muted, not the selection
+            assert!(
+                marks
+                    .iter()
+                    .any(|(_, _, fg, modifier)| *fg == cyan && modifier.contains(Modifier::BOLD)),
+                "{} has no selected row mark: {marks:?}",
+                case.name()
+            );
+        }
+    }
+}

@@ -145,6 +145,9 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, f: &Fx, s: &Status) {
                     "       ".into()
                 });
             }
+            if framed {
+                spans.push(mark(is_selected && f.param.min(3) == param));
+            }
             spans.push(Span::styled(
                 pads::fx_row_knob(param, is_selected)
                     .map_or("  ".into(), |knob| format!("{knob} ")),
@@ -197,7 +200,8 @@ mod tests {
             rows[start + 1..start + 4].to_vec()
         };
         for (row, knob) in slot(1).iter().zip(["2 ", "3 ", "4 "]) {
-            assert!(row.trim_start_matches('│').starts_with(knob), "{joined}");
+            let body = row.trim_start_matches('│').trim_start_matches(['▸', ' ']);
+            assert!(body.starts_with(knob), "{joined}");
         }
         for row in slot(2) {
             let body = row.trim_start_matches('│');

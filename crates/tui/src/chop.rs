@@ -443,7 +443,8 @@ fn slice_edit(frame: &mut Frame, area: Rect, c: &Chop) {
             Style::new().fg(DIM)
         };
         lines.push(Line::from(vec![
-            Span::raw(if selected { "▸ " } else { "  " }),
+            mark(selected),
+            Span::raw(" "),
             Span::styled(format!("{label:<8}"), Style::new().fg(DIM)),
             Span::styled(value.clone(), style),
         ]));

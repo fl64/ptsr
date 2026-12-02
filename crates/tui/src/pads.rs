@@ -1019,7 +1019,7 @@ fn release_line(p: &Pads, sel: &PadView) -> Line<'static> {
         format!("{} ms", sel.release_ms),
     );
     if !sel.gate {
-        for span in line.spans.iter_mut().skip(1) {
+        for span in line.spans.iter_mut().skip(2) {
             if span.style.fg != Some(CYAN) && span.style.bg.is_none() {
                 span.style = span.style.fg(BORDER);
             }
@@ -1051,7 +1051,12 @@ fn param_line(p: &Pads, which: PadParam, label: &'static str, value: String) -> 
         (true, false) => Style::new().fg(DIM),
         (false, _) => style,
     };
-    let mut spans = vec![knob, label.fg(DIM), Span::styled(value, style)];
+    let mut spans = vec![
+        mark(p.param == which),
+        knob,
+        label.fg(DIM),
+        Span::styled(value, style),
+    ];
     if let Some((_, control)) = p.learn.iter().find(|(w, _)| *w == which) {
         spans.extend(learn_spans(&format!("  ◀ {control}")));
     }
