@@ -86,6 +86,9 @@ mod smc_holds;
 #[path = "smc_frames.rs"]
 pub(crate) mod smc_frames;
 
+#[path = "knob_roles.rs"]
+mod knob_roles;
+
 const SMC: &str = "SINCO SMC-PAD-Master 28:1";
 
 /// A verified SMC-PAD with the PAD BANK shortcut off: second-bank hits reach the panel.
@@ -1539,7 +1542,8 @@ fn settings_encoder_hints_follow_the_tab_and_picker() {
     assert!(drive.app.path_picker.is_some());
     turn(&mut drive, 30, 65);
     let shown = strip(&drive);
-    assert_eq!(shown.roles[0][..2], [("folder", true), ("value", false)]);
+    // a list shows no role on the knobs that do nothing in it (234)
+    assert_eq!(shown.roles[0][..2], [("folder", true), ("-", false)]);
     assert_eq!(shown.last_knob, Some(0));
     assert_eq!(
         drive
