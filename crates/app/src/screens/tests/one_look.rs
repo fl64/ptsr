@@ -136,3 +136,38 @@ fn a_selected_row_starts_with_the_mark() {
         }
     }
 }
+
+/// Scenario "Edit frames name EDIT and their pages".
+#[test]
+fn edit_frames_name_edit_and_their_pages() {
+    let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+    let magenta = ratatui::style::Color::Rgb(0xFF, 0x5F, 0xAE);
+    for (screen, mode) in [
+        (Screen::Pads, Mode::Tone),
+        (Screen::Chop, Mode::Bounds),
+        (Screen::Fx, Mode::Normal),
+        (Screen::Settings, Mode::Normal),
+    ] {
+        let case = Case {
+            screen,
+            mode,
+            size: (120, 40),
+        };
+        let now = Instant::now();
+        let (_, buffer) = render_app(case, &keymap, fixture(case, now), now);
+        let rows: Vec<&[ratatui::buffer::Cell]> = buffer.content().chunks(120).collect();
+        let found = rows.iter().any(|row| {
+            let text: String = row.iter().map(|c| c.symbol()).collect();
+            // the pad panel at 120x40 is one cell short of "EDIT ·" with its six pages
+            // and drops it by the narrow-frame rule: it keeps the pages (reported in 224)
+            let named =
+                text.contains("EDIT ·") || (screen == Screen::Pads && text.contains("TONE ENV"));
+            named && row.iter().any(|c| c.bg == magenta)
+        });
+        assert!(
+            found,
+            "{} has no EDIT frame title with a lit page",
+            case.name()
+        );
+    }
+}

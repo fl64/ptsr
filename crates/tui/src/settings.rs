@@ -53,25 +53,27 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, st: &Settings, s: &Status) {
     frame.render_widget(heading, header);
     // the body in the edit frame, the tabs as its pages, the open one lit (98g)
     let names = ["AUDIO", "INPUT", "MIDI", "PATHS"];
-    let page = |name: &'static str, open: bool| {
+    let page = |name: &str, open: bool| {
         if open {
-            Span::styled(name, Style::new().fg(BG).bg(MAGENTA).bold())
+            Span::styled(name.to_string(), Style::new().fg(BG).bg(MAGENTA).bold())
         } else {
-            name.fg(DIM)
+            Span::styled(name.to_string(), Style::new().fg(DIM))
         }
     };
-    let mut tabs = vec![Span::styled(" SETTINGS ·", Style::new().fg(MAGENTA).bold())];
+    let mut tabs = vec![Span::styled(" EDIT ·", Style::new().fg(MAGENTA).bold())];
     for (i, name) in names.iter().enumerate() {
         tabs.push(" ".into());
         tabs.push(page(name, st.tab == i));
     }
     tabs.push(" ".into());
-    if tabs.iter().map(Span::width).sum::<usize>() + 2 > usize::from(body.width) {
-        tabs = vec![
-            " ".into(),
-            page(names.get(st.tab).copied().unwrap_or("SETTINGS"), true),
-            " ".into(),
-        ];
+    let room = usize::from(body.width);
+    // as the pad panel: a narrow frame drops "EDIT ·" first, then names the open page only
+    if tabs.iter().map(Span::width).sum::<usize>() + 2 > room {
+        tabs.remove(0);
+    }
+    if tabs.iter().map(Span::width).sum::<usize>() + 2 > room {
+        let at = st.tab.min(names.len() - 1);
+        tabs = vec![" ".into(), page(names[at], true), " ".into()];
     }
     let block = Block::bordered()
         .border_style(Style::new().fg(MAGENTA))

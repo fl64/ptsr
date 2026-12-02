@@ -3253,10 +3253,7 @@ mod tests {
                 "{header}"
             );
             let frame = row_text(&rows, 2);
-            assert!(
-                frame.contains("SETTINGS · AUDIO INPUT MIDI PATHS"),
-                "{frame}"
-            );
+            assert!(frame.contains("EDIT · AUDIO INPUT MIDI PATHS"), "{frame}");
             assert!(rows[3..h as usize - 4].iter().any(|row| {
                 row.iter()
                     .map(|c| c.0.as_str())
@@ -7663,7 +7660,7 @@ mod tests {
                 let rows = draw_rows(&Screen::Settings(st), w, h);
                 let frame = row_text(&rows, 2);
                 assert!(
-                    frame.contains("SETTINGS · AUDIO INPUT MIDI PATHS"),
+                    frame.contains("EDIT · AUDIO INPUT MIDI PATHS"),
                     "{w}x{h}: {frame}"
                 );
                 for (i, name) in names.iter().enumerate() {
@@ -7778,7 +7775,7 @@ mod tests {
             ..settings_view(3, 0)
         };
         let text = settings_text(st);
-        assert!(text.contains("SETTINGS · AUDIO INPUT MIDI PATHS"), "{text}");
+        assert!(text.contains("EDIT · AUDIO INPUT MIDI PATHS"), "{text}");
         assert!(text.contains("projects root ~/beats/projects"), "{text}");
         assert!(text.contains("samples root ~/beats/samples"), "{text}");
     }
