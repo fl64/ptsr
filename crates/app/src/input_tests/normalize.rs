@@ -400,3 +400,106 @@ fn a_later_slice_takes_the_gain() {
     assert!(drive.app.pads.link[target].is_some(), "slice 2 is on pad W");
     assert!((drive.app.pads.sound_gain_db[target] - 5.0).abs() < 0.05);
 }
+
+/// Scenario "Normalize keeps the slice levels" (chopping), the sound: a loud low hit and a
+/// quiet high hit of one sample, before and after `norm`. The loud slice peaks at −1 dB and
+/// the quiet slice keeps its distance to it. The files go to `renders/` for the owner.
+#[test]
+fn render_the_normalized_slices() {
+    use engine::checks::{first_non_finite, max_step, onsets, peak};
+    use engine::offline::{Event, Scenario, render, write_wav};
+    let sr = 48_000u32;
+    let ms = |n: usize| sr as usize / 1000 * n;
+    // slice 1: a decaying 110 Hz tone at −13 dB; slice 2: a 2 kHz tone 12 dB quieter
+    let tone = |i: usize, level: f32, hz: f32, decay: f32| {
+        let t = (i % ms(400)) as f32 / sr as f32;
+        level * (-t * decay).exp() * (t * hz * std::f32::consts::TAU).sin()
+    };
+    let samples: Vec<f32> = (0..ms(800))
+        .map(|i| {
+            if i < ms(400) {
+                tone(i, 0.224, 110.0, 9.0)
+            } else {
+                tone(i, 0.056, 2_000.0, 20.0)
+            }
+        })
+        .collect();
+    let sound = Arc::new(Sample::mono(samples));
+    let mut drive = hold_drive();
+    drive.prepare_chop(sound.clone(), 2);
+    drive.link_chop_pad(0, 0);
+    drive.link_chop_pad(1, 1);
+    drive.app.chop.as_mut().unwrap().select_slice(0);
+    norm(&mut drive);
+    let db = drive.app.pads.sound_gain_db[0];
+    assert_eq!(
+        drive.app.pads.sound_gain_db[1], db,
+        "one gain for the sample"
+    );
+    let regions = [drive.app.pads.region[0], drive.app.pads.region[1]];
+    let play = |db: f32| {
+        let mut all = Vec::new();
+        for (pad, region) in regions.into_iter().enumerate() {
+            all.push(Event {
+                frame: 0,
+                cmd: Command::SetPadSound {
+                    pad,
+                    sound: Some(sound.clone()),
+                },
+            });
+            all.push(Event {
+                frame: 0,
+                cmd: Command::SetPadRegion { pad, region },
+            });
+            all.push(Event {
+                frame: 0,
+                cmd: Command::SetSoundGain {
+                    pad,
+                    gain: 10f32.powf(db / 20.0),
+                },
+            });
+        }
+        for (pad, at) in [(0, 50), (1, 550)] {
+            all.push(Event {
+                frame: ms(at),
+                cmd: Command::PadPress { pad, velocity: 1.0 },
+            });
+        }
+        let sc = Scenario {
+            sample_rate: sr,
+            frames: ms(1000),
+            events: all,
+        };
+        render(&mut engine::Engine::new(sr), &sc, 128)
+    };
+    let (bl, br) = play(0.0);
+    let (al, ar) = play(db);
+    for out in [&bl, &al] {
+        assert_eq!(first_non_finite(out), None, "no NaN or infinities");
+        assert!(peak(out) < 1.0, "no clipping: {}", peak(out));
+        let hits = onsets(out, 1e-4, ms(100));
+        assert_eq!(hits.len(), 2, "two hits: {hits:?}");
+        for (got, want) in hits.iter().zip([50, 550]) {
+            assert!(
+                got.abs_diff(ms(want)) <= 1,
+                "hit at {got}, want {}",
+                ms(want)
+            );
+        }
+        assert!(max_step(out) < 0.1, "no click: {}", max_step(out));
+    }
+    let level = |out: &[f32], from: usize| 20.0 * peak(&out[ms(from)..ms(from + 400)]).log10();
+    assert!(
+        (level(&al, 50) + 1.0).abs() < 0.1,
+        "the loud slice at −1 dB"
+    );
+    let before = level(&bl, 550) - level(&bl, 50);
+    let after = level(&al, 550) - level(&al, 50);
+    assert!(
+        (before - after).abs() < 0.1,
+        "the distance stays: {before:.2} {after:.2}"
+    );
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../renders");
+    write_wav(&dir.join("227-normalize-slices-before.wav"), sr, &bl, &br).unwrap();
+    write_wav(&dir.join("227-normalize-slices-after.wav"), sr, &al, &ar).unwrap();
+}
