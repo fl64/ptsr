@@ -4504,7 +4504,7 @@ mod tests {
     }
 
     /// 70 pad-playback "The closed panel names the edit key": the first row ends with
-    /// `Enter: edit` while the edit is closed; in the edit the frame tells and the hint goes.
+    /// `Enter edit` while the edit is closed; in the edit the frame tells and the hint goes.
     #[test]
     fn the_closed_panel_names_the_edit_key() {
         let row = |edit: Option<&'static str>| {
@@ -4519,12 +4519,12 @@ mod tests {
                 .unwrap_or_default()
         };
         assert!(
-            row(None).contains("pad W  bank 1   Enter: edit"),
+            row(None).contains("pad W  bank 1   Enter edit"),
             "{}",
             row(None)
         );
         assert!(
-            !row(Some("TONE")).contains("Enter: edit"),
+            !row(Some("TONE")).contains("Enter edit"),
             "{}",
             row(Some("TONE"))
         );
@@ -5899,8 +5899,8 @@ mod tests {
                 let positions = (
                     at("KEYS", 1),
                     at("MESSAGES", 1),
-                    at("Tab/LEFT/RIGHT", h - 5),
-                    at("F1/Esc", h - 5),
+                    at("Tab tabs", h - 5),
+                    at("F1 Esc", h - 5),
                 );
                 assert_eq!(positions, *expected.get_or_insert(positions));
                 for (x, active) in [(positions.0, !messages), (positions.1, messages)] {
@@ -5909,7 +5909,7 @@ mod tests {
                 }
                 let footer: String = (0..w).map(|x| buffer[(x, h - 5)].symbol()).collect();
                 assert_eq!(footer.contains("↑↓ scroll"), messages);
-                assert_eq!(footer.contains("PgUp/PgDn page"), messages);
+                assert_eq!(footer.contains("PgUp PgDn page"), messages);
             }
         }
     }
@@ -5997,7 +5997,7 @@ mod tests {
                     .map(|row| row.iter().map(|cell| cell.symbol()).collect())
                     .collect();
                 assert!(rows[1].contains("[MESSAGES]"));
-                assert!(rows[height as usize - 5].contains("F1/Esc close"));
+                assert!(rows[height as usize - 5].contains("F1 Esc close"));
                 // Cell positions, not UTF-8 indices: wide glyphs occupy a second cell.
                 let buffer = term.backend().buffer();
                 for y in 2..height - 5 {
@@ -7833,7 +7833,7 @@ mod tests {
         assert!(text.contains("PICK THE PROJECTS ROOT"), "{text}");
         assert!(text.contains("beats"), "{text}");
         assert!(text.contains("Field"), "{text}");
-        assert!(text.contains("Enter/P4 pick · Esc/P1 cancel"), "{text}");
+        assert!(text.contains("Enter pick · Esc cancel"), "{text}");
         assert!(!text.contains("Projects root"), "{text}");
     }
 
@@ -7849,7 +7849,7 @@ mod tests {
         assert!(text.contains(" PROJECTS "), "{text}");
         assert!(text.contains("MyBeat"), "{text}");
         assert!(text.contains("Field"), "{text}");
-        assert!(text.contains("Enter/P4 open"), "{text}");
+        assert!(text.contains("Enter open"), "{text}");
         assert!(!text.contains("name:"), "{text}");
     }
 
@@ -7864,7 +7864,7 @@ mod tests {
         });
         assert!(text.contains("no projects yet"), "{text}");
         assert!(text.contains("name: NewB"), "{text}");
-        assert!(text.contains("Enter/P4 create"), "{text}");
+        assert!(text.contains("Enter create"), "{text}");
         assert!(!text.contains("Enter open"), "{text}");
     }
 

@@ -169,6 +169,10 @@ fn edit_frames_name_edit_and_their_pages() {
             "{} has no EDIT frame title with a lit page",
             case.name()
         );
+        if screen == Screen::Pads {
+            let title: String = rows[1].iter().map(|c| c.symbol()).collect();
+            assert!(title.contains("EDIT"), "the screen title shows EDIT: {title}");
+        }
     }
 }
 
@@ -176,9 +180,85 @@ fn edit_frames_name_edit_and_their_pages() {
 #[test]
 fn the_panel_line_names_the_panel_page_and_the_knob_page() {
     for size in SIZES {
-        let text = rows_of(Screen::Pads, Mode::PanelEdit, size).join("\n");
-        for part in ["PANEL", "Screens · Pad · [Edit]", "knobs "] {
+        let now = Instant::now();
+        let case = Case {
+            screen: Screen::Pads,
+            mode: Mode::PanelEdit,
+            size,
+        };
+        let mut app = fixture(case, now);
+        app.pads.param = pads::Param::Source;
+        let text = drawn_rows(case, app, now).join("\n");
+        for part in ["PANEL", "Screens · Pad · [Edit]", "knobs SOURCE"] {
             assert!(text.contains(part), "{size:?} lacks {part}:\n{text}");
         }
     }
+}
+
+/// A control name as hints write it: a key, a modifier chord, a device pad, button or knob.
+fn is_control(token: &str) -> bool {
+    let named = [
+        "Esc", "Enter", "Tab", "Space", "Bksp", "Shift", "Del", "PgUp", "PgDn", "LEFT", "RIGHT",
+        "PLAY", "STOP", "RECORD",
+    ];
+    let numbered = |prefix: &str, max: u32| {
+        token
+            .strip_prefix(prefix)
+            .and_then(|n| n.parse::<u32>().ok())
+            .is_some_and(|n| (1..=max).contains(&n))
+    };
+    named.contains(&token)
+        || numbered("F", 12)
+        || numbered("P", 16)
+        || numbered("E", 8)
+        || token.starts_with("Ctrl+")
+        || token.starts_with("Alt+")
+        || (token.chars().count() == 1 && token.chars().all(|c| c.is_ascii_uppercase()))
+        || (!token.is_empty() && token.chars().all(|c| "↑↓←→".contains(c)))
+}
+
+/// The spelling faults of one row: `A/B` control pairs and `KEY:` before the words.
+fn spelling_faults(row: &str) -> Vec<String> {
+    // a question answer row keeps `Enter: replace · Esc: keep` (VISUAL.md 2.8)
+    if (row.contains("Enter: ") && row.contains("Esc: ")) || row.contains("SMC P1: ") {
+        return Vec::new();
+    }
+    let mut faults = Vec::new();
+    for token in row.split(|c: char| c.is_whitespace() || c == '│' || c == '·') {
+        let token = token.trim_matches(|c: char| "()[],.".contains(c));
+        let parts: Vec<_> = token.split('/').collect();
+        if parts.len() > 1 && parts.iter().all(|part| is_control(part)) {
+            faults.push(token.to_string());
+        }
+        if let Some(stem) = token.strip_suffix(':')
+            && is_control(stem)
+        {
+            faults.push(token.to_string());
+        }
+    }
+    faults
+}
+
+/// Scenario "Keys are spelled one way": every screen and mode of the catalogue.
+#[test]
+fn keys_are_spelled_one_way() {
+    assert_eq!(spelling_faults("I/K select · Esc: back"), ["I/K", "Esc:"]);
+    assert!(spelling_faults("KB Enter: replace · Esc: keep").is_empty());
+    assert!(spelling_faults("SMC P1: Back · P4: Retry Save").is_empty());
+    assert!(spelling_faults("bar 1/4 · 128 / 48 kHz · /home/a/B").is_empty());
+    let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+    let mut faults = Vec::new();
+    for case in matrix() {
+        let now = Instant::now();
+        let (_, buffer) = render_at(case, &keymap, now);
+        let area = buffer.area;
+        for y in 0..area.height {
+            let row: String = (0..area.width).map(|x| buffer[(x, y)].symbol()).collect();
+            for fault in spelling_faults(&row) {
+                faults.push(format!("{}: {fault} in «{}»", case.name(), row.trim()));
+            }
+        }
+    }
+    faults.dedup();
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
 }

@@ -597,7 +597,7 @@ impl App {
         let leave = exit
             .as_ref()
             .map_or_else(String::new, |key| format!(" · {key} done"));
-        let done = exit.map_or_else(|| "Esc done".into(), |key| format!("Esc/{key} done"));
+        let done = exit.map_or_else(|| "Esc done".into(), |key| format!("Esc {key} done"));
         let controls = if learn.pending.is_some() {
             format!("Enter bind · Esc keep{leave}")
         } else if learn.clearing {
@@ -665,18 +665,18 @@ impl App {
                 .collect::<Vec<_>>();
             keys.sort();
             keys.dedup();
-            let keys = super::letters_first(keys).join("/");
+            let keys = super::letters_first(keys).join(" ");
             if keys.is_empty() { "none".into() } else { keys }
         };
         let close = keys(&[Action::Back, Action::PatternControls]);
         let close = if selected == super::pattern_record::CLEAR_ROW
-            && close.split('/').any(|key| key == "Enter")
+            && close.split(' ').any(|key| key == "Enter")
         {
             let back = close
-                .split('/')
+                .split(' ')
                 .filter(|key| *key != "Enter")
                 .collect::<Vec<_>>()
-                .join("/");
+                .join(" ");
             if back.is_empty() {
                 "Enter clear".into()
             } else {
@@ -982,7 +982,7 @@ impl App {
             ));
             rows.push((
                 self.help_bindings(keymap, Action::PatternOverviewEmptyToggle)
-                    .join("/"),
+                    .join(" "),
                 format!(
                     "Empty rows: {}. Switch all rows without changing A1.",
                     if self.pattern_view.hide_empty_banks {
@@ -1499,7 +1499,7 @@ impl App {
                     .iter()
                     .flat_map(|&action| self.help_bindings(keymap, action))
                     .collect::<Vec<_>>()
-                    .join("/");
+                    .join(" ");
                 (
                     if keys.is_empty() { "none".into() } else { keys },
                     label.into(),
@@ -1519,7 +1519,7 @@ impl App {
                     .flat_map(|action| self.help_bindings(keymap, action))
                     .filter(|key| key.starts_with("Pg") == page)
                     .collect::<Vec<_>>()
-                    .join("/");
+                    .join(" ");
                 if keys.is_empty() { "none".into() } else { keys }
             };
             let bank = (bank_of(true), "bank".into());
@@ -1531,7 +1531,7 @@ impl App {
                     .flat_map(|action| self.help_bindings(keymap, action))
                     .filter(|key| matches!(key.as_str(), "↑" | "↓") == arrows)
                     .collect::<Vec<_>>()
-                    .join("/");
+                    .join(" ");
                 if keys.is_empty() { "none".into() } else { keys }
             };
             // The Alt arrows still change the view for one release: the help names Y and H.
@@ -1542,12 +1542,12 @@ impl App {
                     .filter(|key| !key.contains('+'))
                     .cloned()
                     .collect::<Vec<_>>()
-                    .join("/");
-                if keys.is_empty() { all.join("/") } else { keys }
+                    .join(" ");
+                if keys.is_empty() { all.join(" ") } else { keys }
             };
             let view = (
                 format!(
-                    "{}/{}",
+                    "{} {}",
                     // H, the pad mode key, is the coarser view on the Pattern screen (176).
                     if plain(Action::PadModeNext).is_empty() {
                         plain(Action::PatternViewPrev)
@@ -1687,7 +1687,7 @@ impl App {
                 .into_iter()
                 .map(|k| k.replace('+', " "))
                 .collect::<Vec<_>>()
-                .join("/");
+                .join(" ");
             (
                 if keys.is_empty() { "none".into() } else { keys },
                 text.to_string(),
@@ -1705,7 +1705,7 @@ impl App {
                     .into_iter()
                     .map(|k| k.replace('+', " "))
                     .collect::<Vec<_>>()
-                    .join("/");
+                    .join(" ");
                 if keys.is_empty() { "none".into() } else { keys }
             };
             let mut items = vec![
@@ -1736,10 +1736,10 @@ impl App {
             ];
             let close = keys(&[Action::Back, Action::PatternControls]);
             if selected == super::pattern_record::CLEAR_ROW
-                && close.split('/').any(|key| key == "Enter")
+                && close.split(' ').any(|key| key == "Enter")
             {
                 let back = close
-                    .split('/')
+                    .split(' ')
                     .find(|key| *key != "Enter")
                     .unwrap_or("none");
                 items.push(("Enter".into(), format!("clear · {back} close")));
@@ -1757,7 +1757,7 @@ impl App {
                 item(Action::Undo, "undo"),
                 (
                     format!(
-                        "{}/{}",
+                        "{} {}",
                         item(Action::Back, "").0,
                         item(Action::PatternErase, "").0
                     ),
@@ -1846,7 +1846,7 @@ impl App {
         {
             let previous = item(Action::PatternViewPrev, "view");
             let next = item(Action::PatternViewNext, "view");
-            items.push((format!("{}/{}", previous.0, next.0), "view".into()));
+            items.push((format!("{} {}", previous.0, next.0), "view".into()));
         }
         let file_task_first = self.screen == Screen::Files
             && !pass
@@ -1878,7 +1878,7 @@ impl App {
             groups.truncate(at + 1);
             let mut clock = super::transport_help(keymap, self.screen);
             clock.items.truncate(1);
-            let marks = self.help_bindings(keymap, Action::HelpToggle).join("/");
+            let marks = self.help_bindings(keymap, Action::HelpToggle).join(" ");
             if !marks.is_empty() {
                 clock.items.push((marks, "marks".into()));
             }
@@ -2083,16 +2083,14 @@ impl App {
             view.side.retain(|line| {
                 line != chop::hint_more_slices() && line != chop::hint_put_on_pads()
             });
-            view.side.push("LEFT RIGHT: panel pages".into());
+            view.side.push("LEFT RIGHT panel pages".into());
         }
         // The SMC-PAD words name the cell that does `to pads` on this panel (220).
         if tui::pads::smc_words() {
             let cell = self
                 .panel
                 .label_slot(super::panel::View::Chop, "to pads")
-                .map(|(_, slot)| {
-                    format!("P{}: put on pads", tui::device_number(usize::from(slot)))
-                });
+                .map(|(_, slot)| format!("P{} put on pads", tui::device_number(usize::from(slot))));
             view.side.retain_mut(|line| {
                 if line != chop::hint_put_on_pads() {
                     return true;

@@ -1382,7 +1382,7 @@ fn learning_footer_follows_real_controls() {
     drive.tap(KeyCode::F(9), M::NONE);
     let view = drive.app.learning_view(&drive.keymap).unwrap();
     assert!(
-        view.controls.contains("H L select") && view.controls.contains("Esc/F9 done"),
+        view.controls.contains("H L select") && view.controls.contains("Esc F9 done"),
         "{}",
         view.controls
     );

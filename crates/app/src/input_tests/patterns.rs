@@ -736,7 +736,7 @@ fn f1_pages_captions_follow_one_accepted_snapshot_on_both_tabs() {
                         f1_pages_row(&frame, 0)
                     );
                     assert!(f1_pages_row(&frame, size.1 - 4).trim().is_empty());
-                    assert!(f1_pages_row(&frame, size.1 - 5).contains("F1/Esc"));
+                    assert!(f1_pages_row(&frame, size.1 - 5).contains("F1 Esc"));
                 }
             }
             app_capture_frames(&mut drive, 24000);
@@ -933,12 +933,12 @@ fn pattern_panel_keyboard_edits_only_the_shown_setting_on_every_screen() {
                 .collect();
             assert_eq!(values[..3], ["2", "1/32", "90 %"]);
             assert!(
-                view.controls[0].contains("I/K select"),
+                view.controls[0].contains("I K select"),
                 "{}",
                 view.controls[0]
             );
             assert!(
-                view.controls[0].contains("J/L change"),
+                view.controls[0].contains("J L change"),
                 "{}",
                 view.controls[0]
             );
@@ -12454,7 +12454,7 @@ fn erasure_help_names_both_forms() {
     for item in [
         ("pads", "erase all A1 hits"),
         ("Ctrl Z", "undo"),
-        ("Esc/Alt E", "exit"),
+        ("Esc Alt E", "exit"),
     ] {
         assert!(
             items.iter().any(|(k, t)| k == item.0 && t == item.1),
@@ -12959,7 +12959,7 @@ fn pattern_keys_follow_the_effective_binding() {
     };
     assert_eq!(
         shown(&drive),
-        Some(("Alt N/N".into(), "pattern keys".into()))
+        Some(("Alt N N".into(), "pattern keys".into()))
     );
     assert!(
         drive
@@ -12975,7 +12975,7 @@ fn pattern_keys_follow_the_effective_binding() {
     // N stays bound on Pads (175), so help lists it next to the owner key.
     assert_eq!(
         shown(&drive),
-        Some(("Alt U/N".into(), "pattern keys".into()))
+        Some(("Alt U N".into(), "pattern keys".into()))
     );
     drive
         .keymap

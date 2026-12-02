@@ -504,7 +504,7 @@ fn controller_page_keeps_the_f1_frame() {
         for _ in 0..4 {
             let rows = screen(&mut drive, size);
             let title = rows.iter().position(|r| r.contains("KEYS")).unwrap();
-            let footer = rows.iter().rposition(|r| r.contains("F1/Esc")).unwrap();
+            let footer = rows.iter().rposition(|r| r.contains("F1 Esc")).unwrap();
             let x = |text: &str| rows[title].find(text).unwrap();
             frames.push([
                 title,
@@ -513,8 +513,8 @@ fn controller_page_keeps_the_f1_frame() {
                 x("KEYS"),
                 x("MESSAGES"),
                 x("CONTROLLER"),
-                rows[footer].find("Tab/LEFT/RIGHT").unwrap(),
-                rows[footer].find("F1/Esc").unwrap(),
+                rows[footer].find("Tab tabs").unwrap(),
+                rows[footer].find("F1 Esc").unwrap(),
             ]);
             drive.tap(KeyCode::Tab, M::NONE);
         }
@@ -602,7 +602,7 @@ fn help_shows_pad_1_bottom_left() {
     assert!(row_of("P13") < row_of("P1"), "{text}");
     assert_eq!(row_of("P1"), row_of("P4"), "{text}");
     assert!(
-        text.contains("PAD BANK: screen actions, LEFT: screens."),
+        text.contains("PAD BANK screen actions · LEFT screens."),
         "{text}"
     );
 }

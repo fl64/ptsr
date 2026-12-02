@@ -10,10 +10,10 @@ fn smc_side(line: &str) -> Option<String> {
     }
     Some(match line {
         "J L pick the slice, a pad hit places it" => "a pad hit places the next slice".into(),
-        "Tab: all in order" | "Tab: back to by hand" => "PAD BANK + 16: order".into(),
-        "Enter: apply · Esc: back" => "PAD BANK + 4 apply · PAD BANK + 1 cancel".into(),
-        "P: put them on pads" => "PAD BANK + 16: assign".into(),
-        "Ctrl+1…8: more slices" => return None,
+        "Tab all in order" | "Tab back to by hand" => "PAD BANK+P16 order".into(),
+        "Enter apply · Esc back" => "PAD BANK+P4 apply · PAD BANK+P1 cancel".into(),
+        "P put them on pads" => "PAD BANK+P16 assign".into(),
+        "Ctrl+1…8 more slices" => return None,
         line => line.to_string(),
     })
 }
@@ -490,9 +490,9 @@ mod tests {
         crate::pads::set_smc_words(true);
         let lines: Vec<_> = [
             "J L pick the slice, a pad hit places it",
-            "Tab: all in order",
-            "Enter: apply · Esc: back",
-            "Ctrl+1…8: more slices",
+            "Tab all in order",
+            "Enter apply · Esc back",
+            "Ctrl+1…8 more slices",
             "3 slices → bank 1",
         ]
         .iter()
@@ -503,14 +503,14 @@ mod tests {
             lines,
             [
                 "a pad hit places the next slice",
-                "PAD BANK + 16: order",
-                "PAD BANK + 4 apply · PAD BANK + 1 cancel",
+                "PAD BANK+P16 order",
+                "PAD BANK+P4 apply · PAD BANK+P1 cancel",
                 "3 slices → bank 1",
             ]
         );
         assert_eq!(
-            smc_side("Tab: all in order").as_deref(),
-            Some("Tab: all in order")
+            smc_side("Tab all in order").as_deref(),
+            Some("Tab all in order")
         );
     }
 }

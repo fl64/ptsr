@@ -564,7 +564,7 @@ fn a1_setup_names_its_knobs() {
     turn(&mut drive, 30, 65);
     assert_eq!(
         line(&drive),
-        "A1 SETUP · K3 bars · K4 tempo · K6 quantize · K7 strength · PAD BANK: P1 close"
+        "A1 SETUP · K3 bars · K4 tempo · K6 quantize · K7 strength · PAD BANK, P1 close"
     );
 }
 
@@ -1309,7 +1309,7 @@ fn assign_hints_name_the_active_panel_route() {
 
         button(&mut drive, RIGHT);
         if can_hold {
-            assert_mode_controls(&mut drive, &["ASSIGN", "PAD BANK: P4 apply", "P1 cancel"]);
+            assert_mode_controls(&mut drive, &["ASSIGN", "PAD BANK, P4 apply", "P1 cancel"]);
             hold(&mut drive, true);
         } else {
             assert_mode_controls(

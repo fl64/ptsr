@@ -19,34 +19,35 @@ pub(super) fn project_picker(p: &ProjectPickerView, s: &Status, width: u16) -> P
     match &p.naming {
         Some(name) => {
             lines.push(format!("name: {name}").into());
-            lines.push(" Enter/P4 create · Esc/P1 back to list".fg(DIM).into());
+            let hint = if crate::pads::smc_words() {
+                " P4 create · P1 back to list"
+            } else {
+                " Enter create · Esc back to list"
+            };
+            lines.push(hint.fg(DIM).into());
         }
         // after SMC-PAD input the hint names the held button with the pads (F32)
         // with no project, pad 4 makes one with a date name (138)
         None if crate::pads::smc_words() && empty => {
             lines.push(
-                " PAD BANK + 4 new project (date name) · PAD BANK + 1 close"
+                " PAD BANK+P4 new project · PAD BANK+P1 close"
                     .fg(DIM)
                     .into(),
             );
         }
         None if crate::pads::smc_words() => {
             lines.push(
-                " knob 1 select · PAD BANK + 4 open · PAD BANK + 1 close"
+                " E1 select · PAD BANK+P4 open · PAD BANK+P1 close"
                     .fg(DIM)
                     .into(),
             );
         }
         None if empty => {
-            lines.push(
-                " type a name · Enter/P4 date name · Esc/P1 close"
-                    .fg(DIM)
-                    .into(),
-            );
+            lines.push(" type a name · Enter date name · Esc close".fg(DIM).into());
         }
         None => {
             lines.push(
-                " knob 1/↑↓ select · Enter/P4 open · type a name · Esc/P1 close"
+                " ↑↓ select · Enter open · type a name · Esc close"
                     .fg(DIM)
                     .into(),
             );
@@ -251,10 +252,10 @@ mod tests {
         crate::pads::set_smc_words(false);
         let keys = picker_text(&view);
         assert!(
-            smc.contains("PAD BANK + 4 open · PAD BANK + 1 close"),
+            smc.contains("PAD BANK+P4 open · PAD BANK+P1 close"),
             "{smc}"
         );
-        assert!(keys.contains("Enter/P4 open"), "{keys}");
+        assert!(keys.contains("Enter open"), "{keys}");
         let empty = ProjectPickerView {
             entries: Vec::new(),
             selected: 0,
@@ -263,7 +264,7 @@ mod tests {
         crate::pads::set_smc_words(true);
         let smc = picker_text(&empty);
         crate::pads::set_smc_words(false);
-        assert!(smc.contains("PAD BANK + 4 new project"), "{smc}");
-        assert!(smc.contains("PAD BANK + 1 close"), "{smc}");
+        assert!(smc.contains("PAD BANK+P4 new project"), "{smc}");
+        assert!(smc.contains("PAD BANK+P1 close"), "{smc}");
     }
 }

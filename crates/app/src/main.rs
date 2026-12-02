@@ -2541,13 +2541,13 @@ fn chop_view_routed<'a>(
             }
             side.push(
                 if by_hand {
-                    "Tab: all in order"
+                    "Tab all in order"
                 } else {
-                    "Tab: back to by hand"
+                    "Tab back to by hand"
                 }
                 .into(),
             );
-            side.push("Enter: apply · Esc: back".into());
+            side.push("Enter apply · Esc back".into());
             (
                 mode.to_string(),
                 side,

@@ -2498,12 +2498,12 @@ mod tests {
                 (
                     Screen::Pads,
                     Mode::Picker,
-                    ["knob 1/↑↓", "Enter/P4", "Esc/P1"],
+                    ["↑↓ select", "Enter open", "Esc close"],
                 ),
                 (
                     Screen::Settings,
                     Mode::FolderPicker,
-                    ["knob 1/↑↓", "Enter/P4", "Esc/P1"],
+                    ["↑↓ select", "Enter pick", "Esc cancel"],
                 ),
             ] {
                 let case = Case { screen, mode, size };
@@ -3103,7 +3103,7 @@ L="none"
                 "{size:?}: the focused line fits whole: {text}"
             );
             let help = rows[usize::from(size.1) - 3..].join("\n");
-            for key in ["I/K", "J/L", "Esc", "/N"] {
+            for key in ["I K", "J L", "Esc", " N "] {
                 assert!(help.contains(key), "{size:?} {key}: {help}");
             }
         }
@@ -3154,11 +3154,11 @@ L="none"
                 }
                 let shown = text(app);
                 assert!(shown.contains(hint), "{size:?}: {hint}\n{shown}");
-                // N also closes the focus (175), so the keys read Alt+N/Enter/Esc/N.
+                // N also closes the focus (175), so the keys read Enter Esc N.
                 let enter = if rows == 3 {
                     "Enter clear"
                 } else {
-                    "Enter/Esc/N close"
+                    "Enter Esc N close"
                 };
                 assert!(shown.contains(enter), "{size:?}: {enter}\n{shown}");
             }
@@ -4640,13 +4640,13 @@ L="none"
             }));
             let help = render_text(setup_with_help);
             assert!(help.contains("Close A1 Setup."), "{help}");
-            assert!(help.contains("Alt+N/Enter/Esc/N close"), "{help}");
+            assert!(help.contains("Alt+N Enter Esc N close"), "{help}");
             assert!(!help.contains("Bksp clear"), "{help}");
             assert!(!help.contains("PANEL │ HELP"), "{help}");
 
             let shown = render_text(make_setup());
             assert!(
-                shown.contains("A1 SETUP") && shown.contains("Enter/Esc/N close"),
+                shown.contains("A1 SETUP") && shown.contains("Enter Esc N close"),
                 "{shown}"
             );
             assert!(!shown.contains("Bksp clear"), "{shown}");
@@ -4805,16 +4805,17 @@ L="none"
                     app
                 };
                 for (page, title, cue) in [
-                    (Page::Tasks, "[THIS SCREEN]", "P5/P6 page"),
-                    (Page::Help, "[KEYS]", "P5/P6 page"),
-                    (Page::Messages, "[MESSAGES]", "P5/P6/PgUp/PgDn page"),
-                    (Page::Controller, "[CONTROLLER]", "P5/P6 select"),
+                    // the last input is a key: the footer names keys only (224)
+                    (Page::Tasks, "[THIS SCREEN]", "↑↓ recipe"),
+                    (Page::Help, "[KEYS]", "Tab tabs"),
+                    (Page::Messages, "[MESSAGES]", "PgUp PgDn page"),
+                    (Page::Controller, "[CONTROLLER]", "↑↓←→ select"),
                 ] {
                     let mut app = make();
                     app.help_overlay.page = page;
                     let shown = text(render_app(case, &keymap, app, now).1);
                     assert!(shown.contains(title) && shown.contains(cue), "{shown}");
-                    assert!(shown.contains("P1 close"), "{shown}");
+                    assert!(shown.contains("F1 Esc close"), "{shown}");
                     assert!(!shown.contains("PANEL │ HELP"), "{shown}");
                 }
                 let mut app = make();
@@ -4886,7 +4887,7 @@ L="none"
         });
         let shown = text(&render_app(case, &keymap, picker, now).1);
         assert!(
-            shown.contains("Third take") && shown.contains("Esc/P1 close"),
+            shown.contains("Third take") && shown.contains("Esc close"),
             "{shown}"
         );
         assert!(!shown.contains("PANEL │ LIST"), "{shown}");
@@ -5087,8 +5088,10 @@ L="none"
             for label in [
                 "PICK THE PROJECTS ROOT",
                 "folder-39",
-                "LEFT/RIGHT folder",
-                "Enter/P4 pick · Esc/P1 cancel",
+                // the controls of the last input device only (224)
+                " folder",
+                " pick · ",
+                " cancel",
             ] {
                 assert!(rows.contains(label), "{size:?} {label}: {rows}");
             }
@@ -5334,9 +5337,9 @@ L="none"
                     };
                     let rows = drawn_rows(case, app, at);
                     let fine = if smc {
-                        "PAD BANK+E6: 1 ct"
+                        "PAD BANK+E6 1 ct"
                     } else {
-                        "Shift: 1 ct"
+                        "Shift 1 ct"
                     };
                     let back = if smc { "P1 close" } else { "Esc back" };
                     let mut expected = expected;

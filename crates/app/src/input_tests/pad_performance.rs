@@ -375,7 +375,7 @@ fn roll_hints_and_values_fit_both_sizes_after_each_input() {
                 assert!(rows.contains("rate"), "{rows}");
                 assert!(rows.contains("PAD BANK"), "{rows}");
             } else {
-                assert!(rows.contains("←/→"), "{rows}");
+                assert!(rows.contains("← →"), "{rows}");
             }
         }
     }

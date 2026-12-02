@@ -261,7 +261,7 @@ fn fixed_editor_controls_work_with_remapped_arrows_and_pads() {
     hold(&mut drive, false);
     for (w, h) in [(80, 26), (120, 40)] {
         let text = settings_editor_screen(&drive, w, h);
-        for words in ["MIDI editor", "LEFT/RIGHT rows", "P5 groups", "P1 back"] {
+        for words in ["MIDI editor", "LEFT RIGHT rows", "P5 groups", "P1 back"] {
             assert!(text.contains(words), "{text}");
         }
     }
@@ -543,7 +543,7 @@ fn settings_hints_follow_the_input_and_row() {
     assert_eq!(drive.app.takeover.response, input::midi::Response::Jump);
     for (w, h) in [(80, 26), (120, 40)] {
         let text = settings_editor_screen(&drive, w, h);
-        assert!(text.contains("J/L: change knob response"), "{text}");
+        assert!(text.contains("J L change the knob response"), "{text}");
         assert!(!text.contains("E2 change ·"), "{text}");
     }
     drive.midi().recorded_smc_failure();

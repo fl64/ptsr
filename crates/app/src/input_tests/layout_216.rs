@@ -378,7 +378,7 @@ fn work_mode_keeps_the_framed_cells_at_both_sizes_after_either_input() {
                 );
             }
             assert!(
-                !rows.contains("PAD BANK: pads"),
+                !rows.contains("PAD BANK, pads"),
                 "no text strip replaces the cells\n{rows}"
             );
         }

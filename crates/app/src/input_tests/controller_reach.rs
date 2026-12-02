@@ -4739,7 +4739,7 @@ fn the_mode_line_shows_an_item_in_hand() {
     let strip = drive.app.smc_knob_strip(now).unwrap();
     assert_eq!(
         strip.mode.as_deref(),
-        Some("IN HAND tone.wav · hit a pad · PAD BANK: P1 cancel")
+        Some("IN HAND tone.wav · hit a pad · PAD BANK, P1 cancel")
     );
     assert!(
         !drive.app.panel.visible(),

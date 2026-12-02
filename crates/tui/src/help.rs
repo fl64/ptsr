@@ -373,15 +373,15 @@ fn help_footer(tab: Tab, navigation: &str, width: u16) -> String {
         } else {
             "Pad bank 2"
         };
-        format!(" LEFT/RIGHT tabs · {bank} · P1 close · P5/P6 {purpose} ")
+        format!(" LEFT RIGHT tabs · {bank} · P1 close · P5 P6 {purpose} ")
     } else if tab == Tab::Messages {
-        " Tab/LEFT/RIGHT · F1/Esc close · P1 close · ↑↓ scroll · P5/P6/PgUp/PgDn page ".into()
+        " Tab tabs · F1 Esc close · ↑↓ scroll · PgUp PgDn page ".into()
     } else if tab == Tab::Controller {
-        " Tab/LEFT/RIGHT · F1/Esc/P1 close · ↑↓←→/P5/P6 select ".into()
+        " Tab tabs · F1 Esc close · ↑↓←→ select ".into()
     } else if tab == Tab::Tasks {
-        " Tab/LEFT/RIGHT · F1/Esc/P1 close · ↑↓ recipe · Enter details · P5/P6 page ".into()
+        " Tab tabs · F1 Esc close · ↑↓ recipe · Enter details ".into()
     } else {
-        format!(" Tab/LEFT/RIGHT · F1/Esc/P1 close · P5/P6 {purpose} ")
+        " Tab tabs · F1 Esc close ".into()
     };
     if !navigation.is_empty()
         && Line::raw(format!("{base}· {navigation}")).width()
@@ -796,7 +796,7 @@ mod tests {
             for (hold, gesture) in [(true, "Hold PAD BANK"), (false, "Pad bank 2")] {
                 crate::pads::set_smc_fine_hold(hold);
                 let shown = help_footer(tab, "", 80);
-                for cue in [gesture, "LEFT/RIGHT tabs", "P1 close", purpose] {
+                for cue in [gesture, "LEFT RIGHT tabs", "P1 close", purpose] {
                     assert!(shown.contains(cue), "{shown}");
                 }
                 assert!(Line::raw(shown).width() <= 78);
@@ -804,9 +804,12 @@ mod tests {
         }
         crate::pads::set_smc_words(false);
         let keys = help_footer(Tab::Controller, "", 120);
-        assert!(keys.contains("F1/Esc/P1 close") && keys.contains("P5/P6 select"));
-        let compact = help_footer(Tab::Controller, "Alt+PgUp / Alt+PgDn device", 80);
-        assert!(compact.contains("↑↓←→/P5/P6 select"));
+        assert!(
+            keys.contains("F1 Esc close") && !keys.contains("P5"),
+            "{keys}"
+        );
+        let compact = help_footer(Tab::Controller, "Alt+PgUp Alt+PgDn device", 80);
+        assert!(compact.contains("↑↓←→ select"), "{compact}");
         assert!(Line::raw(compact).width() <= 78);
     }
 }

@@ -129,8 +129,13 @@ fn settings_body(st: &Settings, height: u16) -> Paragraph<'static> {
                 lines.push(list_line(row, i == p.selected, Style::new(), cyan));
             }
             lines.push(Line::default());
-            lines.push(" knob 1/↑↓ select · LEFT/RIGHT folder".fg(DIM).into());
-            lines.push(" Enter/P4 pick · Esc/P1 cancel".fg(DIM).into());
+            let (walk, pick) = if crate::pads::smc_words() {
+                (" E1 select · LEFT RIGHT folder", " P4 pick · P1 cancel")
+            } else {
+                (" ↑↓ select · ← → folder", " Enter pick · Esc cancel")
+            };
+            lines.push(walk.fg(DIM).into());
+            lines.push(pick.fg(DIM).into());
             return Paragraph::new(lines);
         }
         if let Some((projects, samples)) = st.paths {
@@ -151,13 +156,13 @@ fn settings_body(st: &Settings, height: u16) -> Paragraph<'static> {
             None => {
                 let hint = match st.midi_rows.get(st.midi_row) {
                     Some(MidiRow::Action { label, .. }) if label == "hold time" => {
-                        " J/L: change hold time by 50 ms. Saves at once."
+                        " J L change the hold time by 50 ms. Saves at once."
                     }
                     Some(MidiRow::Action { label, .. }) if label == "SMC-PAD PAD BANK" => {
-                        " J/L: select Off or Hold panel. Saves at once."
+                        " J L select Off or Hold panel. Saves at once."
                     }
                     Some(MidiRow::Action { label, .. }) if label == "knob response" => {
-                        " J/L: change knob response. Saves at once."
+                        " J L change the knob response. Saves at once."
                     }
                     _ => {
                         // Bindings change from the keyboard only (138).

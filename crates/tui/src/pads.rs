@@ -605,7 +605,7 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                 .split_whitespace()
                 .min_by_key(|key| Span::raw(*key).width())
         {
-            let cue = format!("{key}: edit").fg(DIM);
+            let cue = format!("{key} edit").fg(DIM);
             let width = usize::from(text_area.width);
             if title.width() + 3 + cue.width() <= width {
                 title.spans.extend(["   ".into(), cue]);
@@ -864,11 +864,11 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
         }
         if p.edit == Some("TONE") {
             let hint = if !smc_words() {
-                "Shift: 1 ct · Esc back"
+                "Shift 1 ct · Esc back"
             } else if SMC_FINE_HOLD.get() {
-                "PAD BANK+E6: 1 ct"
+                "PAD BANK+E6 1 ct"
             } else {
-                "E6: 1 ct · P1 back"
+                "E6 1 ct · P1 back"
             };
             tail.push(Line::from(hint).fg(DIM));
         }

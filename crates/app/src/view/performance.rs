@@ -76,7 +76,7 @@ impl App {
             .iter()
             .flat_map(|&action| self.help_bindings(keymap, action))
             .collect::<Vec<_>>()
-            .join("/");
+            .join(" ");
         vec![tui::HelpGroup {
             name: "ROLL",
             items: vec![
@@ -98,5 +98,5 @@ fn method_keys(app: &App, keymap: &input::Keymap) -> String {
             .cloned()
             .unwrap_or_default()
     };
-    format!("{}/{}", pick(false, "←"), pick(true, "→"))
+    format!("{} {}", pick(false, "←"), pick(true, "→"))
 }

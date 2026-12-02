@@ -117,7 +117,7 @@ fn chop_names_the_real_cells() {
     assert!(drive.app.input_sources.last_is_smc());
     let state = panel::State::default();
     let (_, to_pads) = state.label_slot(panel::View::Chop, "to pads").unwrap();
-    let cell = format!("P{}: put on pads", tui::device_number(usize::from(to_pads)));
+    let cell = format!("P{} put on pads", tui::device_number(usize::from(to_pads)));
     // the frame sets the device words before it draws, as production does
     drive.app.smc_knob_strip(Instant::now());
     let chop = drive.app.chop.take().unwrap();

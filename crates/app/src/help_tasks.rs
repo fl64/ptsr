@@ -500,7 +500,7 @@ impl App {
             })
             .collect();
         // a step without a key shows no key name (220)
-        let keys = keys.join(" / ");
+        let keys = keys.join(" ");
         if !smc {
             return keys;
         }

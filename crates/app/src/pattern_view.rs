@@ -807,7 +807,7 @@ impl super::App {
                                 .min_by_key(String::len)
                         })
                         .collect::<Vec<_>>()
-                        .join("/");
+                        .join(" ");
                     (!keys.is_empty()).then(|| format!("{keys} {label}"))
                 };
                 let step = cue(

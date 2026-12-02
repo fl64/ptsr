@@ -929,7 +929,7 @@ impl App {
             body,
             detail,
             note: (profile.name == "SMC-PAD").then_some(
-                "Device Note Repeat uses its own clock. Use ptsr Note Repeat when available. PAD BANK: screen actions, LEFT: screens.",
+                "Device Note Repeat uses its own clock. Use ptsr Note Repeat when available. PAD BANK screen actions · LEFT screens.",
             ),
             navigation,
             caption,

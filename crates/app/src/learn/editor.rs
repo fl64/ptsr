@@ -374,22 +374,22 @@ impl App {
         }
         Some(match self.midi_list().get(self.midi_row) {
             Some(MidiListRow::Action { info }) if !info.knob => format!(
-                " MIDI editor · LEFT/RIGHT rows · P5 learn · P6 forget · P7 {} · P1 back",
+                " MIDI editor · LEFT RIGHT rows · P5 learn · P6 forget · P7 {} · P1 back",
                 editor.slot.name()
             ),
             Some(MidiListRow::Action { .. } | MidiListRow::Set { .. }) => {
-                " MIDI editor · LEFT/RIGHT rows · P5 learn · P6 forget · P1 back".into()
+                " MIDI editor · LEFT RIGHT rows · P5 learn · P6 forget · P1 back".into()
             }
             Some(MidiListRow::Reset { name, .. }) if name == PROFILE => {
-                " MIDI editor · LEFT/RIGHT rows · P5 reset · P1 back".into()
+                " MIDI editor · LEFT RIGHT rows · P5 reset · P1 back".into()
             }
             Some(MidiListRow::SmcLayoutApply | MidiListRow::SmcLayoutSlot(_)) => {
-                " MIDI editor · LEFT/RIGHT rows · P5 review · P1 back".into()
+                " MIDI editor · LEFT RIGHT rows · P5 review · P1 back".into()
             }
             Some(MidiListRow::Disabled { profile, .. }) if profile == PROFILE => {
-                " MIDI editor · LEFT/RIGHT rows · P6 forget · P1 back".into()
+                " MIDI editor · LEFT RIGHT rows · P6 forget · P1 back".into()
             }
-            _ => " MIDI editor · LEFT/RIGHT rows · P5 groups · P1 back".into(),
+            _ => " MIDI editor · LEFT RIGHT rows · P5 groups · P1 back".into(),
         })
     }
 }

@@ -1822,9 +1822,9 @@ impl App {
                     {
                         " E2 changes this value. Saves at once."
                     } else if self.smc_knobs_ready() {
-                        " See the saved knob roles. J/L changes this value."
+                        " See the saved knob roles. J L change this value."
                     } else {
-                        " Knobs unavailable. J/L changes this value."
+                        " Knobs unavailable. J L change this value."
                     };
                     Some(line.into())
                 }

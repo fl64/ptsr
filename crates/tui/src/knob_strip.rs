@@ -227,14 +227,14 @@ fn fit_mode(mode: &str, width: usize) -> String {
     let mut candidates = Vec::new();
     if parts.len() > 2 {
         let tail = &parts[parts.len() - 2..];
-        // "PAD BANK + 4 apply · PAD BANK + 1 cancel" says the held button once
+        // "PAD BANK+P4 apply · PAD BANK+P1 cancel" says the held button once
         let held: Option<Vec<&str>> = tail
             .iter()
-            .map(|part| part.strip_prefix("PAD BANK + "))
+            .map(|part| part.strip_prefix("PAD BANK+"))
             .collect();
         candidates.push(format!("{head} · {}", tail.join(" · ")));
         if let Some(held) = held {
-            let short = format!("PAD BANK: {}", held.join(" · "));
+            let short = format!("PAD BANK, {}", held.join(" · "));
             candidates.push(format!("{head} · {short}"));
             candidates.push(format!("{name} · {short}"));
         }
@@ -263,9 +263,8 @@ mod tests {
     /// The Assign mode line keeps its apply and cancel controls in 40 cells (135).
     #[test]
     fn the_mode_line_keeps_apply_and_cancel() {
-        let smc =
-            "ASSIGN 1/4 · slice 1 next · hit a pad · PAD BANK + 4 apply · PAD BANK + 1 cancel";
-        assert_eq!(fit_mode(smc, 40), "ASSIGN · PAD BANK: 4 apply · 1 cancel");
+        let smc = "ASSIGN 1/4 · slice 1 next · hit a pad · PAD BANK+P4 apply · PAD BANK+P1 cancel";
+        assert_eq!(fit_mode(smc, 40), "ASSIGN · PAD BANK, P4 apply · P1 cancel");
         let keys = "ASSIGN 1/4 · slice 1 next · hit a pad · Enter apply · Esc cancel";
         assert_eq!(fit_mode(keys, 40), "ASSIGN 1/4 · Enter apply · Esc cancel");
         assert_eq!(fit_mode(keys, 80), keys, "a wide line stays whole");
@@ -274,10 +273,10 @@ mod tests {
     /// The way out stays whole in 40 cells, also without apply (138, F12).
     #[test]
     fn the_mode_line_keeps_its_way_out() {
-        let edit = "EDIT pad 13 · FILTER · LEFT RIGHT page · PAD BANK + 1 close";
-        assert_eq!(fit_mode(edit, 40), "EDIT pad 13 · PAD BANK + 1 close");
-        let long = "ASK-A-VERY-LONG-MODE-NAME-HERE · PAD BANK + 1 close";
-        assert!(fit_mode(long, 30).ends_with(" · PAD BANK + 1 close"));
+        let edit = "EDIT pad 13 · FILTER · LEFT RIGHT page · PAD BANK+P1 close";
+        assert_eq!(fit_mode(edit, 40), "EDIT pad 13 · PAD BANK+P1 close");
+        let long = "ASK-A-VERY-LONG-MODE-NAME-HERE · PAD BANK+P1 close";
+        assert!(fit_mode(long, 30).ends_with(" · PAD BANK+P1 close"));
         assert_eq!(fit_mode("COUNT 4", 40), "COUNT 4");
         let file = "IN HAND long sample.wav · hit a pad · Pad bank 2 · P1 twice cancels";
         assert_eq!(
