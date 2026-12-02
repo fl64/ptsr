@@ -3401,3 +3401,19 @@ Use preset 3: PAD BANK opens and closes the panel.
   Both sounds stay in place.
 - [ ] Listen to `renders/231-loop-during-playback.wav`: one turn, the loop, the end of the
   turn, a silent pause, the loop again and the stop.
+
+## 234: Knob names match their turns
+
+Folder: `changes/archive/2026-12-02-234-knob-roles`
+
+Use preset 3: PAD BANK opens and closes the panel.
+
+- [ ] On the SMC-PAD, PAD BANK, P «project». The knob strip shows «1 select» and
+  «8 master». The other knobs show a grey «-».
+- [ ] In the project list, turn E8. The master value changes in the title row. Turn E7.
+  Nothing changes.
+- [ ] Close the list. On PADS, the knob strip shows «6 fine».
+- [ ] Press F1. The strip shows «8 master», and the other knobs show «-». Open Tasks and
+  turn knob 1 of bank 2. The recipe changes.
+- [ ] Press Ctrl+Q. While the question shows, turn E8. The master value changes. Press
+  Esc.
