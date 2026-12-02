@@ -604,14 +604,13 @@ impl App {
                 }
             }
             Action::ChopLoopToggle if self.screen == Screen::Chop => {
-                if let Some(c) = self.chop.as_mut() {
-                    c.looping = !c.looping;
-                }
-                // a play going on loops from now, or plays out its turn
-                if self.playhead().is_some() {
-                    self.loop_sent = None;
-                    if !self.chop.as_ref().is_some_and(|c| c.looping) {
-                        self.send(Command::PreviewLoop { region: None });
+                let previewing = self.playhead().is_some();
+                if let Some(chop) = self.chop.as_mut() {
+                    chop.looping = !chop.looping;
+                    let region = (previewing && chop.looping).then(|| chop.play_region());
+                    if self.loop_sent != region {
+                        self.loop_sent = region;
+                        self.send(Command::PreviewLoop { region });
                     }
                 }
             }
