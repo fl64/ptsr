@@ -1301,7 +1301,7 @@ impl App {
             }
             // Enter on the list: a file goes to the selected pad at once, a folder opens
             Action::BrowserLoad if self.screen == Screen::Files => {
-                match self.browser.selected_file() {
+                match self.browser.active_file() {
                     Some(path) => {
                         self.put_file(self.pads.selected_abs(), path);
                         if self.ask.is_none() {
@@ -1317,6 +1317,25 @@ impl App {
                         }
                     }
                 }
+            }
+            // the list stays while a file is in hand: its keys pick the target pad (232)
+            Action::BrowserUp | Action::BrowserDown
+                if self.screen == Screen::Files && self.browser.in_hand.is_some() =>
+            {
+                self.run(Action::PadSelect(if action == Action::BrowserUp {
+                    input::Dir::Up
+                } else {
+                    input::Dir::Down
+                }));
+            }
+            Action::BrowserEnter | Action::BrowserParent
+                if self.screen == Screen::Files && self.browser.in_hand.is_some() =>
+            {
+                self.run(if action == Action::BrowserEnter {
+                    Action::BankNext
+                } else {
+                    Action::BankPrev
+                });
             }
             Action::BrowserUp | Action::BrowserDown => {
                 self.browser
@@ -1338,6 +1357,14 @@ impl App {
             Action::MasterVolume(step) => {
                 self.set_master(self.master_db + step);
                 self.dirty();
+            }
+            Action::BrowserFilter | Action::BrowserFavorite
+                if self.screen == Screen::Files && self.browser.in_hand.is_some() =>
+            {
+                self.post_notice(
+                    Level::Info,
+                    ("Place or put back the file first.".into(), Instant::now()),
+                );
             }
             Action::BrowserFilter => self.browser.editing = true,
             Action::BrowserFavorite => {
@@ -3333,11 +3360,18 @@ impl App {
         self.pickup = None;
         let right = steps > 0;
         let action = match target {
+            StepTarget::List(ListTarget::Files)
+                if self.screen == Screen::Files && self.browser.in_hand.is_some() =>
+            {
+                self.smc_move_position(steps);
+                return;
+            }
             StepTarget::List(ListTarget::Files) if self.screen == Screen::Files => {
                 self.browser.step(steps as isize);
                 self.preview_selection();
                 return;
             }
+            StepTarget::List(ListTarget::FilesLetter) if self.browser.in_hand.is_some() => return,
             StepTarget::List(ListTarget::FilesLetter) if self.screen == Screen::Files => {
                 let mut letter = None;
                 for _ in 0..steps.unsigned_abs() {

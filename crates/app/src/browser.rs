@@ -289,6 +289,11 @@ impl Browser {
             .filter(|e| !e.is_dir)
             .map(|e| self.dir.join(&e.name))
     }
+
+    /// The file in hand, else the selected file: load and listen use it (232).
+    pub fn active_file(&self) -> Option<PathBuf> {
+        self.in_hand.clone().or_else(|| self.selected_file())
+    }
 }
 
 use crate::*;
@@ -583,7 +588,7 @@ impl App {
 
     /// Plays the selected file if it is an audio file and the preview is on.
     pub(super) fn preview_selection(&mut self) {
-        match self.browser.selected_file() {
+        match self.browser.active_file() {
             Some(path) if self.preview_on && self.screen == Screen::Files => {
                 self.request_preview(path);
             }
@@ -593,7 +598,7 @@ impl App {
 
     pub(super) fn preview_selected_once(&mut self) {
         if self.screen == Screen::Files
-            && let Some(path) = self.browser.selected_file()
+            && let Some(path) = self.browser.active_file()
         {
             self.request_preview(path);
         }

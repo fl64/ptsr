@@ -125,6 +125,18 @@ In a manual or keyboard Assign plan, P4 reads Apply. It stays grey until a targe
 The target view has no Menu cell. LEFT and RIGHT select the target bank.
 Repeat with an occupied target and count P1 or P4 separately. Physical press counts remain open.
 
+### Place a file on the next bank
+
+Start on Files with the sound selected and the panel hidden.
+
+| Input | Steps | Presses |
+| --- | --- | --- |
+| Keyboard | Enter, Right, target pad. | 3 |
+| SMC-PAD, preset 3 | PAD BANK, P6 Take file, PAD BANK, RIGHT, target pad. | 5 |
+| SMC-PAD, hold panel | Hold PAD BANK, P6 Take file, release, RIGHT, target pad. | 4 |
+
+While the file is in hand, E1 and E3 select the target pad and E4 its bank. Up and Down select a pad row. The file list stays until the owner places the file or puts it back (232).
+
 ### Replace a copy with a file
 
 Start on Pads with a copy in hand and a file selected in Files.

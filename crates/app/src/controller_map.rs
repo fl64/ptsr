@@ -453,6 +453,7 @@ impl App {
                     ("Chop", "Slice page", "cursor")
                 }
                 View::Chop | View::ChopEdit => ("Chop", "Bank", "cursor"),
+                View::Files if self.browser.in_hand.is_some() => ("Files", "Bank", "pad"),
                 View::Files => ("Files", "Folder", "pad"),
                 View::Settings => ("Settings", "Tab", "row"),
                 View::Fx => (["FX 1", "FX 2"][self.fx_slot], "Slot", "param"),
@@ -534,8 +535,12 @@ impl App {
                 self.screen == input::Screen::Chop && self.chop.is_some() && self.plan.is_none(),
             ),
             Some("edit.page") if self.screen == input::Screen::Settings => ("tab", true),
+            Some("files.scroll") if self.browser.in_hand.is_some() => ("pad", true),
             Some("files.scroll") => ("file", true),
-            Some("files.letter") => ("letter", self.screen == input::Screen::Files),
+            Some("files.letter") => (
+                "letter",
+                self.screen == input::Screen::Files && self.browser.in_hand.is_none(),
+            ),
             Some("projects.scroll") => ("select", true),
             Some(action) => {
                 let (label, unavailable) = self
