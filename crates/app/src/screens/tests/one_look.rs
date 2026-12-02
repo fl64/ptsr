@@ -171,7 +171,10 @@ fn edit_frames_name_edit_and_their_pages() {
         );
         if screen == Screen::Pads {
             let title: String = rows[1].iter().map(|c| c.symbol()).collect();
-            assert!(title.contains("EDIT"), "the screen title shows EDIT: {title}");
+            assert!(
+                title.contains("EDIT"),
+                "the screen title shows EDIT: {title}"
+            );
         }
     }
 }
