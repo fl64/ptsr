@@ -1452,7 +1452,7 @@ impl App {
     }
 
     pub(super) fn hide_keyboard_help(&self) -> bool {
-        if self.performance_active()
+        if self.performance_rolls()
             && !self.focus().mode.screen_learn
             && !self.focus().mode.midi_learn
         {
@@ -1482,7 +1482,7 @@ impl App {
     ) -> Vec<tui::HelpGroup> {
         use engine::capture::Phase;
         use input::Action;
-        if self.performance_active() && self.ask.is_none() {
+        if self.performance_rolls() && self.ask.is_none() {
             return self.performance_help_groups(keymap);
         }
         if matches!(self.ask, Some(super::Ask::ClearPattern { .. })) {

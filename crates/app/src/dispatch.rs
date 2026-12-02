@@ -206,6 +206,12 @@ impl App {
             );
             return false;
         }
+        if self.ask.is_none()
+            && self.performance_active()
+            && matches!(action, Action::PadMarkToggle | Action::PadMarkBank)
+        {
+            self.release_performance_holds();
+        }
         if self.ask.is_none() && self.performance_active() && Self::starts_pad_mode(action) {
             self.performance_notice(if self.input_sources.last_is_smc() {
                 "Roll is on: P7 ends it first."
@@ -553,7 +559,7 @@ impl App {
             Action::ScreenChop if self.screen == Screen::Files => self.open_file_chop(),
             Action::ScreenChop => self.open_chop(),
             Action::PadPress { pad, velocity } => {
-                if self.performance_active() {
+                if self.performance_rolls() {
                     self.performance_keyboard_press(pad, velocity);
                     return false;
                 }
@@ -1099,7 +1105,7 @@ impl App {
                 }
             }
             Action::Back if self.pattern_view.edit => self.leave_step_edit(),
-            Action::Back if self.performance_active() => self.end_performance(),
+            Action::Back if self.performance_rolls() => self.end_performance(),
             // The A1 settings lie over the A1 view: Back closes the top one first (134).
             Action::Back if self.pattern_panel.is_some() => self.close_pattern_setup(),
             // the mode goes first and the screen stays: A1 keeps its view (98b, 138)
@@ -1525,13 +1531,13 @@ impl App {
                 smc_recovery_entry: self.smc_recovery_available(),
                 smc_recovery_question: matches!(self.ask, Some(Ask::SmcRecovery(..))),
                 smc_editor: self.help_overlay.controller.editor.is_some(),
-                repeat: self.performance_active(),
+                repeat: self.performance_rolls(),
             },
         }
     }
 
     pub(super) fn publish_midi(&self, shared: &midi::Shared) {
-        shared.publish_performance(self.performance_session());
+        shared.publish_performance(self.performance_route());
         shared.publish(self.focus());
     }
 
@@ -1638,7 +1644,7 @@ impl App {
         if let Some(sequence) = sequence
             && let Some(midi) = &self.midi
         {
-            midi.publish_performance(self.performance_session());
+            midi.publish_performance(self.performance_route());
             midi.consumed(self.focus(), sequence);
         }
     }
@@ -2277,7 +2283,7 @@ impl App {
                 {
                     self.panel.hide();
                 }
-                if self.performance_active() {
+                if self.performance_rolls() {
                     self.performance_midi_hit(abs, velocity, sound, released);
                     return;
                 }

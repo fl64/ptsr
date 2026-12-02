@@ -85,7 +85,7 @@ impl App {
             });
         }
         let menu_back = || self.panel_target_return_hint();
-        if self.performance_active() {
+        if self.performance_rolls() {
             // Roll is a play toggle: P7 ends it, P1 keeps the screens view.
             let close = if !smc {
                 "Esc roll off"

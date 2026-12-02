@@ -84,6 +84,37 @@ impl App {
         self.performance_session() != 0
     }
 
+    /// Marking pauses Roll: pad hits mark and sound once, the rate stays (229).
+    pub(crate) fn performance_rolls(&self) -> bool {
+        self.performance_active() && !self.pads.marking
+    }
+
+    /// The session that pad hits use; 0 while marking pauses Roll.
+    pub(crate) fn performance_route(&self) -> u64 {
+        if self.pads.marking {
+            0
+        } else {
+            self.performance_session()
+        }
+    }
+
+    /// Marking starts: the held rolls end, so no pad keeps repeating under the marks.
+    pub(crate) fn release_performance_holds(&mut self) {
+        let state = &mut self.transport.performance;
+        let mut pads: Vec<usize> = Vec::new();
+        for hold in state.keys.iter_mut().filter_map(Option::take) {
+            hold.released.store(true, SeqCst);
+            pads.push(hold.abs);
+        }
+        for (pad, released) in std::mem::take(&mut state.lit) {
+            released.store(true, SeqCst);
+            pads.push(pad);
+        }
+        for pad in pads {
+            self.pads.release(pad);
+        }
+    }
+
     pub(crate) fn performance_snapshot(&self) -> Snapshot {
         let state = &self.transport.performance;
         Snapshot {
@@ -100,15 +131,11 @@ impl App {
     }
 
     /// Pad modes that take the pad hits. Roll owns the hits, so they wait for Roll off.
+    /// Marking only pauses Roll (229).
     pub(crate) fn starts_pad_mode(action: Action) -> bool {
         matches!(
             action,
-            Action::PadMarkToggle
-                | Action::PadMarkBank
-                | Action::PadCopy
-                | Action::PadTake
-                | Action::PatternStepEdit
-                | Action::PatternErase
+            Action::PadCopy | Action::PadTake | Action::PatternStepEdit | Action::PatternErase
         )
     }
 
@@ -240,7 +267,7 @@ impl App {
     }
 
     fn performance_controls_available(&self) -> bool {
-        self.performance_active() && !self.transport_input_blocked() && !self.help_open
+        self.performance_rolls() && !self.transport_input_blocked() && !self.help_open
     }
 
     fn send_performance_settings(&mut self, settings: Settings) {

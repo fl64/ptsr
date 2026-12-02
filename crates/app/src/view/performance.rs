@@ -13,7 +13,7 @@ impl App {
         match (&self.project_picker, modifier) {
             _ if self.hide_keyboard_help() => Vec::new(),
             (Some(picker), _) => crate::picker_help(picker.naming.is_some()),
-            (None, _) if self.performance_active() => crate::as_combos(groups),
+            (None, _) if self.performance_rolls() => crate::as_combos(groups),
             (None, Some(modifier)) => {
                 crate::modifier_groups(keymap, self.screen, modifier, self.ui.hide_pads)
             }
