@@ -63,7 +63,7 @@ const UNDO: Recipe = recipe(
     &[step(
         "undo / redo the last edit",
         &[A::Undo, A::Redo],
-        "PAD BANK + P2 / P3",
+        "P2 / P3",
     )],
 );
 
@@ -71,12 +71,8 @@ const PATTERN: [Recipe; 6] = [
     recipe(
         "Record a beat",
         &[
-            step(
-                "start a pass: one bar of count-in",
-                &[A::PatternRecord],
-                "RECORD",
-            ),
-            pads("play the pads. The pass records each hit"),
+            step("start a pass", &[A::PatternRecord], "RECORD"),
+            pads("play: each hit records"),
             step("end the pass", &[A::PatternRecord], "RECORD"),
         ],
     ),
@@ -86,52 +82,40 @@ const PATTERN: [Recipe; 6] = [
             step(
                 "start or end Step Edit",
                 &[A::PadEdit, A::PatternStepEdit],
-                "PAD BANK + place hits",
+                "place hits",
             ),
-            pads("each pad is one step of the row: a hit adds or removes it"),
+            pads("a hit toggles a step"),
             step(
                 "pads = steps or pads = sounds",
                 &[A::PatternPadsMode],
-                "PAD BANK + pads are",
+                "pads are",
             ),
         ],
     ),
     recipe(
         "Change one hit",
         &[
-            step("select the step", &VALUE, "knob 1 in Step Edit"),
-            step(
-                "delete the hit at the step",
-                &[A::PadClear],
-                "PAD BANK + erase hits",
-            ),
+            step("select the step", &VALUE, "knob 1"),
+            step("delete the hit", &[A::PadClear], "erase hits"),
         ],
     ),
     recipe(
         "Erase a pad",
         &[
-            step(
-                "hold, then hit a pad: the pad loses its hits",
-                &[A::PadClear],
-                "PAD BANK + erase hits",
-            ),
-            step(
-                "in a pass, turn erase on or off",
-                &[A::PatternErase],
-                "PAD BANK + erase hits",
-            ),
+            step("hit a pad: erase hits", &[A::PadClear], "erase hits"),
+            step("erase on / off in pass", &[A::PatternErase], "erase hits"),
         ],
     ),
     recipe(
-        "Length, tempo and grid",
+        "Bars, tempo, grid",
         &[
             step(
-                "focus the setup line: bars, quantize, strength",
+                "open the setup line",
                 &[A::PatternControls],
                 "knob 3 bars · knob 6 quantize",
             ),
             step(
-                "tap the tempo, or step it",
+                "tap or step tempo",
                 &[
                     A::TapTempo,
                     A::TempoStep {
@@ -151,17 +135,13 @@ const PATTERN: [Recipe; 6] = [
     recipe(
         "Undo",
         &[
-            step(
-                "undo / redo the last edit",
-                &[A::Undo, A::Redo],
-                "PAD BANK + P2 / P3",
-            ),
+            step("undo / redo the last edit", &[A::Undo, A::Redo], "P2 / P3"),
             step("undo the last pass", &[A::PatternUndo], ""),
         ],
     ),
 ];
 
-/// The Pitch Gate details: the `more` line of "Set up a pad".
+/// The Pitch Gate details: the `more` line of "Pad setup".
 pub(super) const PITCH_GATE_MORE: [&str; 4] = [
     "Pitch Gate acts on pattern notes only: linked slices with pitch above zero.",
     "Manual hits and previews stay unchanged.",
@@ -170,9 +150,9 @@ pub(super) const PITCH_GATE_MORE: [&str; 4] = [
 ];
 
 const PADS: [Recipe; 6] = [
-    recipe("Play pads", &[pads("hit a pad. Shift gives full velocity")]),
+    recipe("Play pads", &[pads("hit a pad · Shift full")]),
     recipe(
-        "Load a sound onto a pad",
+        "Load a sound",
         &[
             step("open Files", &[A::ScreenFiles], ""),
             step("take the file", &[A::BrowserHold], ""),
@@ -180,24 +160,20 @@ const PADS: [Recipe; 6] = [
         ],
     ),
     Recipe {
-        title: "Set up a pad",
+        title: "Pad setup",
         steps: &[
+            step("open the pad edit", &[A::PadEdit], "RIGHT to Edit"),
             step(
-                "open the pad edit",
-                &[A::PadEdit],
-                "RIGHT to Edit, then select a page",
-            ),
-            step(
-                "select a value, then change it",
+                "select and change values",
                 &[A::ParamPrev, A::ParamNext],
-                "knobs 1, 3, 5, 7",
+                "knobs 7 5 3 6",
             ),
             step("Pitch Gate on / off", &[A::PadPitchGateToggle], ""),
         ],
         more: &PITCH_GATE_MORE,
     },
     recipe(
-        "Copy or swap pads",
+        "Copy, swap pads",
         &[
             step("copy, or take to swap", &[A::PadCopy, A::PadTake], ""),
             pads("hit the target pad"),
@@ -219,7 +195,7 @@ const CHOP: [Recipe; 5] = [
         "Chop a break",
         &[
             step(
-                "equal parts, or cut at hits",
+                "equal parts or hits",
                 &[A::ChopParts, A::ChopHits],
                 "auto cut · knob 7 amount",
             ),
@@ -227,7 +203,7 @@ const CHOP: [Recipe; 5] = [
         ],
     ),
     recipe(
-        "Move a slice bound",
+        "Move a bound",
         &[
             step(
                 "select the slice",
@@ -253,23 +229,15 @@ const CHOP: [Recipe; 5] = [
         ],
     ),
     recipe(
-        "Listen to a slice",
+        "Hear a slice",
         &[step("play the slice", &[A::ChopPlay], "PLAY")],
     ),
     recipe(
-        "Assign the slices to the pads",
+        "Slices to pads",
         &[
-            step(
-                "start the assignment",
-                &[A::ChopAssign],
-                "PAD BANK + to pads",
-            ),
-            pads("hit the start pad. To pads places the slices at once"),
-            step(
-                "apply a plan by hand",
-                &[A::ChopEdit],
-                "P4 by hand, targets, P4 apply",
-            ),
+            step("start the assignment", &[A::ChopAssign], "to pads"),
+            pads("hit the start pad"),
+            step("place slices by hand", &[A::ChopEdit], "P4 by hand"),
         ],
     ),
     UNDO,
@@ -287,21 +255,21 @@ const FILES: [Recipe; 4] = [
             step(
                 "open a folder / go up",
                 &[A::BrowserEnter, A::BrowserParent],
-                "PAD BANK + open folder / folder up",
+                "open folder / folder up",
             ),
             step("filter by name", &[A::BrowserFilter], ""),
         ],
     ),
     recipe(
-        "Listen to a file",
+        "Hear a file",
         &[step("preview on / off", &[A::BrowserPreviewToggle], "PLAY")],
     ),
     recipe(
-        "Load it to a pad",
+        "Load to pad",
         &[step("load to the selected pad", &[A::BrowserLoad], "")],
     ),
     recipe(
-        "Take a file to place it",
+        "Take a file",
         &[
             step("take the file", &[A::BrowserHold], ""),
             pads("hit the target pad"),
@@ -311,33 +279,25 @@ const FILES: [Recipe; 4] = [
 
 const FX: [Recipe; 3] = [
     recipe(
-        "Select an effect slot",
+        "Select a slot",
         &[step(
             "previous / next slot",
             &[A::PagePrev, A::PageNext],
-            "PAD BANK + prev slot / next slot",
+            "knob 2 slot",
         )],
     ),
     recipe(
         "Change a value",
         &[
             step("select the value", &[A::ParamPrev, A::ParamNext], "knob 1"),
-            step("change it", &VALUE, "knobs 2-7"),
+            step("change it", &VALUE, "knobs 7 5 3 6"),
         ],
     ),
     recipe(
-        "Send a pad to an effect",
+        "Send to FX",
         &[
-            step(
-                "open the pad edit on Pads",
-                &[A::ScreenPads, A::PadEdit],
-                "",
-            ),
-            step(
-                "go to the FX page and change a send",
-                &[A::PageNext],
-                "LEFT / RIGHT",
-            ),
+            step("open pad edit", &[A::ScreenPads, A::PadEdit], ""),
+            step("FX page: change a send", &[A::PageNext], "LEFT / RIGHT"),
         ],
     ),
 ];
@@ -345,11 +305,7 @@ const FX: [Recipe; 3] = [
 const SETTINGS: [Recipe; 3] = [
     recipe(
         "Select a tab",
-        &[step(
-            "next tab",
-            &[A::SettingsTab],
-            "PAD BANK + prev tab / next tab",
-        )],
+        &[step("next tab", &[A::SettingsTab], "knob 3 tab")],
     ),
     recipe(
         "Change a value",
@@ -367,9 +323,9 @@ const SETTINGS: [Recipe; 3] = [
         ],
     ),
     recipe(
-        "Bind a MIDI control",
+        "Bind MIDI controls",
         &[step(
-            "on the MIDI tab, learn the row. Move a control, then press Enter",
+            "learn, move, then confirm",
             &[A::SettingsLearn],
             "keyboard only",
         )],
@@ -378,7 +334,7 @@ const SETTINGS: [Recipe; 3] = [
 
 const LEAVE: Recipe = recipe(
     "Leave the edit",
-    &[step("close the edit", &[A::Back], "PAD BANK + P1")],
+    &[step("close the edit", &[A::Back], "P1")],
 );
 
 /// Each task belongs to one group of the KEYS tab.
@@ -543,11 +499,8 @@ impl App {
                     .min_by_key(String::len)
             })
             .collect();
-        let keys = if keys.is_empty() {
-            "none".to_string()
-        } else {
-            keys.join(" / ")
-        };
+        // a step without a key shows no key name (220)
+        let keys = keys.join(" ");
         if !smc {
             return keys;
         }
@@ -561,22 +514,34 @@ impl App {
             .find_map(|&action| self.panel.cell_for(view, action))
         {
             Some((page, cell, label)) => format!(
-                "PAD BANK{} + P{} {label}",
-                if page == 2 { " Edit" } else { "" },
+                "{}P{} {label}",
+                if page == 2 { "Edit " } else { "" },
                 tui::device_number(usize::from(cell))
             ),
+            None if keys.is_empty() => String::new(),
             None => format!("keyboard {keys}"),
         }
     }
 
-    /// The THIS SCREEN rows: a heading for each recipe, its steps, and an open `more` line.
+    /// The THIS SCREEN rows: a heading for each recipe and an open `more` line. Only the
+    /// selected recipe shows its steps, so the page fits 12 rows (220).
     pub(super) fn task_rows(&self, keymap: &Keymap) -> Vec<(String, String)> {
+        self.task_rows_selected(keymap, self.help_overlay.recipe)
+    }
+
+    pub(super) fn task_rows_selected(
+        &self,
+        keymap: &Keymap,
+        selected: usize,
+    ) -> Vec<(String, String)> {
         let smc = self.input_sources.last_is_smc();
-        let selected = self.help_overlay.recipe;
         let mut rows = Vec::new();
         for (index, recipe) in self.recipes().into_iter().enumerate() {
             let mark = if index == selected { "▸ " } else { "  " };
             rows.push((String::new(), format!("{mark}{}", recipe.title)));
+            if index != selected {
+                continue;
+            }
             for step in recipe.steps {
                 rows.push((self.step_controls(keymap, step, smc), step.text.to_string()));
             }
@@ -589,7 +554,7 @@ impl App {
                 }
             } else if index == selected {
                 let open = if smc {
-                    "PAD BANK + P4".to_string()
+                    "P4".to_string()
                 } else {
                     self.help_bindings(keymap, A::Confirm)
                         .into_iter()

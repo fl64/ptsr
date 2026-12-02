@@ -10,10 +10,10 @@ fn smc_side(line: &str) -> Option<String> {
     }
     Some(match line {
         "J L pick the slice, a pad hit places it" => "a pad hit places the next slice".into(),
-        "Tab: all in order" | "Tab: back to by hand" => "PAD BANK + 16: order".into(),
-        "Enter: apply · Esc: back" => "PAD BANK + 4 apply · PAD BANK + 1 cancel".into(),
-        "P: put them on pads" => "PAD BANK + 16: assign".into(),
-        "Ctrl+1…8: more slices" => return None,
+        "Tab all in order" | "Tab back to by hand" => "PAD BANK+P16 order".into(),
+        "Enter apply · Esc back" => "PAD BANK+P4 apply · PAD BANK+P1 cancel".into(),
+        "P put them on pads" => "PAD BANK+P16 assign".into(),
+        "Ctrl+1…8 more slices" => return None,
         line => line.to_string(),
     })
 }
@@ -100,11 +100,7 @@ pub(super) fn draw(
     let mut variant = c
         .which
         .map_or_else(String::new, |(i, n)| format!(" · chop {i} of {n}"));
-    let fixed = vec![
-        Span::styled(" F3 CHOP ", Style::new().fg(BG).bg(TEXT)),
-        " ".into(),
-        Span::styled(badge, badge_style),
-    ];
+    let fixed = screen_head("F3 CHOP", Some((badge, badge_style)));
     let fixed_width = fixed.iter().map(Span::width).sum::<usize>();
     let mode_width: usize = s
         .badges
@@ -125,11 +121,13 @@ pub(super) fn draw(
     let file_reserve = (header.width as usize)
         .saturating_sub(fixed_width + mode_width + suffix_width + 3)
         .min(12);
+    // No room for a file name: its spacer goes too, so the question badge stays.
+    let spacer = if file_reserve == 0 { 0 } else { 3 };
     let mut heading = title(
         fixed,
         &s.badges,
         header.width,
-        suffix_width + 3 + file_reserve,
+        suffix_width + spacer + file_reserve,
     );
     let details = Line::from(vec![
         format!("   cuts of {}", c.file).into(),
@@ -141,9 +139,11 @@ pub(super) fn draw(
         heading.spans.extend(details.spans);
     } else {
         let file_width = room.saturating_sub(suffix_width + 3);
-        heading
-            .spans
-            .push(format!("   {}", title_detail(c.file, file_width)).into());
+        if file_width > 0 {
+            heading
+                .spans
+                .push(format!("   {}", title_detail(c.file, file_width)).into());
+        }
         heading.spans.push(variant.into());
         heading.spans.push(slice_count.fg(DIM));
     }
@@ -443,7 +443,8 @@ fn slice_edit(frame: &mut Frame, area: Rect, c: &Chop) {
             Style::new().fg(DIM)
         };
         lines.push(Line::from(vec![
-            Span::raw(if selected { "▸ " } else { "  " }),
+            mark(selected),
+            Span::raw(" "),
             Span::styled(format!("{label:<8}"), Style::new().fg(DIM)),
             Span::styled(value.clone(), style),
         ]));
@@ -489,9 +490,9 @@ mod tests {
         crate::pads::set_smc_words(true);
         let lines: Vec<_> = [
             "J L pick the slice, a pad hit places it",
-            "Tab: all in order",
-            "Enter: apply · Esc: back",
-            "Ctrl+1…8: more slices",
+            "Tab all in order",
+            "Enter apply · Esc back",
+            "Ctrl+1…8 more slices",
             "3 slices → bank 1",
         ]
         .iter()
@@ -502,14 +503,14 @@ mod tests {
             lines,
             [
                 "a pad hit places the next slice",
-                "PAD BANK + 16: order",
-                "PAD BANK + 4 apply · PAD BANK + 1 cancel",
+                "PAD BANK+P16 order",
+                "PAD BANK+P4 apply · PAD BANK+P1 cancel",
                 "3 slices → bank 1",
             ]
         );
         assert_eq!(
-            smc_side("Tab: all in order").as_deref(),
-            Some("Tab: all in order")
+            smc_side("Tab all in order").as_deref(),
+            Some("Tab all in order")
         );
     }
 }

@@ -3,6 +3,27 @@
 use super::{Action, App, Keymap, Screen, event};
 use super::{NUDGE_FINE_MS, NUDGE_MS};
 
+/// The IN HAND group: the same item and way back on every screen (224).
+pub(super) fn in_hand_group(
+    keymap: &Keymap,
+    screen: Screen,
+    st: &super::HelpState,
+) -> tui::HelpGroup {
+    let item = |action, text: &str| (super::keys(keymap, screen, &[action]), text.to_string());
+    let mut items = vec![(
+        "1-4 Q-R A-F Z-V".to_string(),
+        st.hand.unwrap_or_default().to_string(),
+    )];
+    if screen == Screen::Files {
+        items.push(item(Action::BrowserHold, "on the selected pad"));
+    }
+    items.push(item(Action::Back, "put back"));
+    tui::HelpGroup {
+        name: "IN HAND",
+        items,
+    }
+}
+
 pub(super) fn describe(a: Action) -> String {
     match a {
         Action::RepeatToggle => {
@@ -541,47 +562,40 @@ impl App {
     }
 
     pub(super) fn settings_hint(&self) -> &'static str {
-        if self.help_overlay.controller.editor.is_some() {
-            return "Follow the current MIDI editor step above. Esc goes back.";
-        }
         let smc = self.input_sources.last_is_smc();
+        if self.help_overlay.controller.editor.is_some() {
+            return if smc { "P1 back" } else { "Esc back" };
+        }
         if self.path_picker.is_some() {
             return if smc {
-                "LEFT/RIGHT browses. P4 picks this folder. P1 cancels."
+                "LEFT RIGHT browse · P4 pick · P1 cancel"
             } else {
-                "I/K selects. Left/Right browses. Enter uses this folder. Esc cancels."
+                "I K select · Left Right browse · Enter use · Esc cancel"
             };
         }
         let row = smc && self.smc_settings_encoder("e1", &["settings.row"]);
         let value = smc
             && self.smc_settings_encoder("e2", &["settings.value_prev", "settings.value_next"])
             && self.settings_value_available();
+        let tabs = "LEFT RIGHT tabs";
+        // Short items (220): a control and at most 2 words each.
         match self.settings_tab {
-            0 if self.audio_device_row_unavailable() && row => {
-                "Device choice needs JACK. E1 selects another row."
+            0 if self.audio_device_row_unavailable() && row => "E1 row · device needs JACK",
+            0 if self.audio_device_row_unavailable() && smc => {
+                "device needs JACK · LEFT RIGHT tabs"
             }
-            0 if self.audio_device_row_unavailable() => {
-                "Device choice needs JACK. I/K selects another row."
-            }
-            0 if row && value => "E1 selects. E2 changes and saves the selected audio value.",
-            0 if value => "E2 changes and saves the selected audio value.",
-            0 if smc && !self.smc_knobs_ready() => {
-                "Knobs unavailable. I/K selects. J/L changes and saves the value."
-            }
-            0 if smc => "See the saved knob roles. J/L changes and saves the value.",
-            0 => "I/K selects. J/L changes and saves the selected audio value.",
-            1 if smc => "Watch the latest MIDI input. LEFT and RIGHT switch tabs.",
-            1 => "Watch the latest MIDI input. Tab switches to MIDI settings.",
-            2 if row && value => "E1 selects a row. E2 changes a value or folds a group.",
-            2 if value => "E2 changes a value or folds a group.",
-            2 if row => "E1 selects a row. For bindings, open MIDI recovery on a work screen.",
-            2 if smc && !self.smc_knobs_ready() => {
-                "Knobs unavailable. I/K selects. J/L changes values."
-            }
-            2 if smc => "See the saved knob roles. J/L changes values or folds a group.",
-            2 => "I/K selects a MIDI row. J/L opens a group or changes a value.",
-            _ if smc => "Choose opens the folder picker for the selected path.",
-            _ => "I/K selects a path. Enter opens the folder picker.",
+            0 if self.audio_device_row_unavailable() => "I K row · device needs JACK",
+            0 | 2 if row && value => "E1 row · E2 change · LEFT RIGHT tabs",
+            0 | 2 if value => "E2 change · LEFT RIGHT tabs",
+            2 if row => "E1 row · LEFT RIGHT tabs",
+            0 | 2 if smc && !self.smc_knobs_ready() => "knobs unavailable · LEFT RIGHT tabs",
+            0 | 2 if smc => tabs,
+            0 => "I K row · J L change",
+            1 if smc => tabs,
+            1 => "Tab next tab",
+            2 => "I K row · J L change",
+            _ if smc => "P5 choose · LEFT RIGHT tabs",
+            _ => "I K path · Enter folder picker",
         }
     }
 

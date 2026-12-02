@@ -24,11 +24,15 @@ pub(super) enum Act {
 
 impl App {
     /// The undo control in the words of the last input device (138).
-    pub(super) fn undo_words(&self) -> &'static str {
+    /// The one source of the undo words in the words of the last input device (220).
+    pub(super) fn undo_words(&self) -> String {
         if self.input_sources.last_is_smc() {
-            "P2 undo"
-        } else {
-            "Ctrl+Z"
+            return "P2 undo".into();
+        }
+        match &self.input_sources.undo_key {
+            Some(Some(key)) => key.clone(),
+            Some(None) => "undo".into(),
+            None => "Ctrl+Z".into(),
         }
     }
 

@@ -342,9 +342,19 @@ pub fn seed_bindings(
         true,
     );
     if !had_fx {
+        let mut seeded = std::collections::HashSet::new();
         for (scope, key, action) in roles {
             if *scope == Group::Fx.scope() {
-                assign_binding(learned, profile, Group::Fx, *key, action.clone());
+                // bank 2 repeats bank 1 (221): a second key of a profile action keeps the first
+                let name = action.primary().to_string();
+                if seeded.insert(name) {
+                    assign_binding(learned, profile, Group::Fx, *key, action.clone());
+                } else if let Some(map) = learned
+                    .get_mut(profile)
+                    .and_then(|groups| groups.get_mut(Group::Fx.key()))
+                {
+                    map.insert(key.to_string(), action.clone().into());
+                }
             }
         }
     }
@@ -1418,7 +1428,7 @@ impl App {
     pub(super) fn save_midi(&mut self) {
         let result = match &self.user_path {
             Some(p) => config::save_section(p, "midi", &self.learned),
-            None => Err("MIDI assignments are not saved: fix the config file first".into()),
+            None => Err("MIDI map not saved: fix the config file".into()),
         };
         if let Err(e) = result {
             log::error!("{e}");
@@ -1812,9 +1822,9 @@ impl App {
                     {
                         " E2 changes this value. Saves at once."
                     } else if self.smc_knobs_ready() {
-                        " See the saved knob roles. J/L changes this value."
+                        " See the saved knob roles. J L change this value."
                     } else {
-                        " Knobs unavailable. J/L changes this value."
+                        " Knobs unavailable. J L change this value."
                     };
                     Some(line.into())
                 }
@@ -1864,7 +1874,7 @@ impl App {
         };
         let result = match &self.user_path {
             Some(p) => config::save_section(p, "knobs", &section),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         self.result_notice(result, format!("knobs: {}", next.name()));
     }
@@ -1880,7 +1890,7 @@ impl App {
         }
         let result = match &self.user_path {
             Some(path) => config::save_section(path, "midi_gestures", &self.midi_gestures),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         self.result_notice(result, format!("MIDI hold time: {next} ms"));
     }
@@ -1895,7 +1905,7 @@ impl App {
         }
         let result = match &self.user_path {
             Some(path) => config::save_section(path, "midi_gestures", &self.midi_gestures),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         self.result_notice(
             result,
@@ -2508,7 +2518,23 @@ mod tests {
                     MidiBinding::Press("pattern.strength".into()),
                 ),
             ]
-            .into(),
+            .into_iter()
+            .chain(
+                // Bank 2 knobs 1 to 7 repeat bank 1 (221).
+                [
+                    "smc.position",
+                    "pattern.row",
+                    "pattern.bars",
+                    "transport.tempo",
+                    "pattern.view",
+                    "pattern.quantize",
+                    "pattern.strength",
+                ]
+                .iter()
+                .zip(38..)
+                .map(|(name, cc)| (format!("cc {cc}"), MidiBinding::Press((*name).into()))),
+            )
+            .collect(),
         );
         assert_eq!(app.learned, expected);
         let mut profile = app.profiles.remove(0);

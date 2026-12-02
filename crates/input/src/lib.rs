@@ -1290,7 +1290,7 @@ pub fn short_label(action: &str) -> &'static str {
         "pad.fine_tune" => "cents",
         "pad.velocity" => "vel",
         "pad.curve" => "curve",
-        "edit.page_sound" => "sound",
+        "edit.page_sound" => "hit",
         "pad.filter" => "filter",
         "pad.cutoff" => "cutoff",
         "pad.reso" => "reso",

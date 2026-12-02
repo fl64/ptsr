@@ -157,6 +157,41 @@ impl Browser {
         }
     }
 
+    /// Moves to the first row of the next or previous run of rows with one first letter
+    /// (223) and gives that letter.
+    pub fn jump_letter(&mut self, forward: bool) -> Option<char> {
+        let letter = |i: usize| {
+            self.entries
+                .get(i)?
+                .name
+                .chars()
+                .next()
+                .map(|c| c.to_ascii_uppercase())
+        };
+        let here = letter(self.selected)?;
+        let to = if forward {
+            (self.selected + 1..self.entries.len()).find(|&i| letter(i) != Some(here))?
+        } else {
+            // the start of this run first, then the start of the run above it
+            let start = |end: usize| {
+                let first = letter(end);
+                (0..=end)
+                    .rev()
+                    .take_while(|&i| letter(i) == first)
+                    .last()
+                    .unwrap_or(end)
+            };
+            let own = start(self.selected);
+            if own < self.selected {
+                own
+            } else {
+                start(own.checked_sub(1)?)
+            }
+        };
+        self.selected = to;
+        letter(to)
+    }
+
     /// Reads the folder again (66): a file saved there meanwhile shows; the selection and
     /// the filter stay.
     pub fn reread(&mut self) {
@@ -509,6 +544,17 @@ impl App {
                 .is_some_and(|name| self.open_project(self.paths.projects.join(name))),
         };
         if !accepted {
+            self.project_picker = Some(picker);
+        }
+    }
+
+    /// A project with the date name from the picker panel (223), as with an empty list.
+    pub(super) fn project_picker_new(&mut self) {
+        let Some(picker) = self.project_picker.take() else {
+            return;
+        };
+        let name = date_project_name(&self.paths.projects, std::time::SystemTime::now());
+        if !self.create_project(name) {
             self.project_picker = Some(picker);
         }
     }

@@ -138,7 +138,7 @@ Unassigned slices SHALL remain audible through cursor arrows and jumps by cuts.
 - **THEN** the grid shows bank 2, the third pad plays slice 3 from its start to its end without a click, and the dimmed pads of bank 2 play what they hold
 
 ### Requirement: Assign mode
-The system SHALL, on the "assign" command, show the real pads of the current bank with what lies on them, let the owner change banks, and show a plan: which slice goes to which pad and which pads it replaces. The plan is made by hand, pad by pad, or all in order from a start pad the owner hits; it is applied by a separate command, and an application that would overwrite pads asks first, showing what lies there. Leaving the mode changes nothing.
+On the "assign" command, the system SHALL show the real pads of the current bank with what lies on them, let the owner change banks, and show which slice goes to which pad and which pads it replaces. By hand, each pad hit SHALL put the selected slice on that pad at once. All in order, the owner hits a start pad, and an application that would overwrite pads SHALL ask first and show what lies there. Leaving the mode SHALL keep the placed slices and SHALL drop an order plan that is not applied.
 
 #### Scenario: See what is taken
 - **WHEN** the owner enters the assign mode
@@ -146,7 +146,7 @@ The system SHALL, on the "assign" command, show the real pads of the current ban
 
 #### Scenario: By hand
 - **WHEN** the owner selects slice 1 and hits pad 1, then hits pad 2
-- **THEN** slice 1 is planned on pad 1, slice 2 on pad 2 (the selection moved on after the first hit); slices not planned are not placed
+- **THEN** slice 1 is on pad 1 and slice 2 is on pad 2 at once (the selection moved on after the first hit); other slices are not placed
 
 #### Scenario: Start the chain on another pad
 - **WHEN** the owner switches to "all in order", turns to bank 3 and hits pad 5
@@ -170,10 +170,10 @@ The system SHALL, on the "assign" command, show the real pads of the current ban
 
 #### Scenario: Hear the plan
 - **WHEN** the owner hits a pad in the assign mode
-- **THEN** the slice planned for that pad plays
+- **THEN** the slice that the hit puts or plans on that pad plays
 
 #### Scenario: Leave without changes
-- **WHEN** the owner leaves the assign mode without applying
+- **WHEN** the owner leaves the assign mode all in order before the start pad hit
 - **THEN** no pad changes
 
 #### Scenario: Slice playing on a pad is replaced
@@ -267,23 +267,24 @@ The system SHALL, in the listen mode, make the slice of this file played by a pa
 - **THEN** slice 6 is selected and highlighted, and its start moves
 
 ### Requirement: Assign slice by slice
-The system SHALL open the assign mode with an empty plan made by hand and the slice selected before it opened; each pad hit puts the selected slice on that pad and selects the next slice not yet planned, until all slices are planned.
+The system SHALL open the assign mode by hand with the slice selected before it opened. Each pad hit SHALL put the selected slice on that pad at once and play it. Then the selection SHALL move to the next slice that is not on a pad yet. When all slices are on pads, the selection SHALL stay, and a hit SHALL put the selected slice on one more pad.
 
 #### Scenario: Tap pads in turn
-- **WHEN** a sample is cut into 4 slices, slice 1 is selected, the owner presses P (was Enter before 21) and hits pads Q, 1, W, E
-- **THEN** slice 1 is planned on Q, slice 2 on 1, slice 3 on W, slice 4 on E, and the status says that all 4 slices are placed and Enter applies
+- **WHEN** a chop has 4 slices with slice 1 selected, and the owner presses P and hits pads Q, 1, W, E
+- **THEN** after each hit, the next slice lies on its pad: 1 on Q, 2 on 1, 3 on W, 4 on E
+- **AND** the status says that all 4 slices are on pads
 
 #### Scenario: Assign the slice just heard
-- **WHEN** the owner hits the fifth pad key in the listen mode, presses P (was Enter before 21), hits pad Q and presses Enter again
-- **THEN** slice 5 lies on Q and no other pad changed
+- **WHEN** the owner hits the fifth pad key in the listen mode, presses P and hits pad Q
+- **THEN** slice 5 lies on Q at once and no other pad changed
 
 #### Scenario: All placed
-- **WHEN** all slices are planned and the owner hits another pad
-- **THEN** nothing is planned there, the pad plays what is planned for it if anything
+- **WHEN** all slices are on pads with slice 4 selected, and the owner hits another pad
+- **THEN** slice 4 also lies on that pad and plays
 
 #### Scenario: Undo a tap
 - **WHEN** the owner undoes the last tap
-- **THEN** that slice is no longer planned and is selected again
+- **THEN** that pad gets back what lay on it before, with its trim, and the selection goes back to that slice
 
 ### Requirement: Ask before overwriting pads
 The system SHALL, before any step that loses what lies on a pad and cannot be undone, show in plain words which pads lose what and what takes its place, and SHALL do the step only after the owner confirms; declining changes nothing. A step that replaces cuts made by hand SHALL ask too, and its question SHALL name the undo.
@@ -620,14 +621,15 @@ MIDI learn SHALL list both under CHOP.
 
 ### Requirement: Normalize
 
-The system SHALL, on Ctrl+G on Chop or on `norm` in the slice edit, set the sound gain of each pad that plays the selected slice. The loudest peak of what that pad plays SHALL sit at -1 dB. The sound gain SHALL be separate from the pad volume and SHALL NOT be limited by the pad volume range. The gain SHALL be at most +30 dB. The status SHALL show the gain and say when the limit stopped it. The file on disk SHALL NOT change.
+Ctrl+G on Chop and `norm` in the slice edit SHALL set one sound gain on all loaded pads of the sample. The loudest peak of the sample, or of its Chop region, SHALL sit at -1 dB. A slice placed later SHALL take the shared gain of its sample. The sound gain SHALL be separate from the pad volume and its range. The gain SHALL be at most +30 dB. The status SHALL show the gain and say when the limit stopped it. The file on disk SHALL NOT change.
 
 #### Scenario: Quiet break
-- **WHEN** the owner selects a slice whose pad peaks 6 dB below full scale and presses `norm`
-- **THEN** the pad sound gain is +5 dB, the pad volume stays, the status shows "+5 dB", and the pad plays without clipping
+- **WHEN** the sample peaks 6 dB below full scale and the owner presses `norm`
+- **THEN** each pad of the sample has the sound gain +5 dB and the status shows "+5 dB"
+- **AND** the pad volume stays, and the pad plays without clipping
 
 #### Scenario: Very quiet break
-- **WHEN** the pad peaks are 20 dB below full scale and the owner presses `norm`
+- **WHEN** the sample peaks 20 dB below full scale and the owner presses `norm`
 - **THEN** the pad sound gain is +19 dB, beyond the +6 dB pad volume limit
 
 #### Scenario: Twice in a row
@@ -637,6 +639,15 @@ The system SHALL, on Ctrl+G on Chop or on `norm` in the slice edit, set the soun
 #### Scenario: Chop without a pad
 - **WHEN** Chop was opened from Files, no pad plays the selected slice and the owner presses Ctrl+G
 - **THEN** the status says there is no pad to normalize
+
+#### Scenario: Normalize keeps the slice levels
+- **WHEN** two slices of one sample are on pads, the kick slice peaks at -6 dB and the hi-hat slice at -12 dB
+- **AND** the owner presses `norm`
+- **THEN** both pads have the sound gain +5 dB, so the hi-hat stays 6 dB quieter than the kick
+
+#### Scenario: A later slice takes the gain
+- **WHEN** the pads of a sample share the gain +5 dB and the owner puts one more slice of that sample on an empty pad
+- **THEN** the new pad has the sound gain +5 dB
 
 ### Requirement: Normalize is saved and can be undone
 
@@ -757,13 +768,13 @@ right hand moves with; `Tab` switches in order / by hand in the assign mode.
 - **THEN** the sample is cut into the next count of equal parts
 
 ### Requirement: Play modes
-`O` SHALL cycle Chop play modes:
+`O` SHALL cycle Chop play modes in this order:
+- "the slice": the whole slice under the cursor.
 - "to the end": cursor to region end, or sample end without a region.
 - "to the cut": cursor to its slice's end.
-- "the slice": the whole slice under the cursor.
 A green bar directly above the wave SHALL always show the next play span and follow cursor and cuts immediately.
 Help SHALL name the mode.
-Chop SHALL open in "to the end" without saving the mode.
+Chop SHALL open in "the slice" without saving the mode.
 
 #### Scenario: To the cut
 - **WHEN** the cursor stands in the middle of slice 3, the mode is "to the cut" and the
@@ -779,6 +790,11 @@ Chop SHALL open in "to the end" without saving the mode.
 - **WHEN** the owner presses `O` and moves the cursor into the next slice
 - **THEN** the green bar above the wave changes at once to the span the next play covers,
   and the help line names the mode
+
+#### Scenario: Chop opens in the slice play range
+- **WHEN** the owner opens a new chop with cuts, puts the cursor in the middle of slice 2 and presses play
+- **THEN** the whole slice 2 plays, from its start
+- **AND** one press of `O` selects "to the end"
 
 ### Requirement: The chop screen opens in silence
 
@@ -836,7 +852,7 @@ The system SHALL mark in the row over the wave where every slice lies: a slice o
 
 #### Scenario: A cut leaves a slice on no pad
 - **WHEN** slices 1–8 lie on pads and the owner cuts inside slice 5
-- **THEN** slice 5 wears a plate in the color of its bank saying `5 1-A`, the new slice 6 shows a dim `○` and no plate, and the hint says "○ slices lie on no pad: P, J L and a pad hit place them"
+- **THEN** slice 5 wears a plate in the color of its bank saying `5 1-A`, the new slice 6 shows a dim `○` and no plate, and the hint says "P to pads · J L slice · pad place"
 
 ### Requirement: Banks on the chop screen
 
@@ -1051,12 +1067,16 @@ assigning. Threshold commands SHALL stay ignored while assigning.
 
 ### Requirement: An assign order switch asks before placed slices go
 
-With placed slices, a switch of the assign order SHALL ask first. The question SHALL name the placed slices that go and the undo. One undo SHALL bring them back.
+With planned slices that are not on pads yet, a switch of the assign order SHALL ask first. The question SHALL name the planned slices that go and the undo. One undo SHALL bring them back. Slices placed by hand are already on their pads, so a switch from by hand SHALL NOT ask.
 
 #### Scenario: A switch with placed slices asks
-- **WHEN** a by-hand plan has 2 of 5 slices placed and the owner presses Tab and answers yes
-- **THEN** the plan is in order with 0 placed and a notice says «in order · P2 undo brings 2 back»
-- **AND** one undo brings back the 2 placed slices by hand
+- **WHEN** an in-order plan from pad 1 has 5 slices planned and the owner presses Tab and answers yes
+- **THEN** the placement is by hand with nothing planned and a notice says «by hand · P2 undo brings 5 back»
+- **AND** one undo brings back the in-order plan of 5 slices
+
+#### Scenario: A switch from by hand asks nothing
+- **WHEN** 2 of 5 slices are on pads by hand and the owner presses Tab
+- **THEN** the plan is in order without a question, and the 2 pads keep their slices
 
 ### Requirement: Pad playback line on Chop
 
@@ -1348,3 +1368,20 @@ With Loop off, a slice pad SHALL play its slice once. Assigned pads SHALL keep t
 - **WHEN** an amount event is in the MIDI queue and Help, a question or a placement plan opens before it acts
 - **THEN** the event changes neither the cuts nor the amount
 - **AND** the open view stays unchanged
+
+### Requirement: A new chop of a trimmed pad covers the trim
+
+The owner can open Chop from a pad that plays its own piece of a file when no chop of that file exists. Then the new chop SHALL use that piece as the Chop region.
+The chop SHALL add no cuts at the piece edges. Slice 1 SHALL start at the piece start.
+The pad SHALL keep its piece until the owner puts a slice on that pad.
+An existing chop of the file SHALL keep its region and its cuts.
+
+#### Scenario: Chop inside the trim
+
+- **WHEN** pad 1 plays frames 20 000 to 70 000 of a recording and the owner opens Chop from it
+- **THEN** the Chop region is 20 000 to 70 000, the chop has no cuts and slice 1 starts at 20 000
+
+#### Scenario: The trimmed pad keeps its trim after the slices go to other pads
+
+- **WHEN** the owner chops inside the trim of pad 1 and puts the slices on pads 5 to 8
+- **THEN** pad 1 still plays frames 20 000 to 70 000 and pads 5 to 8 play slices inside that piece

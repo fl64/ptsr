@@ -446,7 +446,7 @@ impl super::App {
             || self.erase_pads
             || self.recording.is_some()
         {
-            Some("Finish the current edit or recording before step correction.")
+            Some("Finish the edit or recording first.")
         } else {
             self.pattern_tidy_refusal()
         }
@@ -807,7 +807,7 @@ impl super::App {
                                 .min_by_key(String::len)
                         })
                         .collect::<Vec<_>>()
-                        .join("/");
+                        .join(" ");
                     (!keys.is_empty()).then(|| format!("{keys} {label}"))
                 };
                 let step = cue(
@@ -969,7 +969,7 @@ impl super::App {
             self.post_notice(
                 super::Level::Info,
                 (
-                    "Open Pads or the A1 overview to change the pattern view.".into(),
+                    "Open Pads or the A1 overview first.".into(),
                     std::time::Instant::now(),
                 ),
             );

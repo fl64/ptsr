@@ -200,15 +200,24 @@ impl App {
             self.post_notice(
                 Level::Warn,
                 (
-                    "A1 recording owns the pads: finish the pass before placement or marking."
-                        .into(),
+                    "A1 recording owns the pads: finish the pass.".into(),
                     Instant::now(),
                 ),
             );
             return false;
         }
+        if self.ask.is_none()
+            && self.performance_active()
+            && matches!(action, Action::PadMarkToggle | Action::PadMarkBank)
+        {
+            self.release_performance_holds();
+        }
         if self.ask.is_none() && self.performance_active() && Self::starts_pad_mode(action) {
-            self.performance_notice("Roll is on: P7 roll or Esc ends it first.");
+            self.performance_notice(if self.input_sources.last_is_smc() {
+                "Roll is on: P7 ends it first."
+            } else {
+                "Roll is on: Esc ends it first."
+            });
             return false;
         }
         match action {
@@ -397,10 +406,13 @@ impl App {
                 && crate::chop::assign_deaf(&a) =>
             {
                 // The refusal names the controls of the last input device (134).
-                let text = if self.input_sources.last_is_smc() {
-                    "assigning: PAD BANK + 4 applies, PAD BANK + 1 leaves"
-                } else {
-                    "assigning: Enter applies, Esc leaves"
+                let smc = self.input_sources.last_is_smc();
+                let text = match (self.by_hand(), smc) {
+                    // by hand each hit is on its pad already: only the way out is left (222)
+                    (true, true) => "placing: P1 place off",
+                    (true, false) => "placing: Esc place off",
+                    (false, true) => "assigning: P4 applies, P1 leaves",
+                    (false, false) => "assigning: Enter applies, Esc leaves",
                 };
                 self.post_notice(Level::Info, (text.into(), Instant::now()));
             }
@@ -499,8 +511,7 @@ impl App {
                 self.post_notice(
                     Level::Info,
                     (
-                        "Learn works on the work screens. On Settings, the MIDI tab learns controls."
-                            .into(),
+                        "Learn works on work screens and Settings MIDI.".into(),
                         Instant::now(),
                     ),
                 );
@@ -530,7 +541,7 @@ impl App {
                 self.ui.hide_pads = !self.ui.hide_pads;
                 let result = match &self.user_path {
                     Some(p) => config::save_section(p, "ui", &self.ui),
-                    None => Err("the pads choice is not saved: fix the config file first".into()),
+                    None => Err("pads choice not saved: fix the config file".into()),
                 };
                 if let Err(e) = result {
                     log::error!("{e}");
@@ -548,7 +559,7 @@ impl App {
             Action::ScreenChop if self.screen == Screen::Files => self.open_file_chop(),
             Action::ScreenChop => self.open_chop(),
             Action::PadPress { pad, velocity } => {
-                if self.performance_active() {
+                if self.performance_rolls() {
                     self.performance_keyboard_press(pad, velocity);
                     return false;
                 }
@@ -646,11 +657,12 @@ impl App {
                     let snapped = (placed == chop::Cut::Snapped).then_some("marker snapped to hit");
                     let pads = match shorter.len() {
                         0 => None,
-                        1 => Some(format!("pad {} is shorter now; Ctrl+Z returns", shorter[0])),
-                        _ => Some(format!(
-                            "pads {} are shorter now; Ctrl+Z returns",
-                            shorter.join(", ")
+                        1 => Some(format!(
+                            "pad {} is shorter · {}",
+                            shorter[0],
+                            self.undo_words()
                         )),
+                        n => Some(format!("{n} pads are shorter · {}", self.undo_words())),
                     };
                     let text = match (snapped, pads) {
                         (Some(a), Some(b)) => Some(format!("{a}; {b}")),
@@ -755,7 +767,10 @@ impl App {
                 self.normalize_pad()
             }
             Action::ChopCommit | Action::ChopEdit if self.screen == Screen::Chop => {
-                if self.plan.is_some() {
+                if matches!(self.plan, Some(chop::Plan::ByHand(_))) {
+                    // by hand has nothing to apply: Enter ends the placement
+                    self.plan = None;
+                } else if self.plan.is_some() {
                     self.apply_plan();
                 } else if action == Action::ChopEdit {
                     // listen: Enter opens the slice edit; the commit stays the device key
@@ -863,6 +878,9 @@ impl App {
             {
                 self.undo_norm()
             }
+            Action::Undo if self.screen == Screen::Chop && self.by_hand_step_is_next() => {
+                self.undo_by_hand()
+            }
             Action::Undo if self.screen == Screen::Chop && self.plan.is_some() => {
                 match self.plan_undo.pop() {
                     Some((prev, selected)) => {
@@ -936,12 +954,13 @@ impl App {
                         Action::ChopParts | Action::ChopEqualParts => {
                             c.next_parts();
                             if linked > 0 {
-                                self.post_notice(Level::Warn, (
-                                    format!(
-                                        "{linked} pads keep their old slices and no longer follow the cuts; {undo} links them again"
+                                self.post_notice(
+                                    Level::Warn,
+                                    (
+                                        format!("{linked} pads keep their old slices · {undo}"),
+                                        Instant::now(),
                                     ),
-                                    Instant::now(),
-                                ));
+                                );
                             }
                         }
                         Action::ChopHits => {
@@ -954,9 +973,7 @@ impl App {
                                 text.push_str(&format!(" (were {were}) · {undo} brings them back"));
                             }
                             if linked > 0 {
-                                text.push_str(&format!(
-                                    "; {linked} pads keep their old slices, {undo} links them again"
-                                ));
+                                text.push_str(&format!(" · {linked} pads kept · {undo}"));
                             }
                             self.post_notice(
                                 if linked > 0 { Level::Warn } else { Level::Done },
@@ -977,9 +994,7 @@ impl App {
                                         ));
                                     }
                                     if linked > 0 {
-                                        text.push_str(&format!(
-                                            "; {linked} pads keep their old slices, {undo} links them again"
-                                        ));
+                                        text.push_str(&format!(" · {linked} pads kept · {undo}"));
                                     }
                                     self.post_notice(
                                         if linked > 0 { Level::Warn } else { Level::Done },
@@ -1090,7 +1105,7 @@ impl App {
                 }
             }
             Action::Back if self.pattern_view.edit => self.leave_step_edit(),
-            Action::Back if self.performance_active() => self.end_performance(),
+            Action::Back if self.performance_rolls() => self.end_performance(),
             // The A1 settings lie over the A1 view: Back closes the top one first (134).
             Action::Back if self.pattern_panel.is_some() => self.close_pattern_setup(),
             // the mode goes first and the screen stays: A1 keeps its view (98b, 138)
@@ -1352,7 +1367,7 @@ impl App {
                     };
                     let result = match &self.user_path {
                         Some(p) => config::save_section(p, "browser", &section),
-                        None => Err("favorites are not saved: fix the config file first".into()),
+                        None => Err("favorites not saved: fix the config file".into()),
                     };
                     if let Err(e) = result {
                         log::error!("{e}");
@@ -1516,13 +1531,13 @@ impl App {
                 smc_recovery_entry: self.smc_recovery_available(),
                 smc_recovery_question: matches!(self.ask, Some(Ask::SmcRecovery(..))),
                 smc_editor: self.help_overlay.controller.editor.is_some(),
-                repeat: self.performance_active(),
+                repeat: self.performance_rolls(),
             },
         }
     }
 
     pub(super) fn publish_midi(&self, shared: &midi::Shared) {
-        shared.publish_performance(self.performance_session());
+        shared.publish_performance(self.performance_route());
         shared.publish(self.focus());
     }
 
@@ -1629,7 +1644,7 @@ impl App {
         if let Some(sequence) = sequence
             && let Some(midi) = &self.midi
         {
-            midi.publish_performance(self.performance_session());
+            midi.publish_performance(self.performance_route());
             midi.consumed(self.focus(), sequence);
         }
     }
@@ -1863,6 +1878,7 @@ impl App {
                     chop.select_slice(0);
                 }
             }
+            16 if target == Target::Assign && matches!(self.plan, Some(chop::Plan::ByHand(_))) => {}
             16 if target == Target::Assign => {
                 if self.placed_slices() == 0 {
                     let text = if matches!(self.plan, Some(chop::Plan::InOrder(_))) {
@@ -2124,6 +2140,13 @@ impl App {
                 }
                 if self.project_picker.is_some() || self.path_picker.is_some() {
                     match cell {
+                        1 if self
+                            .project_picker
+                            .as_ref()
+                            .is_some_and(|p| p.naming.is_none()) =>
+                        {
+                            self.project_picker_new();
+                        }
                         13 => self.panel_back(),
                         16 => {
                             self.apply(Action::Confirm);
@@ -2260,7 +2283,7 @@ impl App {
                 {
                     self.panel.hide();
                 }
-                if self.performance_active() {
+                if self.performance_rolls() {
                     self.performance_midi_hit(abs, velocity, sound, released);
                     return;
                 }
@@ -2741,7 +2764,10 @@ impl App {
                             let cuts = if n == 1 { "cut" } else { "cuts" };
                             let mut text = format!("{n} {cuts} at {db:.0} dB");
                             if changed > 0 {
-                                text.push_str(&format!("; {changed} pads changed; Ctrl+Z returns"));
+                                text.push_str(&format!(
+                                    " · {changed} pads changed · {}",
+                                    self.undo_words()
+                                ));
                             }
                             self.post_notice(Level::Info, (text, now));
                         }
@@ -3169,6 +3195,11 @@ impl App {
             self.pads.selected = (self.pads.selected as i32 + steps).clamp(0, 15) as usize;
             return;
         }
+        // On Files, knob 3 selects the pad that gets the file (223).
+        if self.screen == Screen::Files {
+            self.pads.selected = (self.pads.selected as i32 + steps).clamp(0, 15) as usize;
+            return;
+        }
         if self.screen == Screen::Pads && self.pattern_view.overview {
             self.move_pattern_position(steps, false);
             return;
@@ -3232,7 +3263,9 @@ impl App {
         {
             return;
         }
-        let smc_selector = port.contains("SMC-PAD-Master") && matches!(control, "e1" | "cc 30");
+        // bank 2 knob 1 repeats knob 1 (221)
+        let smc_selector =
+            port.contains("SMC-PAD-Master") && matches!(control, "e1" | "cc 30" | "f1" | "cc 38");
         if self.path_picker.is_some() {
             if smc_selector {
                 for _ in 0..steps.unsigned_abs() {
@@ -3252,7 +3285,7 @@ impl App {
             return;
         }
         if port.contains("SMC-PAD-Master")
-            && matches!(control, "e6" | "cc 35")
+            && matches!(control, "e6" | "cc 35" | "f6" | "cc 43")
             && target == StepTarget::List(ListTarget::Page)
         {
             if self.panel.owner() == Some(port)
@@ -3306,6 +3339,17 @@ impl App {
                 self.preview_selection();
                 return;
             }
+            StepTarget::List(ListTarget::FilesLetter) if self.screen == Screen::Files => {
+                let mut letter = None;
+                for _ in 0..steps.unsigned_abs() {
+                    letter = self.browser.jump_letter(right).or(letter);
+                }
+                if let Some(letter) = letter {
+                    self.preview_selection();
+                    self.post_notice(Level::Info, (format!("letter {letter}"), Instant::now()));
+                }
+                return;
+            }
             StepTarget::List(ListTarget::Projects) => {
                 if let Some(picker) = self.project_picker.as_mut().filter(|p| p.naming.is_none()) {
                     picker.selected = (picker.selected as i64 + i64::from(steps))
@@ -3317,8 +3361,18 @@ impl App {
             StepTarget::List(ListTarget::Settings) if self.screen == Screen::Settings => {
                 Some(Action::SettingsRow(if right { 1 } else { -1 }))
             }
+            // knob 3 selects the Settings tab, as LEFT and RIGHT do (221)
+            StepTarget::List(ListTarget::Page) if self.screen == Screen::Settings => {
+                Some(if right {
+                    Action::SettingsTab
+                } else {
+                    Action::SettingsTabPrev
+                })
+            }
+            // knob 2 selects the pad page with the edit closed too, as the page knobs act (221)
             StepTarget::List(ListTarget::Page)
-                if self.screen == Screen::Fx || (self.screen == Screen::Pads && self.edit) =>
+                if self.screen == Screen::Fx
+                    || (self.screen == Screen::Pads && !self.pattern_view.overview) =>
             {
                 Some(if right {
                     Action::PageNext
@@ -3463,7 +3517,8 @@ impl App {
                         up: right,
                         fine: selected != pads::Param::FineTune || fine,
                     };
-                    if self.screen == Screen::Fx {
+                    // in Roll the value keys select the rate; a page knob keeps its value (228)
+                    if self.screen == Screen::Fx || self.performance_active() {
                         let commands = self.pads.apply(action);
                         if !commands.is_empty() {
                             for command in commands {
@@ -3535,6 +3590,11 @@ impl App {
         mods: &mut input::HeldModifiers,
     ) -> bool {
         let old = std::mem::replace(&mut self.notice_origin, Origin::Keyboard);
+        self.input_sources.undo_key = Some(
+            self.help_bindings(keymap, Action::Undo)
+                .into_iter()
+                .find(|key| key != "none"),
+        );
         self.note_backspace_key(k, kitty);
         let quit = self.keyboard_event_inner(keymap, k, kitty, keys_down, held, mods);
         self.notice_origin = old;

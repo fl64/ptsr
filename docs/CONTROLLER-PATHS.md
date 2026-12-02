@@ -63,7 +63,7 @@ step and its cancel control. It stays after the PAD BANK release.
 | Two hands | Playing pads trigger sound. LEFT and RIGHT select banks (`1/1`). Knob 8 controls master in both banks (`0/0`). | Pad hits are separate. |
 | SMC-PAD command panel | Enter with PAD BANK. Use an action of the current view (`1/3`). LEFT and a screens view cell (`2/4`). RIGHT returns to the actions. | The USB shortcut can omit the reveal hit. |
 | Chop the sound of a pad | Select a pad. Pad P13 Chop pad (`1/3`). E1 moves the cursor. Chop P5 Cut here (`1/3`). PLAY previews (`1/1`). | Count targets and answers separately. |
-| Edit a pad | On Edit, use P13 Tone, P14 Sound, P15 Envelope, P16 Filter, P9 Pad FX or P10 Source (`1/3`). Turn knobs 7, 5, 3 and 6 (`0/0`). | A page cell changes the knob page without opening keyboard pad edit. |
+| Edit a pad | On Edit, use P13 Tone, P14 Hit, P15 Envelope, P16 Filter, P9 Pad FX or P10 Source (`1/3`). Turn knobs 7, 5, 3 and 6 (`0/0`). | A page cell changes the knob page without opening keyboard pad edit. |
 | Read modes and operation results | Pad P11 Copy (`1/3`). P1 names the top exit. Screens P6 Help (`2/4`). Help uses LEFT/RIGHT for tabs and P5/P6 for rows. | Read badges, results and knob roles. |
 | Read pad playback | Hit a playing pad. Read PLAY (`0/0`). | Pad hits and releases are separate. |
 | Your own keys | Edit `~/.config/ptsr/keymap.toml`. | Keyboard-only document edit. |
@@ -71,12 +71,12 @@ step and its cancel control. It stays after the PAD BANK release.
 | Play a beat | Hit playing pads. PLAY and STOP control transport (`1/1`). Hold PLAY for the metronome (`1/1`). On Pattern, E4 sets tempo (`0/0`). | A Gate release belongs to its original pad. |
 | Name a pad | Press `Ctrl+N` and type a name. | Keyboard-only text entry. |
 | Copy a pad without a growing name | Pad P11 Copy (`1/3`), then a target. Pad P8 Clear and P4 Yes (`2/4`). Screens P11 Save (`2/4`). P2 Undo (`1/3`). | Read the generated name. |
-| A project for a track | Screens P10 Project (`2/4`). Turn E1. P4 opens the project (`1/2`). With no project, P4 creates a date-named project (`1/2`). | A typed name needs keyboard text. |
-| Load a sound onto a pad | Screens P9 Files (`2/4`). E1 selects an entry. Files P13 Folder up or P14 Open folder (`1/3`). P5 Load or P6 Take file (`1/3`). | The filter needs keyboard text. Count the target separately. |
+| A project for a track | Screens P10 Project (`2/4`). Turn E1. P4 opens the project (`1/2`). P13 New project creates a date-named project (`1/2`). | A typed name needs keyboard text. |
+| Load a sound onto a pad | Screens P9 Files (`2/4`). E1 selects an entry, E2 jumps to the next first letter. E3 and E4 select the target pad (0). Files P13 Folder up or P14 Open folder (`1/3`). P5 Load or P6 Take file (`1/3`). | The filter needs keyboard text. Count the target separately. |
 | Set up a pad | Select a parameter page on Edit (`1/3`). Turn E7, E5, E3 and E6. Pad has Play mode, Pitch gate, Copy and Clear. | P1 Screens keeps values. P1/P4 answer a question. |
 | Mute groups: the closed hat stops the open hat | Pads Edit P13 Tone (`1/3`). Turn E3 for the mute group (`0/0`). | Listen to the pad hits. |
 | The pad panel in a small window | With the panel hidden, LEFT or RIGHT selects the edit page (`1/1`). Knobs 7, 5, 3 and 6 change values, also with the edit closed (`0/0`). | Read bank 1 and the master line at the bottom. |
-| Effects: drive, reverb, delay | Screens P16 FX (`2/4`). P13 Prev slot or P14 Next slot (`1/3`). E2–E5 edit the slot. Edit P9 Pad FX opens sends (`1/3`). | Listen to each send. |
+| Effects: drive, reverb, delay | Screens P16 FX (`2/4`). P13 Prev slot or P14 Next slot (`1/3`), or turn E2. E7, E5, E3 and E6 change rows 1 to 4. Edit P9 Pad FX opens sends (`1/3`). | Listen to each send. |
 | Undo a change to the pads | Fixed Undo (`1/3`). The notice says what came back. | Undo is grey with nothing to undo, and a press says «nothing to undo». |
 | What is set on a pad | Screens P13 Pads (`2/4`). Select a pad. Pad P9 Play mode (`1/3`). | Read the mode and values. |
 | Waves on the pads | Edit P10 Source (`1/3`). Turn E5 and E3 for pad region start and end (`0/0`). | Wave drawing is an observation. |
@@ -88,7 +88,7 @@ step and its cancel control. It stays after the PAD BANK release.
 | Select what plays | Chop P11 Play range, P12 Loop or P15 Hear as pad (`1/3` each). PLAY and STOP control preview (`1/1`). | The cells show their states. |
 | Move the bounds of a slice | Turn knobs 3 and 4 for slice start and end (`0/0`). | Steps follow the wave view. |
 | Bounds in edit mode | Chop E3/E4 keep slice bounds and E5/E6 keep trim. Edit P11 Peak -1 dB adjusts the selected slice pads (`1/3`). | Ctrl+G keeps the Chop action. Marks do not expand its target scope. |
-| Assign the slices to the pads | Chop P8 To pads (`1/3`), then one target hit. For a manual plan, press P4 By hand before targets, then P4 Apply. | Count target hits, layer switches and replacement answers separately. |
+| Assign the slices to the pads | Chop P8 To pads (`1/3`), then one target hit. By hand, press P4 By hand before targets. Each target hit places one slice at once. P1 Place off ends. | Count target hits, layer switches and replacement answers separately. |
 | Assign mode ignores the rest | To pads shows only targets and controls. LEFT/RIGHT change the target bank (`1/1`). P1 cancels (`1/3`). | Keyboard Alt+O, Alt+P and Ctrl+G retain a keyboard Assign plan. |
 | Swap pads | Pad P12 Swap (`1/3`), then a target. Command pads 5 to 16 work without a layer change. | Playing-layer pads 1 to 4 remain targets. |
 | Select file, copy and swap targets without a hit sound | Files P6 Take file, Pad P11 Copy or P12 Swap (`1/3`), then a target. P1/P4 answer (`1/2`). | The target hit stays silent on either route. |
@@ -118,7 +118,7 @@ A reveal fallback adds the first hit that only shows the panel. Count replacemen
 | Copy, swap or file, target 5 to 16 | PAD BANK, pickup cell, target (3) | PAD BANK, pickup cell, target (3) | PAD BANK, reveal, pickup cell, target (4) |
 | Copy, swap or file, target 1 to 4 | PAD BANK, pickup cell, PAD BANK, target (4) | PAD BANK, pickup cell, release, target (3) | PAD BANK, reveal, pickup cell, release, target (4) |
 | To pads from target 5 to 16 | PAD BANK, P8, target (3) | PAD BANK, P8, target (3) | PAD BANK, reveal, P8, target (4) |
-| Plan two targets by hand, then apply | PAD BANK, P8, P4, two targets, P4 (6) | PAD BANK, P8, P4, two targets, P4 (6) | PAD BANK, reveal, P8, P4, two targets, P4 (7) |
+| Place two slices by hand | PAD BANK, P8, P4, two targets (5) | PAD BANK, P8, P4, two targets (5) | PAD BANK, reveal, P8, P4, two targets (6) |
 
 P1 cancels the operation. P2 and P3 keep Undo and Redo. P4 reads By hand for a new To pads operation.
 In a manual or keyboard Assign plan, P4 reads Apply. It stays grey until a target is selected.
@@ -161,7 +161,7 @@ The SMC-PAD counts give visible panel / PAD BANK held / reveal.
 | Play or reset the loop | Space (1) | PLAY to start, STOP twice while playing to reset (1 / 2) |
 | Pause or resume A1 | Alt+Y or Alt+T (1) | STOP or PLAY (1) |
 | Restart from the beginning while paused | Space (1) | STOP, then PLAY (2) |
-| Set tempo from two taps | Alt+B twice (2) | Turn Pattern E4 to set tempo (0). There is no Tap cell. |
+| Set tempo from two taps | Alt+B twice (2) | Turn Pattern E4 to set tempo (0), or tap Pattern P14 Tap tempo twice (2). |
 | Change bars, record quantize or strength | N, then K to select and J/L to change (2 + presses) | Pattern E3, E6 or E7 (0) |
 | Change tempo | Ctrl+Up or Ctrl+Down (1) | On the Pattern screen, turn E4 (0) |
 | Select a pad row | Select the pad (1) | Turn knob 2 one detent per row (0) |
@@ -291,7 +291,7 @@ and listening checks. The transport reference is `renders/92-command-panel.wav`.
 | --- | --- | --- |
 | Open shared FX from Pads | F4 (1) | From Pad: PAD BANK, P1 Screens, P16 FX (3) |
 | Select the other slot | Tab (1) | LEFT or RIGHT with the panel closed (1) |
-| Change Return from the first row | Down three times, then Left or Right (4) | E5 turn (0 presses) |
+| Change Return from the first row | Down three times, then Left or Right (4) | E6 turn (0 presses) |
 | Mute or unmute the selected return | M (1) | Hold PAD BANK and press P5 Mute return (2) |
 | Return to Pads | F2 (1) | Hold PAD BANK, LEFT, P13 Pads (3) |
 
@@ -299,10 +299,11 @@ and listening checks. The transport reference is `renders/92-command-panel.wav`.
 
 | Action | Keyboard | SMC-PAD |
 | --- | --- | --- |
-| Open SOUND from TONE | Enter, Shift+Tab (2) | From Pad: PAD BANK, RIGHT, P14 Sound (3). Release. |
-| Set Pan, Fine tune, Velocity or Curve | Up or Down selects a row. Left or Right changes its value (1 per step). | Turn E7, E5, E3 or E6 (0 presses). |
-| Tune one cent | Shift+Left or Shift+Right (1 per step) | Hold PAD BANK and turn E5 (1). With the hold shortcut off, turn E5 (0 presses). |
-| Set Hold from SOUND | Tab twice to ENV, Down three times, Left or Right (6 for the first step). | On Edit: PAD BANK, P15 Envelope (2). Release. Turn E6. |
+| Set Pan or Fine tune | Enter, Down to the row. Left or Right changes its value (1 per step). | On TONE, turn E3 or E6 (0 presses). |
+| Open HIT from TONE | Enter, Shift+Tab (2) | From Pad: PAD BANK, RIGHT, P14 Hit (3). Release. |
+| Set Velocity, Curve or Mute group | Up or Down selects a row. Left or Right changes its value (1 per step). | Turn E7, E5 or E3 (0 presses). |
+| Tune one cent | Shift+Left or Shift+Right (1 per step) | Hold PAD BANK and turn E6 (1). With the hold shortcut off, turn E6 (0 presses). |
+| Set Hold from HIT | Tab twice to ENV, Down three times, Left or Right (6 for the first step). | On Edit: PAD BANK, P15 Envelope (2). Release. Turn E6. |
 | Keep the pad values | Esc closes keyboard edit (1) | The page cells keep keyboard edit closed. P1 opens Screens from an idle action page (1). |
 
 

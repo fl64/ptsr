@@ -703,8 +703,8 @@ impl Capture {
         }
         if self.unavailable && !pass.reported_interruption {
             update.notice = Some(format!(
-                "Pattern recording interrupted. Retained accepted rows. {} omitted onsets, {} lost events, {} row-limit refusals.",
-                losses.0, losses.1, losses.2,
+                "Pattern take interrupted: rows kept, {} hits lost.",
+                losses.0 + losses.1 + losses.2,
             ));
             pass.reported_interruption = true;
         }
@@ -828,7 +828,7 @@ impl crate::App {
             return;
         }
         let Some(selected) = self.pattern_panel else {
-            self.pattern_notice("Open pattern controls before selecting or changing a value.");
+            self.pattern_notice("Open pattern controls first.");
             return;
         };
         match action {
@@ -931,20 +931,20 @@ impl crate::App {
         };
         let capture = &audio.pattern_capture;
         if capture.requested.is_some() {
-            return Err("Pattern setting blocked: wait for recording start to be accepted.");
+            return Err("Pattern setting blocked: recording is starting.");
         }
         if capture.undo_pending.is_some() {
-            return Err("Pattern setting blocked: wait for pattern Undo to complete.");
+            return Err("Pattern setting blocked: Undo still runs.");
         }
         if audio.stopped.load(Relaxed) {
             return if capture.blocks_autosave() {
-                Err("Pattern setting blocked: wait for the interrupted take to finish recovery.")
+                Err("Pattern setting blocked: the take still recovers.")
             } else {
                 Ok(None)
             };
         }
         if capture.end_requested {
-            return Err("Pattern setting blocked while finishing: wait for the completed pass.");
+            return Err("Pattern setting blocked: the pass is finishing.");
         }
         let epoch = audio.project.epoch.load(Acquire);
         let Some(state) = capture.last.filter(|s| s.epoch == epoch) else {
@@ -955,14 +955,10 @@ impl crate::App {
             };
         };
         match state.phase {
-            Phase::CountIn => Err(
-                "Pattern setting blocked during count-in: wait for Recording or cancel count-in.",
-            ),
-            Phase::Finishing => {
-                Err("Pattern setting blocked while finishing: wait for the completed pass.")
-            }
+            Phase::CountIn => Err("Pattern setting blocked during count-in."),
+            Phase::Finishing => Err("Pattern setting blocked: the pass is finishing."),
             Phase::Recording if matches!(setting, Setting::Bars) => {
-                Err("Bars change only while Idle: finish the recording pass first.")
+                Err("Bars change only while idle.")
             }
             Phase::Recording => {
                 let rows = self.pads.pattern.as_ref().map_or(0, |p| p.hits.len()) as u32;
@@ -1394,9 +1390,7 @@ impl crate::App {
             || !self.pads.marked.is_empty()
             || self.plan.is_some()
         {
-            self.pattern_notice(
-                "Pattern recording blocked: finish placement, marking or Chop assignment first.",
-            );
+            self.pattern_notice("Pattern recording blocked: finish placement or marking first.");
             return;
         }
         let Some(state) = self.pattern_record_state() else {
@@ -1516,17 +1510,12 @@ impl crate::App {
             return;
         }
         // the undo of the device that erased (138)
-        let undo = if self.input_sources.last_is_smc() {
-            "PAD BANK + 2 undo"
-        } else {
-            "Ctrl+Z"
-        };
-        self.erase_pad_hits(abs, undo);
+        self.erase_pad_hits(abs, self.undo_words());
     }
 
     /// Every raw A1 row of pad `abs` goes as one Undo step. `undo` names the control that
     /// brings the hits back.
-    pub(super) fn erase_pad_hits(&mut self, abs: usize, undo: &'static str) {
+    pub(super) fn erase_pad_hits(&mut self, abs: usize, undo: String) {
         self.flush_audio();
         if let Some(text) = self.pattern_tidy_refusal() {
             self.pattern_notice(text);
@@ -1568,9 +1557,9 @@ impl crate::App {
 
     fn refuse_other_recording(&mut self, source: u8) {
         let text = if source == crate::audio::SOURCE_MIC {
-            "Microphone recording is active: finish it before starting another recording target."
+            "Microphone recording runs: stop it first."
         } else {
-            "Output recording is active: finish it before starting another recording target."
+            "Output recording runs: stop it first."
         };
         self.produce_notice(
             crate::Notice::recording_refusal(self.notice_origin.clone(), text),
@@ -1605,9 +1594,7 @@ impl crate::App {
             .as_ref()
             .and_then(|audio| audio.pattern_capture.blocking_phase())
             .unwrap_or("finishing");
-        self.pattern_notice(&format!(
-            "A1 pattern {phase} is active: finish the pattern pass before audio recording."
-        ));
+        self.pattern_notice(&format!("A1 pattern {phase} runs: finish it first."));
         true
     }
 
@@ -1637,10 +1624,7 @@ impl crate::App {
             Some(step) if step.pattern.is_some() => self.undo_pads(),
             Some(step) => {
                 // Name the newer edit that comes first in the one history (176).
-                let text = format!(
-                    "Pattern Undo blocked: the newer {} comes first. Ctrl+Z undoes it.",
-                    step.what
-                );
+                let text = format!("Pattern Undo blocked: undo the newer {} first.", step.what);
                 self.produce_notice(
                     crate::Notice::pattern_undo_blocked(self.notice_origin.clone(), text),
                     now,

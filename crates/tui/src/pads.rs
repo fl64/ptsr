@@ -246,13 +246,13 @@ fn panel_header(panel: &CommandPanel) -> String {
     };
     let pages = &pages[..panel.page_count.clamp(1, pages.len())];
     let index = panel.page.min(pages.len() - 1);
-    let mut title = String::from(" ");
+    let mut title = String::from(" PANEL ");
     if index > 0 {
         title.push_str("‹ ");
     }
     for (page, name) in pages.iter().enumerate() {
         if page > 0 {
-            title.push_str("  ");
+            title.push_str(" · ");
         }
         if page == index {
             title.push_str(&format!("[{name}]"));
@@ -266,7 +266,7 @@ fn panel_header(panel: &CommandPanel) -> String {
     if panel.page != 0
         && let Some(page) = panel.knob_page
     {
-        title.push_str(&format!(" · {page}"));
+        title.push_str(&format!(" knobs {page}"));
     }
     title
 }
@@ -474,6 +474,34 @@ fn cell_lines<'a>(label: &'a str, state: Option<&'a str>, height: u16) -> Vec<(&
     out
 }
 
+/// The page that holds `param`, by its block name.
+fn page_of(param: PadParam) -> &'static str {
+    match param {
+        PadParam::Volume | PadParam::Pitch | PadParam::Pan | PadParam::FineTune => "TONE",
+        PadParam::Attack | PadParam::Decay | PadParam::Release | PadParam::Hold => "ENV",
+        PadParam::Filter | PadParam::Cutoff | PadParam::Reso => "FILTER",
+        PadParam::Velocity | PadParam::Curve | PadParam::Group => "HIT",
+        PadParam::Source | PadParam::Start | PadParam::End => "SOURCE",
+        _ => "FX",
+    }
+}
+
+/// The TONE rows: how the pad sounds (226).
+const TONE_PARAMS: [PadParam; 4] = [
+    PadParam::Volume,
+    PadParam::Pitch,
+    PadParam::Pan,
+    PadParam::FineTune,
+];
+
+fn pan_text(pan: i8) -> String {
+    match pan {
+        0 => "center".into(),
+        n if n < 0 => format!("L {} %", n.unsigned_abs()),
+        n => format!("R {n} %"),
+    }
+}
+
 pub(super) fn draw(frame: &mut Frame, area: Rect, p: &Pads, s: &Status) {
     let f = pad_frame(area, p.hidden);
     let (badge, badge_style) = if p.playing {
@@ -483,11 +511,7 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, p: &Pads, s: &Status) {
     };
     frame.render_widget(
         title(
-            vec![
-                Span::styled(" F2 PADS ", Style::new().fg(BG).bg(TEXT)),
-                " ".into(),
-                Span::styled(badge, badge_style),
-            ],
+            screen_head("F2 PADS", Some((badge, badge_style))),
             &s.badges,
             f.title.width,
             0,
@@ -581,7 +605,7 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                 .split_whitespace()
                 .min_by_key(|key| Span::raw(*key).width())
         {
-            let cue = format!("{key}: edit").fg(DIM);
+            let cue = format!("{key} edit").fg(DIM);
             let width = usize::from(text_area.width);
             if title.width() + 3 + cue.width() <= width {
                 title.spans.extend(["   ".into(), cue]);
@@ -660,38 +684,31 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                 p,
                 PadParam::Pitch,
                 "pitch   ",
-                format!("{:+} st {:+} ct", sel.pitch, sel.shape.cents),
+                format!("{:+} st", sel.pitch),
             ),
+            param_line(p, PadParam::Pan, "pan     ", pan_text(sel.shape.pan)),
             param_line(
                 p,
-                PadParam::Group,
-                "mute    ",
-                if sel.group == 0 {
-                    "off".to_string()
-                } else {
-                    sel.group.to_string()
-                },
+                PadParam::FineTune,
+                "fine    ",
+                format!("{:+} ct", sel.shape.cents),
             ),
         ];
         // every page at once (43), in blocks under their names (48): a page change moves
         // only the knob numbers and the lit name
         let width = panel.width.saturating_sub(2) as usize;
+        let knob_page = p.edit.unwrap_or_else(|| page_of(p.param));
         let block = |name: &str, folded: bool| -> Line<'static> {
             // a block with a change carries a dot (55)
             let params: &[PadParam] = match name {
-                "TONE" => &[PadParam::Volume, PadParam::Pitch, PadParam::Group],
+                "TONE" => &TONE_PARAMS,
                 "ENV" => &[
                     PadParam::Attack,
                     PadParam::Decay,
                     PadParam::Release,
                     PadParam::Hold,
                 ],
-                "SOUND" => &[
-                    PadParam::Pan,
-                    PadParam::FineTune,
-                    PadParam::Velocity,
-                    PadParam::Curve,
-                ],
+                "HIT" => &[PadParam::Velocity, PadParam::Curve, PadParam::Group],
                 "FILTER" => &[PadParam::Filter, PadParam::Cutoff, PadParam::Reso],
                 "FX" => &[PadParam::Drive, PadParam::Send1, PadParam::Send2],
                 _ => &[PadParam::Source, PadParam::Start, PadParam::End],
@@ -705,7 +722,8 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                 name.push_str(" ▸");
             }
             let rule = "─".repeat(width.saturating_sub(name.chars().count() + 3));
-            let lit = p.edit.is_some_and(|e| name.starts_with(e));
+            // the block of the knob page is lit, with the edit open or closed (226)
+            let lit = name.starts_with(knob_page);
             let style = if lit {
                 Style::new().fg(MAGENTA).bold()
             } else {
@@ -789,33 +807,15 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                     .collect(),
             ));
         }
-        if p.pages.contains(&"SOUND")
-            || p.param == PadParam::Pan
-            || p.param == PadParam::FineTune
+        if p.pages.contains(&"HIT")
             || p.param == PadParam::Velocity
             || p.param == PadParam::Curve
+            || p.param == PadParam::Group
         {
-            let pan = match sel.shape.pan {
-                0 => "center".into(),
-                n if n < 0 => format!("L {} %", n.unsigned_abs()),
-                n => format!("R {n} %"),
-            };
             blocks.push((
-                "SOUND",
+                "HIT",
+                vec![PadParam::Velocity, PadParam::Curve, PadParam::Group],
                 vec![
-                    PadParam::Pan,
-                    PadParam::FineTune,
-                    PadParam::Velocity,
-                    PadParam::Curve,
-                ],
-                vec![
-                    param_line(p, PadParam::Pan, "pan       ", pan),
-                    param_line(
-                        p,
-                        PadParam::FineTune,
-                        "fine tune ",
-                        format!("{:+} ct", sel.shape.cents),
-                    ),
                     param_line(
                         p,
                         PadParam::Velocity,
@@ -835,6 +835,16 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                         }
                         .into(),
                     ),
+                    param_line(
+                        p,
+                        PadParam::Group,
+                        "mute      ",
+                        if sel.group == 0 {
+                            "off".to_string()
+                        } else {
+                            sel.group.to_string()
+                        },
+                    ),
                 ],
             ));
         }
@@ -846,42 +856,26 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
             Some(e) => e == name,
             None => params.contains(&p.param),
         };
-        let tone_params = [PadParam::Volume, PadParam::Pitch, PadParam::Group];
+        let tone_params = TONE_PARAMS;
         // the pickup hint only while there is one, it is the last row
         let mut tail = Vec::new();
         if let Some(hint) = &p.pickup {
             tail.push(Line::from(hint.clone()).fg(MAGENTA));
         }
-        if p.edit == Some("SOUND") {
+        if p.edit == Some("TONE") {
             let hint = if !smc_words() {
-                "Shift: 1 ct · Esc back"
+                "Shift 1 ct · Esc back"
             } else if SMC_FINE_HOLD.get() {
-                "PAD BANK+E5: 1 ct"
+                "PAD BANK+E6 1 ct"
             } else {
-                "E5: 1 ct · P1 back"
+                "E6 1 ct · P1 back"
             };
             tail.push(Line::from(hint).fg(DIM));
         }
-        let full = lines.len()
-            + 1
-            + tone.len()
-            + blocks.iter().map(|b| 1 + b.2.len()).sum::<usize>()
-            + tail.len();
-        // a short window folds the blocks to their titles, the lowest first (70); the open
-        // page and the pad rows stay
         let room = framed_inner_height(panel) as usize;
-        let mut over = full.saturating_sub(room);
-        let mut folded = vec![false; blocks.len()];
-        for i in (0..blocks.len()).rev() {
-            if over == 0 {
-                break;
-            }
-            if !open(blocks[i].0, &blocks[i].1) {
-                folded[i] = true;
-                over = over.saturating_sub(blocks[i].2.len());
-            }
-        }
-        let tone_folded = over > 0 && !open("TONE", &tone_params);
+        // only the block of the knob page shows its rows (226)
+        let folded: Vec<bool> = blocks.iter().map(|b| !open(b.0, &b.1)).collect();
+        let tone_folded = !open("TONE", &tone_params);
         // the blocks, each row with the parameter it shows: the scroll follows the pick
         let mut body: Vec<(Option<PadParam>, Line)> = vec![(None, block("TONE", tone_folded))];
         if !tone_folded {
@@ -982,13 +976,13 @@ fn short_label(label: &str) -> Option<&'static str> {
         "  scope   " => "  scope ",
         "volume  " => "vol  ",
         "pitch   " => "pit  ",
-        "mute    " => "mute ",
+        "mute      " => "mute ",
         "attack  " => "atk  ",
         "decay   " => "dec  ",
         "release " => "rel  ",
         "hold    " => "hold ",
-        "pan       " => "pan  ",
-        "fine tune " => "fine ",
+        "pan     " => "pan  ",
+        "fine    " => "fine ",
         "velocity  " => "vel  ",
         "curve     " => "curve",
         "filter  " => "flt  ",
@@ -1025,7 +1019,7 @@ fn release_line(p: &Pads, sel: &PadView) -> Line<'static> {
         format!("{} ms", sel.release_ms),
     );
     if !sel.gate {
-        for span in line.spans.iter_mut().skip(1) {
+        for span in line.spans.iter_mut().skip(2) {
             if span.style.fg != Some(CYAN) && span.style.bg.is_none() {
                 span.style = span.style.fg(BORDER);
             }
@@ -1057,7 +1051,12 @@ fn param_line(p: &Pads, which: PadParam, label: &'static str, value: String) -> 
         (true, false) => Style::new().fg(DIM),
         (false, _) => style,
     };
-    let mut spans = vec![knob, label.fg(DIM), Span::styled(value, style)];
+    let mut spans = vec![
+        mark(p.param == which),
+        knob,
+        label.fg(DIM),
+        Span::styled(value, style),
+    ];
     if let Some((_, control)) = p.learn.iter().find(|(w, _)| *w == which) {
         spans.extend(learn_spans(&format!("  ◀ {control}")));
     }
@@ -1363,10 +1362,10 @@ mod tests {
                 .skip(usize::from(frame.bank.x))
                 .take(usize::from(frame.bank.width))
                 .collect();
-            assert!(header.contains("‹ Screens  [Chop]"), "{header}");
+            assert!(header.contains("‹ Screens · [Chop]"), "{header}");
             assert!(!header.contains('x'), "{width}x{height}: {header}");
             let (rows, screens) = render(&panel(0), width, height);
-            assert!(rows[usize::from(frame.bank.y)].contains("[Screens]  Chop ›"));
+            assert!(rows[usize::from(frame.bank.y)].contains("[Screens] · Chop ›"));
             // Action borders are neutral. Screens keep magenta borders.
             let corner = (frame.grid.x, frame.grid.y);
             assert_eq!(actions.backend().buffer()[corner].fg, TEXT);

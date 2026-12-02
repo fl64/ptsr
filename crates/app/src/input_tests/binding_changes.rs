@@ -156,9 +156,10 @@ fn other_modes_keep_the_meaning_of_p4() {
     cell(&mut drive, 49);
     assert!(drive.app.plan.is_some());
     hold(&mut drive, true);
+    // by hand P4 has no action: it opens nothing and the placement stays (222)
     cell(&mut drive, 55);
     assert!(drive.app.ask.is_none());
-    assert!(drive.app.plan.is_none());
+    assert!(drive.app.plan.is_some());
     assert!(drive.app.pads.link[1].is_some());
 }
 
@@ -260,7 +261,7 @@ fn fixed_editor_controls_work_with_remapped_arrows_and_pads() {
     hold(&mut drive, false);
     for (w, h) in [(80, 26), (120, 40)] {
         let text = settings_editor_screen(&drive, w, h);
-        for words in ["MIDI editor", "LEFT/RIGHT rows", "P5 groups", "P1 back"] {
+        for words in ["MIDI editor", "LEFT RIGHT rows", "P5 groups", "P1 back"] {
             assert!(text.contains(words), "{text}");
         }
     }
@@ -515,8 +516,8 @@ fn settings_hints_follow_the_input_and_row() {
     assert!(!roles[0][1].1, "the Audio device value needs routing");
     for (w, h) in [(80, 26), (120, 40)] {
         let text = settings_editor_screen(&drive, w, h);
-        assert!(text.contains("Device choice needs JACK"), "{text}");
-        assert!(!text.contains("E2 changes"), "{text}");
+        assert!(text.contains("device needs JACK"), "{text}");
+        assert!(!text.contains("E2 change ·"), "{text}");
     }
     for _ in 0..4 {
         turn(&mut drive, 30, 65);
@@ -526,7 +527,7 @@ fn settings_hints_follow_the_input_and_row() {
     assert_eq!(drive.app.cfg.click_level, 95);
     for (w, h) in [(80, 26), (120, 40)] {
         let text = settings_editor_screen(&drive, w, h);
-        assert!(text.contains("E2 changes and saves"), "{text}");
+        assert!(text.contains("E2 change ·"), "{text}");
     }
     list_button(&mut drive, true);
     list_button(&mut drive, true);
@@ -542,8 +543,8 @@ fn settings_hints_follow_the_input_and_row() {
     assert_eq!(drive.app.takeover.response, input::midi::Response::Jump);
     for (w, h) in [(80, 26), (120, 40)] {
         let text = settings_editor_screen(&drive, w, h);
-        assert!(text.contains("J/L: change knob response"), "{text}");
-        assert!(!text.contains("E2 changes"), "{text}");
+        assert!(text.contains("J L change the knob response"), "{text}");
+        assert!(!text.contains("E2 change ·"), "{text}");
     }
     drive.midi().recorded_smc_failure();
     drive.frame();
@@ -553,7 +554,7 @@ fn settings_hints_follow_the_input_and_row() {
     for (w, h) in [(80, 26), (120, 40)] {
         let text = settings_editor_screen(&drive, w, h);
         assert!(text.contains("Knobs unavailable"), "{text}");
-        assert!(!text.contains("E2 changes"), "{text}");
+        assert!(!text.contains("E2 change ·"), "{text}");
     }
 }
 

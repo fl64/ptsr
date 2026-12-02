@@ -323,18 +323,19 @@ fn roll_stays_on_between_pads_and_pattern() {
     assert!(drive.last_notice().text.contains("roll off"));
 }
 
-/// Scenario "Pad modes wait for Roll off": panel cells and their keys.
+/// Scenarios "Pad modes wait for Roll off" and "Copy still refuses during Roll" (pad-performance):
+/// panel cells and their keys.
 #[test]
 fn pad_modes_wait_for_roll_off() {
     let mut drive = prepared();
     start_roll(&mut drive);
-    for label in ["mark pads", "copy pad", "swap pads"] {
+    for label in ["copy pad", "swap pads"] {
         labelled_cell(&mut drive, panel::View::Pads, label);
         assert!(drive.last_notice().text.contains("P7"), "{label}");
     }
-    drive.tap(KeyCode::Char('m'), M::NONE);
-    assert!(drive.last_notice().text.contains("P7"));
-    assert!(!drive.app.pads.marking);
+    drive.tap(KeyCode::Char('c'), M::CONTROL);
+    // after a key the notice names the key (220)
+    assert!(drive.last_notice().text.contains("Esc"));
     assert!(drive.app.copy_in_hand.is_none() && drive.app.pad_in_hand.is_none());
     screens_cell(&mut drive, "pattern");
     settle(&mut drive);
@@ -374,7 +375,7 @@ fn roll_hints_and_values_fit_both_sizes_after_each_input() {
                 assert!(rows.contains("rate"), "{rows}");
                 assert!(rows.contains("PAD BANK"), "{rows}");
             } else {
-                assert!(rows.contains("←/→"), "{rows}");
+                assert!(rows.contains("← →"), "{rows}");
             }
         }
     }
@@ -502,4 +503,123 @@ fn the_grid_route_uses_two_keyboard_or_four_controller_commands() {
         assert_silent_after_the_last_hit(&mut drive);
         assert_eq!(presses, if controller { 4 } else { 2 });
     }
+}
+
+/// Scenario "Page knobs keep their roles in Roll" (pad-performance).
+#[test]
+fn page_knobs_keep_their_roles_in_roll() {
+    let mut drive = prepared();
+    drive.app.pads.param = pads::Param::Attack; // the ENV page
+    start_roll(&mut drive);
+    let pad = drive.app.pads.selected_abs();
+    let decay = drive.app.pads.decay_ms[pad];
+    // knob 5 is the decay row of the ENV page
+    drive.bytes(SMC, &[0xb0, 34, 65]);
+    drive.frame();
+    settle(&mut drive);
+    assert_eq!(
+        drive.app.performance_snapshot().settings.method,
+        Method::Sixteenth
+    );
+    assert!(drive.app.pads.decay_ms[pad] > decay, "the decay changes");
+    drive.bytes(SMC, &[0xb0, 36, 65]);
+    drive.frame();
+    settle(&mut drive);
+    assert_eq!(
+        drive.app.performance_snapshot().settings.method,
+        Method::SixteenthTriplet,
+        "knob 7 selects the rate"
+    );
+}
+
+/// Hits and repeats in a render: each one starts a new loud part.
+fn onsets(samples: &[f32]) -> usize {
+    let mut loud = false;
+    let mut count = 0;
+    for sample in samples {
+        let now = sample.abs() > 0.01;
+        count += usize::from(now && !loud);
+        loud = now;
+    }
+    count
+}
+
+fn press_pad(drive: &mut Drive, controller: bool, pad: u8, down: bool) {
+    let key = KeyCode::Char(['1', '2'][usize::from(pad)]);
+    match (controller, down) {
+        (true, true) => drive.bytes(SMC, &[0x99, 48 + pad, 127]),
+        (true, false) => drive.bytes(SMC, &[0x89, 48 + pad, 0]),
+        (false, true) => drive.key(key, M::SHIFT, KeyEventKind::Press),
+        (false, false) => drive.key(key, M::SHIFT, KeyEventKind::Release),
+    };
+    drive.midi().recorded_fence();
+    drive.frame();
+    drive.app.flush_audio();
+}
+
+/// A pad held for more than two 1/16 steps; gives the count of hits and repeats.
+fn held_onsets(drive: &mut Drive, controller: bool, pad: u8) -> usize {
+    press_pad(drive, controller, pad, true);
+    let count = onsets(&drive.render_blocks(120).0);
+    press_pad(drive, controller, pad, false);
+    settle(drive);
+    drive.render_blocks(48);
+    count
+}
+
+/// Scenario "Marking pauses Roll" (pad-performance): recorded keys and raw SMC-PAD input.
+#[test]
+fn marking_pauses_roll() {
+    for controller in [false, true] {
+        let mut drive = prepared();
+        start_roll(&mut drive);
+        assert!(
+            held_onsets(&mut drive, controller, 0) >= 2,
+            "Roll repeats first"
+        );
+        if controller {
+            labelled_cell(&mut drive, panel::View::Pads, "mark pads");
+        } else {
+            drive.tap(KeyCode::Char('m'), M::NONE);
+        }
+        assert!(drive.app.pads.marking, "controller {controller}");
+        assert!(drive.app.performance_active());
+        let badges = drive.app.title_badges();
+        assert!(badges.iter().any(|badge| badge.normal.contains("MARK")));
+        assert!(badges.iter().any(|badge| badge.normal.contains("ROLL")));
+        for pad in 0..2 {
+            let count = held_onsets(&mut drive, controller, pad);
+            assert_eq!(count, 1, "controller {controller}, pad {pad} sounds once");
+        }
+        let marked: Vec<_> = drive.app.pads.marked.iter().copied().collect();
+        assert_eq!(marked, [0, 1], "controller {controller}");
+        if controller {
+            exit_by_hold(&mut drive);
+        } else {
+            drive.tap(KeyCode::Char('m'), M::NONE);
+        }
+        assert!(!drive.app.pads.marking && drive.app.performance_active());
+        assert_eq!(
+            drive.app.performance_snapshot().settings.method,
+            Method::Sixteenth
+        );
+        assert!(
+            held_onsets(&mut drive, controller, 0) >= 2,
+            "controller {controller}"
+        );
+        assert_silent_after_the_last_hit(&mut drive);
+    }
+}
+
+/// Scenario "Marking pauses Roll": a held roll ends when marking starts.
+#[test]
+fn marking_ends_the_held_rolls() {
+    let mut drive = prepared();
+    start_roll(&mut drive);
+    press_pad(&mut drive, false, 0, true);
+    drive.render_blocks(8);
+    drive.tap(KeyCode::Char('m'), M::NONE);
+    settle(&mut drive);
+    assert!(!drive.app.pads.held[0], "the light ends with the roll");
+    assert_silent_after_the_last_hit(&mut drive);
 }

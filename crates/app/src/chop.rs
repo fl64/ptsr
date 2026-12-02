@@ -116,20 +116,20 @@ impl Snap {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PlayMode {
     /// From the cursor to the end of the region.
-    #[default]
     ToEnd,
     /// From the cursor to the end of the slice the cursor is in.
     ToCut,
-    /// The whole slice the cursor is in.
+    /// The whole slice the cursor is in: a new chop starts here (225).
+    #[default]
     Slice,
 }
 
 impl PlayMode {
     pub fn next(self) -> Self {
         match self {
+            Self::Slice => Self::ToEnd,
             Self::ToEnd => Self::ToCut,
             Self::ToCut => Self::Slice,
-            Self::Slice => Self::ToEnd,
         }
     }
 
@@ -483,7 +483,8 @@ impl Chop {
         }
     }
 
-    /// A cut at `pos` without undo, when a chop is first made from a pad's slice edges.
+    /// A cut at `pos` without undo, for tests that set up a chop.
+    #[cfg(test)]
     pub fn ensure_cut(&mut self, pos: usize) {
         if pos <= self.range.start || pos >= self.range.end || self.markers.contains(&pos) {
             return;
@@ -999,6 +1000,11 @@ impl Chop {
         self.apply_range(start, end);
     }
 
+    /// The region of a new chop, without an undo step: there is nothing to go back to.
+    pub fn cover(&mut self, r: Region) {
+        self.apply_range(r.start, r.end);
+    }
+
     /// The body of `set_range` without the undo step: the region knobs keep a whole
     /// turn as one undo step, like the slice edge knobs do.
     fn apply_range(&mut self, start: usize, end: usize) {
@@ -1405,6 +1411,7 @@ impl Plan {
         done
     }
 
+    #[cfg(test)]
     pub fn all_planned(&self, count: usize) -> bool {
         self.planned(count).iter().all(|&d| d)
     }
@@ -1414,6 +1421,14 @@ impl Plan {
         let done = self.planned(count);
         (after + 1..count).chain(0..count).find(|&i| !done[i])
     }
+}
+
+/// The slice of a by-hand undo step: "slice 3" is slice index 2.
+pub(super) fn by_hand_slice(what: &str) -> Option<usize> {
+    what.strip_prefix("slice ")?
+        .parse::<usize>()
+        .ok()?
+        .checked_sub(1)
 }
 
 /// Where the plan goes, for the summary ("9 slices → …") and the status after applying it
@@ -1481,10 +1496,7 @@ impl App {
             let why = if self.pads.loading[abs].is_some() {
                 "pad is still loading".to_string()
             } else {
-                format!(
-                    "pad is empty: put a sample on {} first (F6)",
-                    pad_place(abs)
-                )
+                format!("{}: pad is empty, load a sample", pad_place(abs))
             };
             self.post_notice(Level::Warn, (why, Instant::now()));
             return;
@@ -1510,8 +1522,10 @@ impl App {
             self.post_notice(
                 Level::Info,
                 (
-                    "a new chop of this file; the older one keeps its pads, Ctrl+Z goes back to it"
-                        .into(),
+                    format!(
+                        "new chop · the old one keeps its pads · {}",
+                        self.undo_words()
+                    ),
                     Instant::now(),
                 ),
             );
@@ -1529,11 +1543,10 @@ impl App {
                 i
             }
             _ => {
-                // a free slice on a new chop brings its edges as the first cuts; an existing
-                // chop is left as it is, so its linked pads keep their sound
+                // a new chop of a trimmed pad covers only the trim (218); an existing chop
+                // is left as it is, so its linked pads keep their sound
                 if created && region != Region::WHOLE {
-                    c.ensure_cut(region.start);
-                    c.ensure_cut(region.end);
+                    c.cover(region);
                 }
                 // the pad's own piece: the picture opens on it (69)
                 if region != Region::WHOLE {
@@ -1665,35 +1678,55 @@ impl App {
             .collect()
     }
 
-    pub(super) fn normalization_pads(&self) -> Vec<usize> {
+    /// The sample that `norm` measures (227): the Chop file on Chop, else the file of the
+    /// selected loaded pad.
+    fn normalization_file(&self) -> Option<&std::path::Path> {
         if self.screen == Screen::Chop {
-            return self.slice_pads();
+            return self.chop.as_ref().map(|c| c.file.as_path());
         }
         let selected = self.pads.selected_abs();
-        let Some(file) = self.pads.file[selected].as_ref() else {
-            return Vec::new();
-        };
         if self.pads.sound[selected].is_none()
             || self.pads.missing[selected]
             || self.pads.loading[selected].is_some()
         {
-            return Vec::new();
+            return None;
         }
+        self.pads.file[selected].as_deref()
+    }
+
+    /// Every loaded pad that plays a part of the sample (227).
+    pub(super) fn normalization_pads(&self) -> Vec<usize> {
+        let Some(file) = self.normalization_file() else {
+            return Vec::new();
+        };
+        self.loaded_pads_of(file)
+    }
+
+    fn loaded_pads_of(&self, file: &std::path::Path) -> Vec<usize> {
         (0..PADS)
             .filter(|&pad| {
-                self.pads.file[pad].as_ref() == Some(file)
+                self.pads.file[pad].as_deref() == Some(file)
                     && self.pads.sound[pad].is_some()
                     && !self.pads.missing[pad]
                     && self.pads.loading[pad].is_none()
-                    && (self.pads.region[pad] == self.pads.region[selected]
-                        || self.pads.link[selected].is_some()
-                            && self.pads.link[pad] == self.pads.link[selected])
             })
             .collect()
     }
 
-    /// `norm` and Ctrl+G (138): the sound gain of each pad of the selected slice puts the
-    /// peak of what the pad plays at −1 dB. The pad volume stays; one undo step on Pads.
+    /// The gain that all other loaded pads of `file` share, if they share one (227).
+    fn shared_gain(&self, file: &std::path::Path, except: usize) -> Option<f32> {
+        let mut gains = self
+            .loaded_pads_of(file)
+            .into_iter()
+            .filter(|&pad| pad != except)
+            .map(|pad| self.pads.sound_gain_db[pad]);
+        let first = gains.next()?;
+        gains.all(|gain| gain == first).then_some(first)
+    }
+
+    /// `norm` and Ctrl+G (138, 227): one sound gain on every pad of the sample puts the
+    /// peak of the sample, or of its Chop region, at −1 dB. The levels between the slices
+    /// stay; the pad volume stays; one undo step on Pads.
     pub(super) fn normalize_pad(&mut self) {
         let pads = self.normalization_pads();
         if pads.is_empty() {
@@ -1712,26 +1745,27 @@ impl App {
             return;
         }
         let before = self.before();
-        let (mut stopped, mut last) = (false, 0.0f32);
-        for &abs in &pads {
-            let Some(sound) = self.pads.sound[abs].clone() else {
-                continue;
-            };
-            let (start, end) = (
-                self.pads.region[abs].start.min(sound.len()),
-                self.pads.region[abs].end.min(sound.len()),
-            );
-            let mut peak = 0.0f32;
-            for ch in std::iter::once(&sound.left).chain(sound.right.as_ref()) {
-                for x in &ch[start..end.max(start)] {
-                    peak = peak.max(x.abs());
-                }
+        let Some(sound) = self.pads.sound[pads[0]].clone() else {
+            return;
+        };
+        // the Chop region of the sample when its chop is open, else the whole file
+        let span = self
+            .chop
+            .as_ref()
+            .filter(|c| self.pads.file[pads[0]].as_ref() == Some(&c.file))
+            .map_or(Region::WHOLE, |c| c.range);
+        let (start, end) = (span.start.min(sound.len()), span.end.min(sound.len()));
+        let mut peak = 0.0f32;
+        for ch in std::iter::once(&sound.left).chain(sound.right.as_ref()) {
+            for x in &ch[start..end.max(start)] {
+                peak = peak.max(x.abs());
             }
-            // measured from the sound each time, so a second press keeps the level
-            let raw = -1.0 - 20.0 * peak.max(f32::MIN_POSITIVE).log10();
-            let db = (raw.clamp(-pads::SOUND_GAIN_DB, pads::SOUND_GAIN_DB) * 10.0).round() / 10.0;
-            stopped |= raw > pads::SOUND_GAIN_DB;
-            last = db;
+        }
+        // measured from the sound each time, so a second press keeps the level
+        let raw = -1.0 - 20.0 * peak.max(f32::MIN_POSITIVE).log10();
+        let db = (raw.clamp(-pads::SOUND_GAIN_DB, pads::SOUND_GAIN_DB) * 10.0).round() / 10.0;
+        let (stopped, last) = (raw > pads::SOUND_GAIN_DB, db);
+        for &abs in &pads {
             self.pads.sound_gain_db[abs] = db;
             self.send(self.pads.sound_gain_command(abs));
         }
@@ -2187,7 +2221,7 @@ impl App {
         let text = if undo {
             format!("{n} {pads} changed back")
         } else {
-            format!("{n} {pads} changed; Ctrl+Z returns")
+            format!("{n} {pads} changed · {}", self.undo_words())
         };
         self.post_notice(Level::Info, (text, Instant::now()));
     }
@@ -2335,28 +2369,122 @@ impl App {
         let abs = self.pads.bank * PADS_PER_BANK + pad;
         self.pads.selected = pad;
         let (count, before) = (c.slices().len(), c.selected);
-        let by_hand = matches!(plan, chop::Plan::ByHand(_));
-        let all_placed = format!("all {count} slices placed: Enter applies");
-        if by_hand && plan.all_planned(count) {
-            self.post_notice(Level::Info, (all_placed, Instant::now()));
-        } else {
-            plan.hit(abs, before);
-            if by_hand {
-                match plan.next_unplanned(count, before) {
-                    Some(next) => {
-                        c.select_slice(next);
-                    }
-                    None => self.post_notice(Level::Info, (all_placed, Instant::now())),
-                }
-            }
-            self.change_plan(plan.clone(), before);
+        if matches!(plan, chop::Plan::ByHand(_)) {
+            self.place_by_hand(abs, before);
+            return None;
         }
+        plan.hit(abs, before);
+        self.change_plan(plan.clone(), before);
         if !(matches!(source, pads::HitSource::Midi) && self.panel.visible())
             && let Some(&(slice, _)) = plan.targets(count).iter().find(|t| t.1 == abs)
         {
             self.play_slice(slice);
         }
         None
+    }
+
+    /// By hand (222): the hit puts `slice` on the pad at once as one undo step, plays it and
+    /// selects the next slice that lies on no pad; after the last one the selection stays.
+    fn place_by_hand(&mut self, abs: usize, slice: usize) {
+        let before = self.before();
+        self.place_slice(slice, abs);
+        self.note_step(before, format!("slice {}", slice + 1));
+        self.by_hand_from_links();
+        self.play_slice(slice);
+        let (Some(c), Some(plan)) = (self.chop.as_mut(), self.plan.as_ref()) else {
+            return;
+        };
+        let count = c.slices().len();
+        let text = match plan.next_unplanned(count, slice) {
+            Some(next) => {
+                c.select_slice(next);
+                format!("slice {} → {}", slice + 1, tui::pads::pad_tag(abs))
+            }
+            None => format!("all {count} slices on pads"),
+        };
+        let text = format!("{text} · {}", self.undo_words());
+        self.post_notice(Level::Done, (text, Instant::now()));
+    }
+
+    /// The placement by hand is open (222).
+    pub(crate) fn by_hand(&self) -> bool {
+        matches!(self.plan, Some(chop::Plan::ByHand(_)))
+    }
+
+    /// By hand, the last undo step is a hit of this placement.
+    pub(super) fn by_hand_step_is_next(&self) -> bool {
+        matches!(self.plan, Some(chop::Plan::ByHand(_)))
+            && self
+                .history
+                .last()
+                .is_some_and(|step| by_hand_slice(&step.what).is_some())
+    }
+
+    /// Undo of one hit by hand: the pad gets back what lay on it, and the slice of the hit is
+    /// selected again.
+    pub(super) fn undo_by_hand(&mut self) {
+        let slice = self
+            .history
+            .last()
+            .and_then(|step| by_hand_slice(&step.what));
+        self.undo_pads();
+        self.by_hand_from_links();
+        if let (Some(slice), Some(c)) = (slice, self.chop.as_mut()) {
+            c.select_slice(slice);
+        }
+    }
+
+    /// By hand, the placed slices are the pads that play a slice of this chop now, so an undo
+    /// or a redo of a hit shows at once.
+    pub(super) fn by_hand_from_links(&mut self) {
+        let Some(c) = &self.chop else {
+            return;
+        };
+        if !matches!(self.plan, Some(chop::Plan::ByHand(_))) {
+            return;
+        }
+        let pairs = (0..PADS)
+            .filter(|&a| {
+                self.pads.file[a].as_ref() == Some(&c.file)
+                    && self.pads.link[a].is_some_and(|l| l.1 == c.epoch)
+            })
+            .filter_map(|a| Some((usize::from(self.pads.slice[a]?) - 1, a)))
+            .collect();
+        self.plan = Some(chop::Plan::ByHand(pairs));
+    }
+
+    /// Writes slice `slice` of the open chop to pad `abs`, linked to the chop.
+    fn place_slice(&mut self, slice: usize, abs: usize) {
+        let Some(c) = &self.chop else {
+            return;
+        };
+        let (sound, file) = (c.sound.clone(), c.file.clone());
+        let Some(&region) = c.slices().get(slice) else {
+            return;
+        };
+        let link = (c.start_id(slice), c.epoch);
+        // a load still on its way to this pad would replace the slice
+        self.load_gen[abs] += 1;
+        self.pads.loading[abs] = None;
+        self.pads.missing[abs] = false;
+        self.pads.custom_name[abs] = None;
+        // a later slice plays at the level of the other pads of its sample (227)
+        self.pads.sound_gain_db[abs] = self.shared_gain(&file, abs).unwrap_or(0.0);
+        self.send(self.pads.sound_gain_command(abs));
+        if let Some(command) = self.pads.first_assignment_shape(abs) {
+            self.send(command);
+        }
+        self.pads.file[abs] = Some(file);
+        self.pads.set_sound(abs, sound.clone());
+        self.pads.region[abs] = region;
+        self.pads.slice[abs] = Some(slice as u16 + 1);
+        self.pads.link[abs] = Some(link);
+        self.send(Command::SetPadSound {
+            pad: abs,
+            sound: Some(sound),
+        });
+        self.send(Command::SetPadRegion { pad: abs, region });
+        self.send(self.pads.pitch_gate_command(abs));
     }
 
     /// A new plan; the old one and the slice selected before go to undo.
@@ -2384,6 +2512,8 @@ impl App {
     /// The slices that the open Assign plan places now.
     pub(super) fn placed_slices(&self) -> usize {
         match (&self.plan, &self.chop) {
+            // by hand nothing waits: each hit is already on its pad (222)
+            (Some(chop::Plan::ByHand(_)), _) => 0,
             (Some(plan), Some(c)) => plan.targets(c.slices().len()).len(),
             _ => 0,
         }
@@ -2425,9 +2555,7 @@ impl App {
         let (Some(c), Some(plan)) = (&self.chop, &self.plan) else {
             return;
         };
-        let (sound, file, slices) = (c.sound.clone(), c.file.clone(), c.slices());
-        let link_ids: Vec<u32> = (0..slices.len()).map(|i| c.start_id(i)).collect();
-        let epoch = c.epoch;
+        let slices = c.slices();
         let targets = plan.targets(slices.len());
         let taken = |p: usize| self.pads.file[p].is_some();
         let Some(summary) = chop::summary(&targets, slices.len(), taken) else {
@@ -2456,7 +2584,7 @@ impl App {
                 if lost.len() == 1 { "" } else { "s" }
             )];
             lines.extend(lost);
-            lines.extend(overwrite_footer(self.undo_words()));
+            lines.extend(overwrite_footer(&self.undo_words()));
             // what lies there is read now: a changed list is asked about again
             if !matches!(&self.ask, Some(Ask::Plan { lines: old }) if *old == lines) {
                 self.ask = Some(Ask::Plan { lines });
@@ -2464,49 +2592,34 @@ impl App {
             }
         }
         self.ask = None;
-        // "1→1-Q": slice number, then bank and pad, so the result names every target.
-        let pads: Vec<String> = targets
-            .iter()
-            .map(|&(slice, abs)| {
-                format!(
-                    "{}→{}-{}",
-                    slice + 1,
-                    abs / PADS_PER_BANK + 1,
-                    tui::pads::pad_tag(abs)
-                )
-            })
-            .collect();
+        // "1→1-Q": slice number, then bank and pad. Above 4 targets the result gives the
+        // count with the first and the last target, not a list (220).
+        let count = targets.len();
+        let tag = |&(slice, abs): &(usize, usize)| {
+            format!(
+                "{}→{}-{}",
+                slice + 1,
+                abs / PADS_PER_BANK + 1,
+                tui::pads::pad_tag(abs)
+            )
+        };
+        let pads = match targets.as_slice() {
+            [first, .., last] if count > 4 => format!("{} … {}", tag(first), tag(last)),
+            all => all.iter().map(tag).collect::<Vec<_>>().join(" "),
+        };
         // the whole apply is one undo step: one Undo brings back every target (132)
         let before = self.before();
         for (slice, abs) in targets {
-            let region = slices[slice];
-            // a load still on its way to this pad would replace the slice
-            self.load_gen[abs] += 1;
-            self.pads.loading[abs] = None;
-            self.pads.missing[abs] = false;
-            self.pads.custom_name[abs] = None;
-            self.pads.sound_gain_db[abs] = 0.0;
-            self.send(self.pads.sound_gain_command(abs));
-            if let Some(command) = self.pads.first_assignment_shape(abs) {
-                self.send(command);
-            }
-            self.pads.file[abs] = Some(file.clone());
-            self.pads.set_sound(abs, sound.clone());
-            self.pads.region[abs] = region;
-            self.pads.slice[abs] = Some(slice as u16 + 1);
-            self.pads.link[abs] = Some((link_ids[slice], epoch));
-            self.send(Command::SetPadSound {
-                pad: abs,
-                sound: Some(sound.clone()),
-            });
-            self.send(Command::SetPadRegion { pad: abs, region });
-            self.send(self.pads.pitch_gate_command(abs));
+            self.place_slice(slice, abs);
         }
         self.note_step(before, "slices".into());
         self.post_notice(
             Level::Done,
             (
-                format!("slices placed on {summary}: {}", pads.join(" ")),
+                format!(
+                    "{count} slices placed on {summary}: {pads} · {}",
+                    self.undo_words()
+                ),
                 Instant::now(),
             ),
         );
@@ -2658,25 +2771,25 @@ pub(super) fn assign_deaf(a: &Action) -> bool {
 /// The right column of Chop names the controls of the last input device (F19).
 pub(super) fn hint_more_slices() -> &'static str {
     if tui::pads::smc_words() {
-        "LEFT RIGHT: more slices"
+        "LEFT RIGHT more slices"
     } else {
-        "Ctrl+1…8: more slices"
+        "Ctrl+1…8 more slices"
     }
 }
 
 pub(super) fn hint_banks() -> &'static str {
     if tui::pads::smc_words() {
-        "LEFT RIGHT: banks"
+        "LEFT RIGHT banks"
     } else {
-        "Ctrl+1…8: banks"
+        "Ctrl+1…8 banks"
     }
 }
 
 pub(super) fn hint_put_on_pads() -> &'static str {
     if tui::pads::smc_words() {
-        "PAD BANK + 9: put on pads"
+        "P8 put on pads"
     } else {
-        "P: put them on pads"
+        "P put them on pads"
     }
 }
 
@@ -3130,6 +3243,7 @@ mod tests {
     #[test]
     fn play_the_region() {
         let mut c = chop(48_000 * 2);
+        c.play = PlayMode::ToEnd;
         c.set_cursor(30_000);
         c.set_region_start(30_000);
         c.set_cursor(60_000);
@@ -3445,6 +3559,15 @@ mod tests {
         assert_eq!(
             c.play_region(),
             Region {
+                start: 48_000,
+                end: 72_000
+            },
+            "the slice"
+        );
+        c.play = c.play.next();
+        assert_eq!(
+            c.play_region(),
+            Region {
                 start: 60_000,
                 end: 96_000
             },
@@ -3460,16 +3583,26 @@ mod tests {
             "to the cut"
         );
         c.play = c.play.next();
+        assert_eq!(c.play, PlayMode::Slice, "round and round");
+    }
+
+    /// Scenario "Chop opens in the slice play range" (chopping).
+    #[test]
+    fn chop_opens_in_the_slice_play_range() {
+        let mut c = chop(48_000 * 2);
+        c.next_parts();
+        c.next_parts(); // 4 slices of 24_000
+        c.set_cursor(36_000); // the middle of slice 2
+        assert_eq!(c.play, PlayMode::Slice);
         assert_eq!(
             c.play_region(),
             Region {
-                start: 48_000,
-                end: 72_000
-            },
-            "the slice"
+                start: 24_000,
+                end: 48_000
+            }
         );
         c.play = c.play.next();
-        assert_eq!(c.play, PlayMode::ToEnd, "round and round");
+        assert_eq!(c.play, PlayMode::ToEnd);
     }
 
     /// chopping 21 "Cut to cut" and "To the ends".

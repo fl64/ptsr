@@ -5,56 +5,49 @@ use super::*;
 /// The project picker of Ctrl+P (11), drawn over the whole body in place of the screen
 /// (as [`PathPickerView`] takes the rows of the Paths tab in place of theirs).
 pub(super) fn project_picker(p: &ProjectPickerView, s: &Status, width: u16) -> Paragraph<'static> {
-    let mut lines = vec![title(
-        vec![Span::styled(" PROJECTS ", Style::new().fg(BG).bg(TEXT))],
-        &s.badges,
-        width,
-        0,
-    )];
+    let mut lines = vec![title(screen_head("PROJECTS", None), &s.badges, width, 0)];
     if p.entries.is_empty() {
         lines.push("no projects yet — type a name".fg(DIM).into());
     }
     let empty = p.entries.is_empty();
     for (i, name) in p.entries.iter().enumerate() {
         let row = format!("   {}", clip_name(name, width.saturating_sub(3) as usize));
-        lines.push(Line::from(if i == p.selected {
-            Span::styled(row, Style::new().fg(BG).bg(CYAN))
-        } else {
-            row.into()
-        }));
+        let cyan = Style::new().fg(CYAN).bold();
+        lines.push(list_line(row, i == p.selected, Style::new(), cyan));
     }
     lines.push(Line::default());
     match &p.naming {
         Some(name) => {
             lines.push(format!("name: {name}").into());
-            lines.push(" Enter/P4 create · Esc/P1 back to list".fg(DIM).into());
+            let hint = if crate::pads::smc_words() {
+                " P4 create · P1 back to list"
+            } else {
+                " Enter create · Esc back to list"
+            };
+            lines.push(hint.fg(DIM).into());
         }
         // after SMC-PAD input the hint names the held button with the pads (F32)
         // with no project, pad 4 makes one with a date name (138)
         None if crate::pads::smc_words() && empty => {
             lines.push(
-                " PAD BANK + 4 new project (date name) · PAD BANK + 1 close"
+                " PAD BANK+P4 new project · PAD BANK+P1 close"
                     .fg(DIM)
                     .into(),
             );
         }
         None if crate::pads::smc_words() => {
             lines.push(
-                " knob 1 select · PAD BANK + 4 open · PAD BANK + 1 close"
+                " E1 select · PAD BANK+P4 open · PAD BANK+P1 close"
                     .fg(DIM)
                     .into(),
             );
         }
         None if empty => {
-            lines.push(
-                " type a name · Enter/P4 date name · Esc/P1 close"
-                    .fg(DIM)
-                    .into(),
-            );
+            lines.push(" type a name · Enter date name · Esc close".fg(DIM).into());
         }
         None => {
             lines.push(
-                " knob 1/↑↓ select · Enter/P4 open · type a name · Esc/P1 close"
+                " ↑↓ select · Enter open · type a name · Esc close"
                     .fg(DIM)
                     .into(),
             );
@@ -84,7 +77,7 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, f: &Files, s: &Status) {
     };
     let reserve = note.width().min(20);
     let mut heading = title(
-        vec![Span::styled(" F6 FILES ", Style::new().fg(BG).bg(TEXT))],
+        screen_head("F6 FILES", None),
         &s.badges,
         pf.title.width,
         reserve,
@@ -193,12 +186,18 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, f: &Files, s: &Status) {
         let room = (list.width as usize)
             .saturating_sub(Span::raw(prefix).width() + Span::raw(suffix).width());
         let text = format!("{prefix}{}{suffix}", clip_name(name, room));
-        lines.push(match (i == f.selected, in_hand) {
-            (_, true) => Line::from(Span::styled(text, Style::new().fg(BG).bg(MAGENTA))),
-            (true, false) => Line::from(Span::styled(text, Style::new().fg(BG).bg(CYAN))),
-            (false, false) if *is_dir => Line::from(text).fg(TEXT),
-            (false, false) => Line::from(text).fg(DIM),
-        });
+        let hand = Style::new().fg(BG).bg(MAGENTA);
+        let plain = match (in_hand, *is_dir) {
+            (true, _) => hand,
+            (false, true) => Style::new().fg(TEXT),
+            (false, false) => Style::new().fg(DIM),
+        };
+        let chosen = if in_hand {
+            hand
+        } else {
+            Style::new().fg(CYAN).bold()
+        };
+        lines.push(list_line(text, i == f.selected, plain, chosen));
     }
     // keep the selection on screen
     let offset = (f.selected as u16 + 1).saturating_sub(list.height);
@@ -253,10 +252,10 @@ mod tests {
         crate::pads::set_smc_words(false);
         let keys = picker_text(&view);
         assert!(
-            smc.contains("PAD BANK + 4 open · PAD BANK + 1 close"),
+            smc.contains("PAD BANK+P4 open · PAD BANK+P1 close"),
             "{smc}"
         );
-        assert!(keys.contains("Enter/P4 open"), "{keys}");
+        assert!(keys.contains("Enter open"), "{keys}");
         let empty = ProjectPickerView {
             entries: Vec::new(),
             selected: 0,
@@ -265,7 +264,7 @@ mod tests {
         crate::pads::set_smc_words(true);
         let smc = picker_text(&empty);
         crate::pads::set_smc_words(false);
-        assert!(smc.contains("PAD BANK + 4 new project"), "{smc}");
-        assert!(smc.contains("PAD BANK + 1 close"), "{smc}");
+        assert!(smc.contains("PAD BANK+P4 new project"), "{smc}");
+        assert!(smc.contains("PAD BANK+P1 close"), "{smc}");
     }
 }

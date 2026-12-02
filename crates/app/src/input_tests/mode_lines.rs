@@ -163,7 +163,7 @@ fn the_slice_edit_shows_its_close_control() {
     assert!(!drive.app.panel.visible(), "the panel is hidden");
     let line = line(&drive);
     assert!(line.starts_with("EDIT slice 1 · BOUNDS"), "{line}");
-    assert!(line.ends_with("PAD BANK + 1 close"), "{line}");
+    assert!(line.ends_with("P1 close"), "{line}");
 }
 
 /// Scenario "The copy line keeps its source after a bank change" (screen-layout).
@@ -179,7 +179,7 @@ fn the_copy_line_keeps_its_source_after_a_bank_change() {
     assert_eq!(drive.app.pads.bank, 1, "bank 2 is in sight");
     let line = line(&drive);
     assert!(line.starts_with("COPY kick B1/"), "{line}");
-    assert!(line.ends_with("PAD BANK + 1 cancel"), "{line}");
+    assert!(line.ends_with("P1 cancel"), "{line}");
 }
 
 /// Scenario "Placement hints follow reveal and target menu state".
@@ -477,7 +477,7 @@ fn step_edit_names_its_next_step_and_close_control() {
     let line = line(&drive);
     assert!(line.starts_with("STEP "), "{line}");
     assert!(line.contains("hit a pad to add or remove"), "{line}");
-    assert!(line.ends_with("PAD BANK + 1 place off"), "{line}");
+    assert!(line.ends_with("P1 place off"), "{line}");
 }
 
 /// Scenario "The panel selects and removes the second hit" (command-panel).
@@ -564,7 +564,7 @@ fn a1_setup_names_its_knobs() {
     turn(&mut drive, 30, 65);
     assert_eq!(
         line(&drive),
-        "A1 SETUP · K3 bars · K4 tempo · K6 quantize · K7 strength · PAD BANK + 1 close"
+        "A1 SETUP · K3 bars · K4 tempo · K6 quantize · K7 strength · PAD BANK, P1 close"
     );
 }
 
@@ -590,8 +590,8 @@ fn a1_tells_the_owner_how_to_close_the_current_mode() {
             button(&mut drive, RIGHT);
             let held = hold_panel && ready;
             let expected = match (held, setup) {
-                (true, true) => "PAD BANK + 1 close",
-                (true, false) => "PAD BANK + 1 place off",
+                (true, true) => "P1 close",
+                (true, false) => "P1 place off",
                 (false, true) => "Open panel, P1 close",
                 (false, false) => "Open panel, P1 place off",
             };
@@ -731,7 +731,7 @@ fn pad_edit_keeps_its_close_control_at_80_by_26() {
         let rows = strip_rows(&mut drive, 80, 26);
         let page = drive.app.pads.page().0;
         assert!(
-            rows.iter().any(|row| row.contains("PAD BANK + 1 close")),
+            rows.iter().any(|row| row.contains("P1 close")),
             "{page}: {}",
             rows.join("\n")
         );
@@ -748,7 +748,7 @@ fn p1_stops_the_a1_erase_and_stays_on_a1() {
     hold(&mut drive, false);
     assert!(drive.app.erase_pads);
     assert!(line(&drive).starts_with("ERASE A1"), "{}", line(&drive));
-    assert!(line(&drive).ends_with("PAD BANK + 1 erase off"));
+    assert!(line(&drive).ends_with("P1 erase off"));
     hold(&mut drive, true);
     cell(&mut drive, 52); // device pad 1: back
     hold(&mut drive, false);
@@ -809,7 +809,7 @@ fn erasure_in_a_pass_shows_its_state() {
     assert!(drive.app.pattern_erasing());
     let shown = line(&drive);
     assert!(shown.starts_with("ERASE A1"), "{shown}");
-    assert!(shown.ends_with("PAD BANK + 1 erase off"), "{shown}");
+    assert!(shown.ends_with("P1 erase off"), "{shown}");
     hold(&mut drive, true);
     cell(&mut drive, erase);
     hold(&mut drive, false);
@@ -1302,11 +1302,14 @@ fn assign_hints_name_the_active_panel_route() {
         drive.prepare_chop(tone(), 4);
         drive.tap(KeyCode::Char('p'), M::NONE);
         assert!(!drive.app.panel.visible());
+        // by hand has nothing to apply (222)
+        assert_mode_controls(&mut drive, &["ASSIGN", "Esc place off"]);
+        drive.tap(KeyCode::Tab, M::NONE);
         assert_mode_controls(&mut drive, &["ASSIGN", "Enter apply", "Esc cancel"]);
 
         button(&mut drive, RIGHT);
         if can_hold {
-            assert_mode_controls(&mut drive, &["ASSIGN", "PAD BANK", "4 apply", "1 cancel"]);
+            assert_mode_controls(&mut drive, &["ASSIGN", "PAD BANK, P4 apply", "P1 cancel"]);
             hold(&mut drive, true);
         } else {
             assert_mode_controls(
@@ -1339,8 +1342,8 @@ fn assign_menu_names_the_way_back_to_targets() {
     assert!(drive.app.panel.target_menu.is_none());
     assert_eq!(drive.app.pads.bank, 0);
     assert_eq!(drive.app.plan.as_ref().unwrap().targets(4), targets);
-    assert_mode_controls(&mut drive, &["ASSIGN", "P4 apply", "P1 cancel"]);
-    cell(&mut drive, panel_note(16));
+    assert_mode_controls(&mut drive, &["ASSIGN", "P1 place off"]);
+    cell(&mut drive, panel_note(13));
     assert!(drive.app.plan.is_none());
     assert_eq!(drive.app.pads.link.iter().flatten().count(), 1);
 }

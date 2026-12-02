@@ -15,7 +15,12 @@ fn target(drive: &Drive, name: &str) {
     let panel = drive.app.panel_snapshot().unwrap();
     let name = if name == "ASSIGN" { "TO PADS" } else { name };
     assert!(panel.view.starts_with(name), "{}", panel.view);
-    assert_eq!(panel.labels[12].as_deref(), Some("cancel"));
+    let back = if drive.app.by_hand() {
+        "place off"
+    } else {
+        "cancel"
+    };
+    assert_eq!(panel.labels[12].as_deref(), Some(back));
     assert_eq!(panel.labels[13].as_deref(), Some("undo"));
     assert_eq!(panel.labels[14].as_deref(), Some("redo"));
 }
@@ -127,42 +132,28 @@ fn all_sixteen_pads_take_an_item_in_hand() {
     assert!(drive.last_notice().text.starts_with("swapped"));
 }
 
-/// Scenario "A keyboard plan keeps apply on pad 4".
 /// Scenario "Assign places slices on the playing layer and applies on a hold" (command-panel).
 #[test]
 fn assign_places_slices_on_the_playing_layer_and_applies_on_a_hold() {
     let source = Arc::new(Sample::mono(vec![0.2; 4_800]));
-    let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, source.clone());
+    let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, source);
     hold(&mut drive, true);
     drive.tap(KeyCode::Char('p'), M::NONE);
     target(&drive, "ASSIGN");
-    assert_eq!(
-        drive.app.panel_snapshot().unwrap().labels[15].as_deref(),
-        Some("apply")
-    );
+    assert_eq!(drive.app.panel_snapshot().unwrap().labels[15], None);
     hold(&mut drive, false);
     check_silent(&hit(&mut drive, 1));
     check_silent(&hit(&mut drive, 16));
-    assert!(drive.app.plan.is_some());
-    assert!(drive.app.pads.link[abs(1)].is_none());
+    assert!(drive.app.pads.link[abs(1)].is_some(), "on the pad at once");
+    assert!(drive.app.pads.link[abs(16)].is_some());
     hold(&mut drive, true);
-    cell(&mut drive, panel_note(16));
+    cell(&mut drive, panel_note(13));
     hold(&mut drive, false);
     assert!(drive.app.plan.is_none());
-    assert!(drive.app.pads.link[abs(1)].is_some());
-    assert!(drive.app.pads.link[abs(16)].is_some());
-    assert!(drive.last_notice().text.contains("→"));
-
-    let mut cancel = reach_drive_from(hold_drive(), panel::View::Chop, source);
-    hold(&mut cancel, true);
-    cancel.tap(KeyCode::Char('p'), M::NONE);
-    hold(&mut cancel, false);
-    hit(&mut cancel, 1);
-    hold(&mut cancel, true);
-    cell(&mut cancel, panel_note(13));
-    hold(&mut cancel, false);
-    assert!(cancel.app.plan.is_none());
-    assert!(cancel.app.pads.link[abs(1)].is_none());
+    assert!(
+        drive.app.pads.link[abs(16)].is_some(),
+        "place off keeps them"
+    );
 }
 
 /// Scenario "A hold in target mode shows only the mode commands" (command-panel).
@@ -231,15 +222,11 @@ fn assign_apply_names_the_pads() {
     hold(&mut drive, true);
     manual_plan(&mut drive);
     hold(&mut drive, false);
-    for number in [5, 6, 9] {
+    for (slice, number) in [(1, 5), (2, 6), (3, 9)] {
         hit(&mut drive, number);
-    }
-    hold(&mut drive, true);
-    cell(&mut drive, panel_note(16));
-    hold(&mut drive, false);
-    let text = drive.last_notice().text.clone();
-    for pad in ["1→1-5", "2→1-6", "3→1-9"] {
-        assert!(text.contains(pad), "{pad}: {text}");
+        let text = drive.last_notice().text.clone();
+        let want = format!("slice {slice} → {number}");
+        assert!(text.contains(&want), "{want}: {text}");
     }
 }
 
@@ -316,7 +303,10 @@ fn assign_works_for_any_chop_size_bank_occupancy_and_order() {
                     failures.push(format!("{case}: keyboard words: {line}"));
                 }
                 hold(&mut drive, true);
-                if !in_order || drive.app.ask.is_some() {
+                // by hand each hit is on its pad already: P1 ends the placement (222)
+                if !in_order {
+                    cell(&mut drive, panel_note(13));
+                } else if drive.app.ask.is_some() {
                     cell(&mut drive, panel_note(16));
                 }
                 hold(&mut drive, false);

@@ -96,9 +96,10 @@ pub(super) fn image_frame_at(
     };
     let keys = full_help(&drive.keymap, app.screen, true);
     let messages = app.message_history();
+    let hint = hint_for(app);
     let help = tui::Help {
         groups: &[],
-        hint: hint_for(app),
+        hint: hint.as_deref(),
         full: app
             .help_open
             .then(|| app.full_help_view(&keys, &messages))
@@ -287,6 +288,7 @@ fn resize_and_questions_keep_overlays_readable() {
                 drive.load_pad(18, Arc::new(Sample::mono(vec![0.25; 48_000])), "old target");
                 drive.tap(KeyCode::PageDown, M::NONE);
                 drive.tap(KeyCode::Char('p'), M::NONE);
+                drive.tap(KeyCode::Tab, M::NONE);
                 drive.pad_press(Source::Keyboard, 2);
                 drive.pad_release(Source::Keyboard, 2);
             }
@@ -402,6 +404,7 @@ fn working_question_drive(kind: &str) -> Drive {
             drive.prepare_chop(sound.clone(), 4);
             drive.load_pad(18, sound, "old target");
             drive.tap(KeyCode::Char('p'), M::NONE);
+            drive.tap(KeyCode::Tab, M::NONE);
             drive.tap(KeyCode::PageDown, M::NONE);
             drive.pad_press(Source::Keyboard, 2);
             drive.pad_release(Source::Keyboard, 2);
@@ -1379,7 +1382,7 @@ fn learning_footer_follows_real_controls() {
     drive.tap(KeyCode::F(9), M::NONE);
     let view = drive.app.learning_view(&drive.keymap).unwrap();
     assert!(
-        view.controls.contains("H L select") && view.controls.contains("Esc/F9 done"),
+        view.controls.contains("H L select") && view.controls.contains("Esc F9 done"),
         "{}",
         view.controls
     );

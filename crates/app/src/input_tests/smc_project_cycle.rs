@@ -117,8 +117,8 @@ fn the_first_project_survives_a_controller_only_cycle() {
     manual_cell(&mut drive);
     assert!(drive.app.plan.is_some());
     cell(&mut drive, 49);
-    assert_eq!(drive.app.placed_slices(), 1);
-    action_cell(&mut drive, 16);
+    assert!(drive.app.pads.link[1].is_some(), "on the pad at once");
+    action_cell(&mut drive, 13);
     assert!(drive.app.plan.is_none());
     let region = drive.app.pads.region[1];
     assert!(drive.app.pads.link[1].is_some());
@@ -136,7 +136,7 @@ fn the_first_project_survives_a_controller_only_cycle() {
     screens_cell(&mut drive, "fx");
     assert_eq!(drive.app.screen, Screen::Fx);
     let original = drive.app.pads.fx[0].return_level;
-    turn(&mut drive, 34, 63);
+    turn(&mut drive, 35, 63);
     let fx = drive.app.pads.fx[0].return_level;
     assert_ne!(fx, original);
 

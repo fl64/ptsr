@@ -5,7 +5,8 @@ use super::{App, Keymap, Level, input_sources, midi};
 use input::Action;
 use input::midi::{ControlKind, Profile};
 
-pub(super) const SHIFT_NOTICE: &str = "SMC-PAD pads are shifted (SHIFT + PAD13–16 changes octave or transpose). Reset it on the device.";
+pub(super) const SHIFT_NOTICE: &str =
+    "SMC-PAD pads are shifted (SHIFT + PAD13–16 changes octave or transpose). Reset on the device.";
 
 #[derive(Default)]
 pub(super) struct State {
@@ -452,7 +453,7 @@ impl App {
                     ("Chop", "Slice page", "cursor")
                 }
                 View::Chop | View::ChopEdit => ("Chop", "Bank", "cursor"),
-                View::Files => ("Files", "Folder", "file"),
+                View::Files => ("Files", "Folder", "pad"),
                 View::Settings => ("Settings", "Tab", "row"),
                 View::Fx => (["FX 1", "FX 2"][self.fx_slot], "Slot", "param"),
             }
@@ -512,7 +513,9 @@ impl App {
             Some("transport.tempo") if self.pattern_knobs() => ("tempo", true),
             Some("pattern.quantize") if self.pattern_knobs() => ("quantize", true),
             Some("pattern.strength") if self.pattern_knobs() => ("strength", true),
-            Some("settings.row") if self.path_picker.is_some() => ("folder", name == "e1"),
+            Some("settings.row") if self.path_picker.is_some() => {
+                ("folder", matches!(name, "e1" | "f1"))
+            }
             Some("settings.row") => (
                 "row",
                 self.screen == input::Screen::Settings
@@ -530,7 +533,9 @@ impl App {
                 },
                 self.screen == input::Screen::Chop && self.chop.is_some() && self.plan.is_none(),
             ),
+            Some("edit.page") if self.screen == input::Screen::Settings => ("tab", true),
             Some("files.scroll") => ("file", true),
+            Some("files.letter") => ("letter", self.screen == input::Screen::Files),
             Some("projects.scroll") => ("select", true),
             Some(action) => {
                 let (label, unavailable) = self
@@ -559,6 +564,7 @@ impl App {
             },
             Some("settings.row") if short == "folder" => "select a folder",
             Some("pattern.row") => "select a pad row",
+            Some("files.letter") => "jump to the next first letter",
             Some("pattern.view") => "change the view grid",
             Some("chop.region_start_pos") => "trim start",
             Some("chop.region_end_pos") => "trim end",
@@ -923,7 +929,7 @@ impl App {
             body,
             detail,
             note: (profile.name == "SMC-PAD").then_some(
-                "Device Note Repeat uses its own clock. Use ptsr Note Repeat when available. PAD BANK: screen actions, LEFT: screens.",
+                "Device Note Repeat uses its own clock. Use ptsr Note Repeat when available. PAD BANK screen actions · LEFT screens.",
             ),
             navigation,
             caption,

@@ -1071,7 +1071,7 @@ fn draw_inner(
     match screen {
         Screen::ProjectPicker(p) => frame.render_widget(project_picker(p, s, body.width), body),
         Screen::Pads(p) => match &p.overview {
-            Some(overview) => pattern_overview(frame, body, p, overview),
+            Some(overview) => pattern_overview(frame, body, p, overview, s),
             None => pads(frame, body, p, s),
         },
         Screen::Fx(f) => fx(frame, body, f, s),
@@ -2930,16 +2930,17 @@ mod tests {
             ];
             let rows = draw_badge_rows(&Screen::Chop(Box::new(view)), w, h, badges);
             let text = row_text(&rows, 1);
-            for label in ["F3 CHOP", "LISTEN", "IN HAND", "COPY", "SWAP", "128 slices"] {
+            let (count, variant) = if w == 80 && which.0 == 128 {
+                ("128sl", format!("#{}/{}", which.0, which.1))
+            } else {
+                ("128 slices", format!("chop {} of {}", which.0, which.1))
+            };
+            for label in ["F3 CHOP", "LISTEN", "IN HAND", "COPY", "SWAP", count] {
                 assert!(text.contains(label), "{w}: {label}: {text}");
             }
-            assert!(
-                text.contains(&format!("chop {} of {}", which.0, which.1)),
-                "{text}"
-            );
+            assert!(text.contains(&variant), "{text}");
             let mut name_view = chop_demo(&wave);
             name_view.file = &file;
-            name_view.which = Some(which);
             let name_rows = draw_badge_rows(
                 &Screen::Chop(Box::new(name_view)),
                 w,
@@ -2960,10 +2961,7 @@ mod tests {
                 "wide glyphs keep their two-cell spacing"
             );
             assert_eq!(rows[1].len(), w as usize);
-            assert!(
-                !text.contains("EDIT"),
-                "the fourth optional badge cannot appear"
-            );
+            assert!(!text.contains("EDIT"), "the fourth badge cannot appear");
             if w == 80 {
                 assert!(text.contains("IN HAND/COPY/SWAP"), "{text}");
                 assert!(text.contains("ASK") && !text.contains("REC"));
@@ -3020,14 +3018,14 @@ mod tests {
                     let row = &term.backend().buffer().content()[w as usize..2 * w as usize];
                     let text: String = row.iter().map(|c| c.symbol()).collect();
                     assert_eq!(
-                        row[10..20].iter().map(|c| c.symbol()).collect::<String>(),
+                        row[14..24].iter().map(|c| c.symbol()).collect::<String>(),
                         if playing {
                             " LISTEN ▶ "
                         } else {
                             " LISTEN   "
                         }
                     );
-                    for cell in &row[10..20] {
+                    for cell in &row[14..24] {
                         assert_eq!(
                             (cell.fg, cell.bg),
                             if playing { (BG, CYAN) } else { (DIM, BG) }
@@ -3171,7 +3169,7 @@ mod tests {
                                             .unwrap();
                                         at - 1..at + 9
                                     } else {
-                                        10..20
+                                        14..24
                                     };
                                     // Assignment audition keeps the existing idle LISTEN slot.
                                     let active = playing && name != "ASSIGN";
@@ -3255,10 +3253,7 @@ mod tests {
                 "{header}"
             );
             let frame = row_text(&rows, 2);
-            assert!(
-                frame.contains("SETTINGS · AUDIO INPUT MIDI PATHS"),
-                "{frame}"
-            );
+            assert!(frame.contains("EDIT · AUDIO INPUT MIDI PATHS"), "{frame}");
             assert!(rows[3..h as usize - 4].iter().any(|row| {
                 row.iter()
                     .map(|c| c.0.as_str())
@@ -3576,7 +3571,7 @@ mod tests {
                                 .find(|&y| row_text(&rows, y).contains("F2 PADS"))
                                 .unwrap();
                             let row = &rows[y];
-                            let slot = 10..20;
+                            let slot = 14..24;
                             let text: String = row[slot.clone()]
                                 .iter()
                                 .map(|cell| cell.0.as_str())
@@ -3653,7 +3648,7 @@ mod tests {
             .expect("the title line");
         let title = row_text(&rows, y);
         assert!(
-            title.contains("F2 PADS              MARK · hit pads · 3 marked "),
+            title.contains("F2 PADS                  MARK · hit pads · 3 marked "),
             "{title}"
         );
         assert!(
@@ -3735,7 +3730,7 @@ mod tests {
                 .join("\n")
         };
         let f2 = side_text(&Screen::Pads(hidden_pads()));
-        for want in [" L ", " R ", "pad W", "volume", "release"] {
+        for want in [" L ", " R ", "pad W", "volume", "pitch"] {
             assert!(f2.contains(want), "F2 {want}: {f2}");
         }
         assert!(!f2.contains("clip"));
@@ -4309,48 +4304,17 @@ mod tests {
         }
     }
 
-    /// 43 "Every row in sight" and "The title shows where Tab leads": on every page the
-    /// panel shows all rows; only the knob numbers and the lit page in the title move.
-    /// The window is tall enough for every row: a shorter one folds (70).
+    /// 43 "The title shows where Tab leads": on every page the title lights that page
+    /// and names the other pages.
     #[test]
-    fn every_row_in_sight() {
-        let pages = [
-            (
-                "TONE",
-                vec![PadParam::Volume, PadParam::Pitch, PadParam::Group],
-            ),
-            (
-                "ENV",
-                vec![PadParam::Attack, PadParam::Decay, PadParam::Release],
-            ),
-            (
-                "SOURCE",
-                vec![PadParam::Source, PadParam::Start, PadParam::End],
-            ),
-            (
-                "FILTER",
-                vec![PadParam::Filter, PadParam::Cutoff, PadParam::Reso],
-            ),
-        ];
-        for (page, knobs) in pages {
+    fn the_title_shows_where_tab_leads() {
+        let pages = ["TONE", "ENV", "FILTER", "SOURCE", "FX", "HIT"];
+        for page in pages {
             let mut p = idle_pads();
             p.edit = Some(page);
-            p.pages = vec!["TONE", "ENV", "SOURCE", "FILTER"];
-            p.param = knobs[0];
-            p.knobs = knobs.clone();
-            // a window tall enough for every row; a 40-row one folds a block (70)
+            p.pages = pages.to_vec();
+            p.param = PadParam::Volume;
             let rows = render_pads_at(p, 100, TALL);
-            let text: String = rows
-                .iter()
-                .map(|row| row.iter().map(|c| c.0.as_str()).collect::<String>() + "\n")
-                .collect();
-            for row in [
-                "volume", "pitch", "attack", "decay", "release", "source", "start", "end",
-                "filter", "cutoff", "reso", "scope",
-            ] {
-                assert!(text.contains(row), "{page}: {row} missing\n{text}");
-            }
-            // the lit page: the title cells of its name stand on the magenta background
             let lit: String = rows
                 .iter()
                 .flatten()
@@ -4358,7 +4322,14 @@ mod tests {
                 .map(|(c, _, _)| c.as_str())
                 .collect();
             assert_eq!(lit, page, "the title lights {page}");
-            assert!(text.contains("1 "), "{page}: knob numbers");
+            let text: String = rows
+                .iter()
+                .map(|row| row.iter().map(|c| c.0.as_str()).collect::<String>() + "\n")
+                .collect();
+            assert!(
+                text.contains("TONE ENV FILTER SOURCE FX HIT"),
+                "{page}\n{text}"
+            );
         }
     }
 
@@ -4434,13 +4405,13 @@ mod tests {
         assert!(text.contains("───"), "the other pads keep their lines");
     }
 
-    /// 48 "Blocks": the panel's rows stand in blocks under the lines TONE, ENV, FILTER,
-    /// SOURCE in this order; the line of the edit's page is lit.
+    /// 48 "Blocks": the panel's blocks stand under the lines TONE, ENV, FILTER, SOURCE,
+    /// FX, HIT in this order; only the block of the knob page shows rows, its line is lit.
     #[test]
     fn the_panel_in_blocks() {
         let mut p = idle_pads();
         p.edit = Some("FILTER");
-        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE"];
+        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE", "HIT"];
         p.param = PadParam::Filter;
         let rows = render_pads_at(p, 100, TALL);
         let text: Vec<String> = rows
@@ -4449,17 +4420,21 @@ mod tests {
             .collect();
         let at = |name: &str| {
             text.iter()
-                .position(|r| r.contains(&format!("─ {name} ─")))
+                .position(|r| r.contains(&format!("─ {name} ")))
                 .unwrap_or_else(|| panic!("no {name} line:\n{}", text.join("\n")))
         };
         let (tone, env, filter, source) = (at("TONE"), at("ENV"), at("FILTER"), at("SOURCE"));
-        assert!(tone < env && env < filter && filter < source);
-        let row = |name: &str| text.iter().position(|r| r.contains(name)).unwrap();
+        let hit = at("HIT");
+        assert!(tone < env && env < filter && filter < source && source < hit);
+        let row = |name: &str| text.iter().position(|r| r.contains(name));
         assert!(
-            tone < row("volume") && row("volume") < env,
-            "volume under TONE"
+            filter < row("reso").unwrap() && row("reso").unwrap() < source,
+            "reso under FILTER"
         );
-        assert!(source < row("start "), "start under SOURCE");
+        for folded in ["volume", "attack", "start ", "drive", "velocity"] {
+            assert!(row(folded).is_none(), "{folded} stays folded");
+        }
+        assert!(text[tone].contains('▸') && !text[filter].contains('▸'));
         // the FILTER line is lit, the others dim
         let color = |line: usize, name: &str| {
             let x = text[line].find(name).unwrap();
@@ -4485,9 +4460,9 @@ mod tests {
             .collect();
         let has = |want: &str| text.iter().any(|r| r.contains(want));
         assert!(has("─ TONE ● ─"), "{}", text.join("\n"));
-        assert!(has("─ FILTER ● ─"));
-        assert!(has("─ ENV ─") && !has("ENV ●"));
-        assert!(has("─ SOURCE ─") && !has("SOURCE ●"));
+        assert!(has("─ FILTER ● ▸ ─"));
+        assert!(has("─ ENV ▸ ─") && !has("ENV ●"));
+        assert!(has("─ SOURCE ▸ ─") && !has("SOURCE ●"));
         assert!(has("│ ✱"), "the mark on the mode line");
         let color = |name: &str, value: &str| {
             let line = text.iter().position(|r| r.contains(name)).unwrap();
@@ -4496,7 +4471,7 @@ mod tests {
             rows[line][x].1
         };
         assert_eq!(color("pitch", "+0 st"), WHITE, "changed: bright");
-        assert_eq!(color("attack", "0 ms"), DIM, "default: dim");
+        assert_eq!(color("pan", "center"), DIM, "default: dim");
     }
 
     /// A window tall enough for every row of the panel but its FX block (70).
@@ -4507,7 +4482,7 @@ mod tests {
         let mut p = idle_pads();
         p.edit = Some(page);
         p.param = param;
-        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE", "FX", "FX1*", "FX2*"];
+        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE", "FX", "HIT", "FX2*"];
         p.fx = vec![
             (PadParam::Drive, "drive   ", "0 %".into()),
             (PadParam::Send1, "send 1  ", "0 %".into()),
@@ -4529,7 +4504,7 @@ mod tests {
     }
 
     /// 70 pad-playback "The closed panel names the edit key": the first row ends with
-    /// `Enter: edit` while the edit is closed; in the edit the frame tells and the hint goes.
+    /// `Enter edit` while the edit is closed; in the edit the frame tells and the hint goes.
     #[test]
     fn the_closed_panel_names_the_edit_key() {
         let row = |edit: Option<&'static str>| {
@@ -4544,12 +4519,12 @@ mod tests {
                 .unwrap_or_default()
         };
         assert!(
-            row(None).contains("pad W  bank 1   Enter: edit"),
+            row(None).contains("pad W  bank 1   Enter edit"),
             "{}",
             row(None)
         );
         assert!(
-            !row(Some("TONE")).contains("Enter: edit"),
+            !row(Some("TONE")).contains("Enter edit"),
             "{}",
             row(Some("TONE"))
         );
@@ -4577,47 +4552,57 @@ mod tests {
         assert!(!rows.iter().any(|r| r.contains("change ")), "no change row");
     }
 
-    /// 70: the mute group has its own row under the pitch, `off` or its number.
+    /// 70: the mute group has its own row of the HIT block under the curve, `off` or its
+    /// number.
     #[test]
     fn the_group_under_the_pitch() {
         let text = |group| {
             let mut p = idle_pads();
             let sel = p.selected;
             p.pads[sel].group = group;
+            p.param = PadParam::Group;
             render_pads_at(p, 170, 52)
                 .iter()
                 .map(|r| r.iter().map(|c| c.0.as_str()).collect::<String>() + "\n")
                 .collect::<String>()
         };
         let t = text(1);
-        assert!(t.contains("  mute    1"), "{t}");
-        let pitch = t.find("pitch ").unwrap();
-        let mute = t.find("mute    1").unwrap();
-        let mode = t.find("mode    one-shot").unwrap();
-        assert!(mode < pitch && pitch < mute, "under the pitch");
-        assert!(text(0).contains("  mute    off"));
+        assert!(t.contains("  mute      1"), "{t}");
+        let hit = t.find("─ HIT").unwrap();
+        let velocity = t.find("velocity").unwrap();
+        let curve = t.find("curve ").unwrap();
+        let mute = t.find("mute      1").unwrap();
+        assert!(
+            hit < velocity && velocity < curve && curve < mute,
+            "under the curve"
+        );
+        assert!(text(0).contains("  mute      off"));
     }
 
-    /// 70 pad-playback "A shorter window folds the blocks": at 100×40 on TONE the TONE,
-    /// ENV and FILTER rows are seen, SOURCE and FX fold to `▸`, the scope row stays; on
-    /// SOURCE its rows are seen and FILTER folds.
+    /// 70 pad-playback "A shorter window folds the blocks": at 100×40 on TONE the TONE
+    /// rows are seen, ENV, FILTER, SOURCE, FX and HIT fold to `▸`, the scope row stays; on
+    /// SOURCE its rows are seen and TONE folds.
     #[test]
     fn a_shorter_window_folds_the_blocks() {
         let t = panel_text(100, 40, "TONE", PadParam::Volume);
-        for row in [
-            "volume", "pitch", "mute", "attack", "release", "filter", "reso", "scope",
-        ] {
+        for row in ["volume", "pitch", "pan", "fine", "scope"] {
             assert!(t.contains(row), "{row}:\n{t}");
         }
-        assert!(t.contains("─ SOURCE ▸") && t.contains("─ FX ▸"), "{t}");
-        assert!(!t.contains("start ") && !t.contains("drive"), "{t}");
+        for title in ["ENV", "FILTER", "SOURCE", "FX", "HIT"] {
+            assert!(t.contains(&format!("─ {title} ▸")), "{title}:\n{t}");
+        }
+        for row in ["attack", "start ", "drive", "velocity", "mute"] {
+            assert!(!t.contains(row), "{row} stays folded:\n{t}");
+        }
         let t = panel_text(100, 40, "SOURCE", PadParam::Start);
-        assert!(t.contains("start ") && t.contains("─ FILTER ▸"), "{t}");
+        assert!(t.contains("start ") && t.contains("─ TONE ▸"), "{t}");
         assert!(t.contains("scope"));
-        // a taller window unfolds them; the panel stops growing with the pad grid, so
-        // the FX block may stay folded
+        // a taller window does not unfold the other blocks
         let t = panel_text(100, TALL, "TONE", PadParam::Volume);
-        assert!(t.contains("start ") && !t.contains("SOURCE ▸"), "{t}");
+        assert!(
+            t.contains("volume") && !t.contains("start ") && t.contains("─ SOURCE ▸"),
+            "{t}"
+        );
     }
 
     /// 70 pad-playback "A very short window scrolls": at 100×30, walking every parameter,
@@ -4629,7 +4614,8 @@ mod tests {
         let walk = [
             ("TONE", W::Volume, "volume "),
             ("TONE", W::Pitch, "pitch "),
-            ("TONE", W::Group, "mute "),
+            ("TONE", W::Pan, "pan "),
+            ("TONE", W::FineTune, "fine "),
             ("ENV", W::Attack, "attack "),
             ("ENV", W::Decay, "decay "),
             ("ENV", W::Release, "release "),
@@ -4642,6 +4628,9 @@ mod tests {
             ("FX", W::Drive, "drive "),
             ("FX", W::Send1, "send 1 "),
             ("FX", W::Send2, "send 2 "),
+            ("HIT", W::Velocity, "velocity "),
+            ("HIT", W::Curve, "curve "),
+            ("HIT", W::Group, "mute "),
         ];
         for (page, param, label) in walk {
             let t = panel_text(100, 30, page, param);
@@ -4658,7 +4647,13 @@ mod tests {
     #[test]
     fn a_narrow_window() {
         let t = panel_text(70, 40, "TONE", W_PITCH);
-        for row in ["vol  +0 dB", "pit  +0 st", "mute off", "TONE 1/7"] {
+        for row in [
+            "vol  +0 dB",
+            "pit  +0 st",
+            "pan  center",
+            "fine +0 ct",
+            "TONE 1/7",
+        ] {
             assert!(t.contains(row), "{row}:\n{t}");
         }
         assert!(!t.contains("FILTER SOURCE"), "not every page in the title");
@@ -4735,7 +4730,7 @@ mod tests {
             .filter(|(_, _, bg)| *bg == CYAN)
             .map(|(s, _, _)| s.as_str())
             .collect();
-        assert_eq!(lit.concat().trim(), "+0 st +0 ct", "{lit:?}");
+        assert_eq!(lit.concat().trim(), "+0 st", "{lit:?}");
     }
 
     /// The chop screen of the marker test: 4 slices, slice 2 selected, the cursor at 0.6.
@@ -5904,8 +5899,8 @@ mod tests {
                 let positions = (
                     at("KEYS", 1),
                     at("MESSAGES", 1),
-                    at("Tab/LEFT/RIGHT", h - 5),
-                    at("F1/Esc", h - 5),
+                    at("Tab tabs", h - 5),
+                    at("F1 Esc", h - 5),
                 );
                 assert_eq!(positions, *expected.get_or_insert(positions));
                 for (x, active) in [(positions.0, !messages), (positions.1, messages)] {
@@ -5914,7 +5909,7 @@ mod tests {
                 }
                 let footer: String = (0..w).map(|x| buffer[(x, h - 5)].symbol()).collect();
                 assert_eq!(footer.contains("↑↓ scroll"), messages);
-                assert_eq!(footer.contains("PgUp/PgDn page"), messages);
+                assert_eq!(footer.contains("PgUp PgDn page"), messages);
             }
         }
     }
@@ -6002,7 +5997,7 @@ mod tests {
                     .map(|row| row.iter().map(|cell| cell.symbol()).collect())
                     .collect();
                 assert!(rows[1].contains("[MESSAGES]"));
-                assert!(rows[height as usize - 5].contains("F1/Esc close"));
+                assert!(rows[height as usize - 5].contains("F1 Esc close"));
                 // Cell positions, not UTF-8 indices: wide glyphs occupy a second cell.
                 let buffer = term.backend().buffer();
                 for y in 2..height - 5 {
@@ -7665,7 +7660,7 @@ mod tests {
                 let rows = draw_rows(&Screen::Settings(st), w, h);
                 let frame = row_text(&rows, 2);
                 assert!(
-                    frame.contains("SETTINGS · AUDIO INPUT MIDI PATHS"),
+                    frame.contains("EDIT · AUDIO INPUT MIDI PATHS"),
                     "{w}x{h}: {frame}"
                 );
                 for (i, name) in names.iter().enumerate() {
@@ -7780,7 +7775,7 @@ mod tests {
             ..settings_view(3, 0)
         };
         let text = settings_text(st);
-        assert!(text.contains("SETTINGS · AUDIO INPUT MIDI PATHS"), "{text}");
+        assert!(text.contains("EDIT · AUDIO INPUT MIDI PATHS"), "{text}");
         assert!(text.contains("projects root ~/beats/projects"), "{text}");
         assert!(text.contains("samples root ~/beats/samples"), "{text}");
     }
@@ -7838,7 +7833,7 @@ mod tests {
         assert!(text.contains("PICK THE PROJECTS ROOT"), "{text}");
         assert!(text.contains("beats"), "{text}");
         assert!(text.contains("Field"), "{text}");
-        assert!(text.contains("Enter/P4 pick · Esc/P1 cancel"), "{text}");
+        assert!(text.contains("Enter pick · Esc cancel"), "{text}");
         assert!(!text.contains("Projects root"), "{text}");
     }
 
@@ -7854,7 +7849,7 @@ mod tests {
         assert!(text.contains(" PROJECTS "), "{text}");
         assert!(text.contains("MyBeat"), "{text}");
         assert!(text.contains("Field"), "{text}");
-        assert!(text.contains("Enter/P4 open"), "{text}");
+        assert!(text.contains("Enter open"), "{text}");
         assert!(!text.contains("name:"), "{text}");
     }
 
@@ -7869,7 +7864,7 @@ mod tests {
         });
         assert!(text.contains("no projects yet"), "{text}");
         assert!(text.contains("name: NewB"), "{text}");
-        assert!(text.contains("Enter/P4 create"), "{text}");
+        assert!(text.contains("Enter create"), "{text}");
         assert!(!text.contains("Enter open"), "{text}");
     }
 

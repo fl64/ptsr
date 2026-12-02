@@ -13,7 +13,7 @@ eyes only glance at the screen.
 | Mark plate | title line, yellow on dark (`MARK · hit pads · 3 marked`) | marking on / pads marked (76) | the only plate, a one-off function `mark_plate`; other modes have no plate |
 | Title text | title line | per screen: file in hand, chop mode, slices | free text per screen; a mode can hide in a sentence |
 | Status line | `tui::Status`, `status_line` | `● rec`, backend, buffer, CPU, master, xruns, no-releases warning, project | no transport, no input devices, no layer, no pattern |
-| Hint line | `hint_for` in `main.rs` | the next step, by screen | names keyboard keys only ("Enter takes a file", "J L") |
+| Hint line | `hint_for` in `hints.rs` | the next step, by screen | at most 5 items, each a key and 1 or 2 words ("Enter take · pad place"); hidden after SMC-PAD input except on Settings (220) |
 | Flash | `App.flash: Option<(String, Instant)>`, set in about 68 places | the result of an action, errors | one slot, no level (an error looks like "saved"), a new message hides the old one, no history |
 | Startup notices | `App.startup` | config, session, terminal problems | shown once, gone at the first key |
 | Lit value | `App.lit` | what a knob or a value key changed last | only where the pad panel or the slice line is visible |

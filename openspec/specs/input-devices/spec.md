@@ -335,14 +335,14 @@ MIDI SHALL retain original hit velocity when playing that pad.
 
 ### Requirement: Chop MIDI and keyboard assignment parity
 
-In assignment, controller and keyboard pad hits SHALL plan the selected slice at the hit target and preview it without applying or bypassing overwrite questions.
+In assignment, controller and keyboard pad hits SHALL do the same. By hand, a hit SHALL put the selected slice on the hit target at once and preview it. All in order, a hit SHALL plan from the hit target, and an overwrite SHALL ask first.
 Questions and screen learn SHALL keep pads silent and prevent plan changes as for keys.
 
 #### Scenario: Chop parity in by-hand assignment
-- **WHEN** a by-hand plan is open and the owner hits the same targets in two banks from
+- **WHEN** a placement by hand is open and the owner hits the same targets in two banks from
   the keyboard and controller in separate runs
-- **THEN** the plans and selected slices match after each hit, each planned slice is
-  previewed once, and the plan is not applied by those hits
+- **THEN** the pads and selected slices match after each hit, each placed slice is
+  previewed once, and each hit puts its slice on its pad
 
 #### Scenario: Chop parity while a question is open
 - **WHEN** an overwrite question is open on Chop and keyboard or controller pads are hit
@@ -978,7 +978,7 @@ PLAY's tap SHALL act on release before 300 ms. Its metronome hold SHALL act once
 
 New SMC-PAD profiles SHALL use the shipped roles.
 An existing map SHALL show old and proposed roles before it changes.
-The review SHALL know the roles of change 124 and the FX return knob of change 111. It SHALL propose a shipped role that the map lacks. A notice on connection SHALL name a review with changes.
+The review SHALL know the roles of changes 111, 124, 221 and 223. It SHALL propose a shipped role that the map lacks. A notice on connection SHALL name a review with changes.
 Owner bindings, removals and empty knobs SHALL stay unless the owner accepts a role. Cancel or save failure SHALL keep the old map. Other devices and USB presets SHALL keep their state.
 
 #### Scenario: Saved SMC-PAD roles survive the layout review
@@ -999,18 +999,19 @@ Owner bindings, removals and empty knobs SHALL stay unless the owner accepts a r
 
 #### Scenario: A change 124 map removes the bank 2 pad roles
 - **WHEN** the owner reviews a saved map with the change 124 bank 2 roles and applies all changes
-- **THEN** bank 2 knobs 1–6 have no role after restart
+- **THEN** bank 2 knob 1 has the same role as bank 1 knob 1 after restart
+- **AND** bank 2 knob 2 does the same as bank 1 knob 2 on Pads
 - **AND** bank 2 knob 8 still changes master volume
 
 #### Scenario: The layout review offers a missing shipped role
 - **WHEN** the owner connects the SMC-PAD with a saved map that has no FX return knob
 - **THEN** a notice names the SMC-PAD layout review
-- **AND** the review proposes the FX return role for knob 5 on FX
+- **AND** the review proposes the FX return role for knob 6 on FX
 
 #### Scenario: A new role waits for the owner
 - **WHEN** the owner keeps the old map in the review
 - **THEN** the FX return knob stays without a role after restart
-- **AND** accepting the role makes knob 5 change the FX return
+- **AND** accepting the role makes knob 6 change the FX return
 
 ### Requirement: The SMC-PAD layout update says that it has no undo
 

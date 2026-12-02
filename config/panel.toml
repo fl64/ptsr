@@ -23,7 +23,7 @@ name = "pad_edit"
 page = 1
 cells = [
   { cell = 1, label = "tone", action = "edit.page_tone" },
-  { cell = 2, label = "sound", action = "edit.page_sound" },
+  { cell = 2, label = "hit", action = "edit.page_sound" },
   { cell = 3, label = "envelope", action = "edit.page_env" },
   { cell = 4, label = "filter", action = "edit.page_filter" },
   { cell = 5, label = "pad fx", action = "edit.page_fx" },
@@ -57,6 +57,7 @@ name = "pattern"
 page = 1
 cells = [
   { cell = 1, label = "metro", action = "metronome.toggle" },
+  { cell = 2, label = "tap tempo", action = "transport.tap" },
   { cell = 5, label = "pads are", action = "pattern.pads_mode" },
   { cell = 6, label = "next hit", action = "edit.param_next" },
   { cell = 7, label = "empty rows", action = "pattern.overview_empty_toggle" },

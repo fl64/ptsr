@@ -58,6 +58,18 @@ When space is short, remove lower-priority optional badges before using compact 
 Compact marking and assignment retain their counts. Compact EDIT retains its page, such as `EDIT FILTER` or `EDIT BOUNDS`.
 Retain the filename and slice count on Chop. Badges do not move the strip, grid, bank row, right column or help band.
 
+## One look on all screens (224)
+
+- Title row: the screen badge is 14 cells wide, the width of ` F12 SETTINGS `. The name stays at the left of the badge.
+- A 10-cell state slot follows the screen badge on every screen. When the screen is idle, the slot is blank. The other badges follow the slot. Thus the transport badge `■` stays in one column on all screens.
+- PATTERN uses the same title. Its mode badge uses the PadMode style without brackets. Its status text follows the badges in muted color.
+- Item in hand: a pad copy, a pad swap or a file can be in hand. Then every screen shows the IN HAND help group with the put back control.
+- Selection: the selected row of a list or an edit frame starts with `▸` in cyan bold. Other rows start with a space. Lists do not use an inverse bar.
+- Edit frames: the frame title starts with `EDIT ·` and names the pages. The open page is lit. This applies to the pad edit, the Chop slice edit, FX and Settings. Settings names AUDIO, INPUT, MIDI and PATHS as pages.
+- Key spelling: a space separates alternative controls. Do not use `/` between them. Do not put a colon between a control and its words. Name only the controls of the last input device. Use the keymap names for keys, the uppercase names for SMC-PAD buttons, `P<n>` for device pads and `E<n>` for knobs.
+- Question answer rows keep the colon form, for example `Enter: replace · Esc: keep`.
+- Panel line: the line starts with `PANEL`. ` · ` separates the panel pages, and brackets mark the open page, for example `Screens · Pad · [Edit]`. When a knob page applies, the line ends with `knobs` and the page name, for example `knobs SOURCE`.
+
 ## Pad mode feedback
 
 During marking, placement, copy, swap, assignment or learning, ordinary pad frames are yellow.

@@ -23,13 +23,15 @@ pub struct Fx {
 
 pub(super) fn draw(frame: &mut Frame, area: Rect, f: &Fx, s: &Status) {
     let [header, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
-    let mut heading = title(
-        vec![Span::styled(" F4 FX ", Style::new().fg(BG).bg(TEXT))],
-        &s.badges,
-        header.width,
-        24,
-    );
-    heading.spans.push("· shared project effects".fg(DIM));
+    let mut heading = title(screen_head("F4 FX", None), &s.badges, header.width, 0);
+    // The note yields to the badges; the short form keeps "shared project" in a narrow window.
+    let room = usize::from(header.width).saturating_sub(heading.width());
+    for note in ["· shared project effects", "· shared project"] {
+        if Span::raw(note).width() <= room {
+            heading.spans.push(note.fg(DIM));
+            break;
+        }
+    }
     frame.render_widget(heading, header);
     let label_width = f
         .blocks
@@ -143,6 +145,9 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, f: &Fx, s: &Status) {
                     "       ".into()
                 });
             }
+            if framed {
+                spans.push(mark(is_selected && f.param.min(3) == param));
+            }
             spans.push(Span::styled(
                 pads::fx_row_knob(param, is_selected)
                     .map_or("  ".into(), |knob| format!("{knob} ")),
@@ -195,7 +200,8 @@ mod tests {
             rows[start + 1..start + 4].to_vec()
         };
         for (row, knob) in slot(1).iter().zip(["2 ", "3 ", "4 "]) {
-            assert!(row.trim_start_matches('│').starts_with(knob), "{joined}");
+            let body = row.trim_start_matches('│').trim_start_matches(['▸', ' ']);
+            assert!(body.starts_with(knob), "{joined}");
         }
         for row in slot(2) {
             let body = row.trim_start_matches('│');

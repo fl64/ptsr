@@ -52,6 +52,7 @@ fn assign_shows_its_method() {
 }
 
 /// Scenario "Apply waits for the start pad" (command-panel).
+/// Scenario "A keyboard plan keeps apply on pad 4" (command-panel).
 #[test]
 fn apply_waits_for_the_start_pad() {
     let mut drive = assigning();
@@ -65,46 +66,45 @@ fn apply_waits_for_the_start_pad() {
     assert_eq!(drive.last_notice().text, "hit the start pad first");
 }
 
-/// Scenario "A switch with placed slices asks" (chopping).
+/// Scenario "A switch with placed slices asks" (chopping): an in-order plan that waits for
+/// apply goes only after a question, and one undo brings it back.
 #[test]
 fn a_switch_with_placed_slices_asks() {
     // The keyboard method switch, answered with device pad 4.
     let mut drive = assigning();
-    hit(&mut drive, 1);
-    hit(&mut drive, 2);
-    assert_eq!(drive.app.placed_slices(), 2);
+    drive.tap(KeyCode::Tab, M::NONE);
+    hit(&mut drive, 13);
+    assert_eq!(drive.app.placed_slices(), 5);
     hold(&mut drive, true);
     drive.tap(KeyCode::Tab, M::NONE);
-    turn(&mut drive, 37, 65);
-    assert!(
-        matches!(drive.app.plan, Some(chop::Plan::ByHand(_))),
-        "asks first"
-    );
     let question = drive.app.ask.as_ref().expect("a question").lines()[0].clone();
-    assert!(question.contains("2 placed slices go"), "{question}");
+    assert!(question.contains("5 placed slices go"), "{question}");
     cell(&mut drive, panel_note(16));
-    assert_eq!(drive.app.plan, Some(chop::Plan::InOrder(None)));
+    assert!(matches!(drive.app.plan, Some(chop::Plan::ByHand(_))));
     assert_eq!(drive.app.placed_slices(), 0);
-    assert_eq!(drive.last_notice().text, "in order · P2 undo brings 2 back");
+    assert_eq!(drive.last_notice().text, "by hand · P2 undo brings 5 back");
     cell(&mut drive, panel_note(14));
     hold(&mut drive, false);
-    assert!(matches!(drive.app.plan, Some(chop::Plan::ByHand(_))));
-    assert_eq!(drive.app.placed_slices(), 2, "one undo brings both back");
+    assert!(matches!(drive.app.plan, Some(chop::Plan::InOrder(Some(_)))));
+    assert_eq!(
+        drive.app.placed_slices(),
+        5,
+        "one undo brings the plan back"
+    );
+    assert_eq!(linked(&drive), 0, "nothing was on a pad");
+}
 
-    // Tab from the keyboard, answered with Enter.
-    let mut keys = Drive::new();
-    keys.prepare_chop(Arc::new(Sample::mono(vec![0.2; 48_000])), 5);
-    keys.tap(KeyCode::Char('p'), M::NONE);
-    keys.tap(KeyCode::Char('1'), M::NONE);
-    keys.tap(KeyCode::Char('2'), M::NONE);
-    assert_eq!(keys.app.placed_slices(), 2);
-    keys.tap(KeyCode::Tab, M::NONE);
-    assert!(keys.app.ask.is_some(), "Tab asks first");
-    keys.tap(KeyCode::Enter, M::NONE);
-    assert_eq!(keys.app.plan, Some(chop::Plan::InOrder(None)));
-    assert_eq!(keys.last_notice().text, "in order · Ctrl+Z brings 2 back");
-    keys.tap(KeyCode::Char('z'), M::CONTROL);
-    assert_eq!(keys.app.placed_slices(), 2);
+/// Scenario "A switch from by hand asks nothing" (chopping).
+#[test]
+fn a_switch_from_by_hand_asks_nothing() {
+    let mut drive = assigning();
+    hit(&mut drive, 1);
+    hit(&mut drive, 2);
+    assert_eq!(linked(&drive), 2, "each hit is on its pad");
+    drive.tap(KeyCode::Tab, M::NONE);
+    assert!(drive.app.ask.is_none());
+    assert_eq!(drive.app.plan, Some(chop::Plan::InOrder(None)));
+    assert_eq!(linked(&drive), 2, "the pads keep their slices");
 }
 
 /// Scenario "Enter before the start pad places nothing" (chopping).
@@ -139,4 +139,64 @@ fn enter_after_the_start_pad_applies_the_plan() {
             slice + 1
         );
     }
+}
+
+/// Scenario "Each hit is one undo step" (command-panel): undo by keyboard and by P2 gives
+/// back the replaced pad with its trim and selects the slice of the hit; redo puts it back.
+#[test]
+fn each_hit_is_one_undo_step() {
+    for smc_undo in [false, true] {
+        let mut drive = assigning();
+        let kick = Arc::new(Sample::mono(vec![0.5; 9_600]));
+        drive.load_pad(abs(10), kick.clone(), "kick");
+        let trim = Region {
+            start: 1_000,
+            end: 5_000,
+        };
+        drive.app.pads.region[abs(10)] = trim;
+        hit(&mut drive, 13);
+        hit(&mut drive, 10);
+        assert_eq!(drive.app.pads.slice[abs(13)], Some(1));
+        assert_eq!(drive.app.pads.slice[abs(10)], Some(2));
+        let undo = |drive: &mut Drive| {
+            if smc_undo {
+                hold(drive, true);
+                cell(drive, panel_note(14));
+                hold(drive, false);
+            } else {
+                drive.tap(KeyCode::Char('z'), M::CONTROL);
+            }
+        };
+        undo(&mut drive);
+        let sound = drive.app.pads.sound[abs(10)].as_ref().unwrap();
+        assert!(Arc::ptr_eq(sound, &kick), "kick is back, smc {smc_undo}");
+        assert_eq!(drive.app.pads.region[abs(10)], trim, "with its trim");
+        assert_eq!(
+            drive.app.chop.as_ref().unwrap().selected,
+            1,
+            "slice 2 again"
+        );
+        assert_eq!(drive.app.pads.slice[abs(13)], Some(1), "one step only");
+        assert!(drive.app.by_hand(), "the placement stays open");
+        undo(&mut drive);
+        assert!(
+            drive.app.pads.file[abs(13)].is_none(),
+            "pad 13 is empty again"
+        );
+        hold(&mut drive, true);
+        cell(&mut drive, panel_note(15));
+        hold(&mut drive, false);
+        assert_eq!(drive.app.pads.slice[abs(13)], Some(1), "redo puts it back");
+        assert_eq!(drive.app.plan.as_ref().unwrap().targets(5).len(), 1);
+    }
+}
+
+/// A save during a placement by hand keeps the slices on their pads: nothing waits (222).
+#[test]
+fn a_save_during_a_placement_by_hand_keeps_the_slices() {
+    let mut drive = assigning();
+    hit(&mut drive, 13);
+    let saved = drive.app.pads.to_session(None, 48_000);
+    let pad = &saved.pads[&abs(13).to_string()];
+    assert!(pad.file.is_some() && pad.slice == Some(1), "{pad:?}");
 }

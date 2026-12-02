@@ -313,7 +313,7 @@ fn correction_feedback_separates_focus_add_remove_and_stale_target() {
     drive.tap(KeyCode::F(7), M::NONE);
     sounds(&mut drive);
     drive.tap(KeyCode::Char('1'), M::NONE);
-    assert!(drive.last_notice().text.contains("added one hit"));
+    assert!(drive.last_notice().text.contains("hit added"));
     assert_eq!(drive.app.history.len(), 1);
     drive.tap(KeyCode::Char('l'), M::NONE);
     let notices = drive.app.notices.history().len();
@@ -321,7 +321,7 @@ fn correction_feedback_separates_focus_add_remove_and_stale_target() {
     assert_eq!(drive.app.history.len(), 1);
     assert_eq!(drive.app.notices.history().len(), notices);
     drive.tap(KeyCode::Char('1'), M::NONE);
-    assert!(drive.last_notice().text.contains("removed one hit"));
+    assert!(drive.last_notice().text.contains("hit removed"));
     assert_eq!(drive.app.history.len(), 2);
     drive.tap(KeyCode::Char('z'), M::CONTROL);
     let current = drive.app.pads.pattern.clone().unwrap();
@@ -364,7 +364,7 @@ fn correction_help_shows_effective_undo_key_and_notice_names_action() {
         .unwrap();
     assert_eq!(undo_key(&drive), "none");
     drive.tap(KeyCode::Char('1'), M::NONE);
-    assert!(drive.last_notice().text.contains("Undo removes it"));
+    assert!(drive.last_notice().text.contains("undo"));
     assert!(!drive.last_notice().text.contains("Ctrl+Z"));
 }
 
@@ -699,7 +699,7 @@ fn step_correction_removes_one_hit_and_undo_restores_it() {
         vec![[0, 0, 100, 0], [0, 1, 95, 0]]
     );
     assert_eq!(drive.app.history.len(), 1);
-    assert!(drive.last_notice().text.contains("one hit"));
+    assert!(drive.last_notice().text.contains("hit"));
     drive.tap(KeyCode::Char('z'), M::CONTROL);
     assert_eq!(drive.app.pads.pattern, Some(raw));
 }
@@ -775,7 +775,7 @@ fn step_pad_hit_selects_its_row_and_toggles_only_its_hit() {
         drive.app.pads.pattern.as_ref().unwrap().hits,
         vec![[240, 0, 100, 0], [240, 4, 80, 0]]
     );
-    for text in ["bank 1", "pad Q", "step 2", "one hit"] {
+    for text in ["bank 1", "pad Q", "step 2", "hit added"] {
         assert!(drive.last_notice().text.contains(text), "{text}");
     }
 

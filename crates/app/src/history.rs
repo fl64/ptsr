@@ -175,6 +175,13 @@ impl App {
             Redo::Common { step, norm } => {
                 let common = matches!(self.screen, Screen::Pads | Screen::Files | Screen::Fx);
                 let in_chop = norm.as_ref().is_some_and(|context| context.matches(self));
+                // a hit by hand comes back while the same placement is open (222)
+                let by_hand = self.screen == Screen::Chop
+                    && matches!(self.plan, Some(crate::chop::Plan::ByHand(_)))
+                    && crate::chop::by_hand_slice(&step.what).is_some();
+                if by_hand {
+                    return None;
+                }
                 (!(step.pattern.is_some() || common || in_chop) || self.plan.is_some())
                     .then_some("return to the original edit to redo")
             }
@@ -195,7 +202,9 @@ impl App {
         let Some(mut entry) = self.redo.pop() else {
             return;
         };
-        match self.restore_edit(&mut entry) {
+        let restored = self.restore_edit(&mut entry);
+        self.by_hand_from_links();
+        match restored {
             Ok(text) => self.post_notice(Level::Done, (format!("redo: {text}"), Instant::now())),
             Err(error) => {
                 self.redo.push(entry);

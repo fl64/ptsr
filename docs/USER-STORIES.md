@@ -79,7 +79,7 @@ Knob 1 moves the cursor. Knob 2 zooms. Knobs 3 and 4 move slice bounds.
 Knobs 5 and 6 trim the sample. P9 changes Cursor step. P10 selects the next slice.
 P13 Auto cut selects By hits or Equal. Knob 7 sets the amount for that method.
 Press P5 Cut here for a hand cut. Press P8 To pads, then hit a target to place the slices in order.
-For a manual plan, press P4 By hand before a target hit. Hit targets, then press P4 Apply.
+By hand, press P4 By hand before a target hit. Each target hit places one slice at once, and P2 Undo takes back one hit.
 P1 cancels a pending plan. A replacement question uses P1 No and P4 Yes.
 PLAY starts a stopped preview. STOP ends it.
 
@@ -93,7 +93,7 @@ parameter. Use `J` and `L` to change its value. Hold Shift for a fine step. Pres
 `Enter` or `Esc` to close the edit.
 
 **SMC-PAD:** Select a pad on the playing layer. Open the panel and press RIGHT for Edit.
-P13 Tone, P14 Sound, P15 Envelope, P16 Filter, P9 Pad FX and P10 Source select the knob page.
+P13 Tone, P14 Hit, P15 Envelope, P16 Filter, P9 Pad FX and P10 Source select the knob page.
 The selected cell is white. The line under the bank row names the page.
 These cells keep keyboard pad edit closed. Turn the shown knobs to change values.
 P1 opens Screens when no mode owns the input.

@@ -223,13 +223,12 @@ fn last_knob_input_marks_its_bank() {
         drive.app.smc_knob_strip(Instant::now()).unwrap().last_bank,
         Some(0)
     );
-    let volume = drive.app.pads.volume_db[0];
     drive.bytes(port, &[0xB0, 44, 65]);
     drive.frame();
     let strip = drive.app.smc_knob_strip(Instant::now()).unwrap();
     assert_eq!(strip.last_bank, Some(1));
-    assert_eq!(strip.roles[1][6], ("-", false));
-    assert_eq!(drive.app.pads.volume_db[0], volume);
+    // bank 2 knob 7 repeats bank 1 knob 7, the first row of the page (221)
+    assert_eq!(strip.roles[1][6], strip.roles[0][6]);
 
     let connection = drive.midi().recorded_connection(port).unwrap();
     drive.midi().recorded_disconnect(port);
@@ -505,7 +504,7 @@ fn controller_page_keeps_the_f1_frame() {
         for _ in 0..4 {
             let rows = screen(&mut drive, size);
             let title = rows.iter().position(|r| r.contains("KEYS")).unwrap();
-            let footer = rows.iter().rposition(|r| r.contains("F1/Esc")).unwrap();
+            let footer = rows.iter().rposition(|r| r.contains("F1 Esc")).unwrap();
             let x = |text: &str| rows[title].find(text).unwrap();
             frames.push([
                 title,
@@ -514,8 +513,8 @@ fn controller_page_keeps_the_f1_frame() {
                 x("KEYS"),
                 x("MESSAGES"),
                 x("CONTROLLER"),
-                rows[footer].find("Tab/LEFT/RIGHT").unwrap(),
-                rows[footer].find("F1/Esc").unwrap(),
+                rows[footer].find("Tab tabs").unwrap(),
+                rows[footer].find("F1 Esc").unwrap(),
             ]);
             drive.tap(KeyCode::Tab, M::NONE);
         }
@@ -603,7 +602,7 @@ fn help_shows_pad_1_bottom_left() {
     assert!(row_of("P13") < row_of("P1"), "{text}");
     assert_eq!(row_of("P1"), row_of("P4"), "{text}");
     assert!(
-        text.contains("PAD BANK: screen actions, LEFT: screens."),
+        text.contains("PAD BANK screen actions · LEFT screens."),
         "{text}"
     );
 }
@@ -672,11 +671,11 @@ fn settings_help_follows_the_current_controls() {
         drive.tap(KeyCode::Down, M::NONE);
     }
     for (tab, hint, description) in [
-        (0, "audio value", Some("Change and save the audio value.")),
-        (1, "latest MIDI input", None),
+        (0, "J L change", Some("Change and save the audio value.")),
+        (1, "next tab", None),
         (
             2,
-            "MIDI",
+            "J L change",
             Some("Open the row or save the pending MIDI binding."),
         ),
         (3, "folder picker", Some("Open the folder picker.")),
@@ -704,9 +703,9 @@ fn settings_help_follows_the_current_controls() {
     assert!(drive.app.path_picker.is_some());
     let hint = hint_for(&drive.app).unwrap();
     assert!(
-        hint.contains("Left/Right")
-            && hint.contains("Enter uses this folder")
-            && hint.contains("Esc")
+        hint.contains("Left Right browse")
+            && hint.contains("Enter use")
+            && hint.contains("Esc cancel")
     );
     drive.tap(KeyCode::Esc, M::NONE);
     assert!(drive.app.path_picker.is_none());
@@ -750,7 +749,8 @@ fn a_knob_without_a_role_shows_no_name() {
         drive.tap(KeyCode::F(6), M::NONE);
         open(&mut drive, size);
         let shown = labels(&mut drive);
-        let knob_2 = shown.iter().find(|label| label.starts_with("e2")).unwrap();
-        assert!(knob_2.contains('-'), "{knob_2}");
+        // Files gives knobs 1 to 4 a role since 223; knob 5 has none.
+        let knob_5 = shown.iter().find(|label| label.starts_with("e5")).unwrap();
+        assert!(knob_5.contains('-'), "{knob_5}");
     }
 }

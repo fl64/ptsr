@@ -3084,9 +3084,10 @@ The monitor has the click on each beat. Both files have the pad and the outside 
 ### SMC-PAD
 
 - [ ] Hold PAD BANK and press P5 Edit pad. Release PAD BANK.
-- [ ] Hold PAD BANK and press P14 Sound page. Release PAD BANK.
-- [ ] Turn E7, E5, E3 and E6. Check Pan, Fine tune, Velocity and Curve.
-- [ ] Hold PAD BANK while you turn E5. Check a one-cent step. Release PAD BANK.
+- [ ] Turn E3 and E6 on TONE. Check Pan and Fine tune.
+- [ ] Hold PAD BANK and press P14 Hit page. Release PAD BANK.
+- [ ] Turn E7, E5 and E3. Check Velocity, Curve and Mute group.
+- [ ] Hold PAD BANK while you turn E6 on TONE. Check a one-cent step. Release PAD BANK.
 - [ ] Hold PAD BANK and press P10 ENV page. Release PAD BANK and turn E6 for Hold.
 - [ ] Hold PAD BANK and press P1 Back. Release PAD BANK and play the pad.
 
@@ -3297,3 +3298,78 @@ The physical SMC-PAD, terminal composition and listening checks remain open.
 - [ ] Listen to local `renders/217-pad-performance.wav`: a drum at each rate, then three held pads released one at a time.
 - [ ] Listen to local `renders/217-pad-performance-record.wav`: a roll that changes rate, from the master capture tap.
 - [ ] Compare the local `pads-repeat-{grid,group,panel,pattern,fallback}-*` ANSI frames with the terminal at 80x26 and 120x40.
+
+## 218 to 223: SMC-PAD usability
+
+Folders: `changes/archive/2026-12-02-218-chop-inside-trim` to
+`changes/archive/2026-12-02-223-short-routes`
+
+Use preset 3: PAD BANK opens and closes the panel.
+
+- [ ] Existing SMC-PAD map: connect the controller. A notice names the layout review.
+  Open `F12`, MIDI tab, and read the old and new knob roles. Accept them only when you
+  are ready: Undo does not cancel the review.
+- [ ] Trim a pad on the SOURCE page. Press `F3`. The dimmed parts are outside the trim and
+  slice 1 starts at the trim start. Put two slices on other pads. The first pad keeps
+  its trim.
+- [ ] In pad edit, copy, swap, mark, a file in hand and the project list: tap PAD BANK and
+  press P1. Each mode ends. A second PAD BANK tap returns to play.
+- [ ] On each screen, read the bottom line. Each item is a control and 1 or 2 words.
+  After an SMC-PAD press, no line names `Ctrl`, `Esc` or `Enter`.
+- [ ] Cut a slice, then press P2. The notice says «P2 undo».
+- [ ] Put 9 slices on pads with `to pads`. The notice gives the count, the first and the
+  last pad and «P2 undo».
+- [ ] `to pads` → P4 `by hand` → hit P13 → hear slice 1 → turn knob 1 to slice 5 →
+  hit P10 → hear it → P2 → P10 has its old sound → P1 `place off`.
+- [ ] Press `F1` on each screen. Only the selected recipe shows its steps.
+  THIS SCREEN fits at 120x40.
+- [ ] Turn bank 2 knobs 1 to 7 on Pads, Chop, Pattern and FX. Each knob does the same as
+  in bank 1. Knob 8 in both banks changes the master volume.
+- [ ] On FX, turn knobs 7, 5, 3 and 6. Rows 1 to 4 change from top to bottom. Knob 6 also
+  changes the return.
+- [ ] On Settings, turn knob 3. The tab changes.
+- [ ] On Files, turn knob 2. The notice shows «letter B» and the list goes to the first
+  B row. Turn knob 3 and load with `load to pad`. The file goes to the marked pad.
+- [ ] Open the project list with projects in it. Press P13 `new project`. A project with
+  the date name opens.
+- [ ] On Pattern, tap P14 `tap tempo` 4 times in time. The tempo follows the taps.
+- [ ] Keyboard: do the trim, undo, `to pads` and F1 steps with keys. Hints name keys.
+- [ ] No new render: the sound stays the same.
+
+## 224 to 229: One look, pad pages, normalize and Roll
+
+Folders: `changes/archive/2026-12-02-224-one-look` to
+`changes/archive/2026-12-02-229-mark-during-roll`
+
+Use preset 3: PAD BANK opens and closes the panel.
+
+- [ ] 224: Open PADS, CHOP, FILES, FX, SETTINGS and PATTERN at 80x26. The «■» transport
+  badge stays in one column. The PATTERN title starts with «F5 PATTERN».
+- [ ] 224: Take a pad copy. Open CHOP, FX and SETTINGS. Each screen shows IN HAND and
+  «put back».
+- [ ] 224: Select a row in each list and edit frame. The selected row starts with «▸».
+  No list shows an inverse bar.
+- [ ] 224: Open the pad edit, the CHOP slice edit, FX and SETTINGS. Each frame title
+  starts with «EDIT ·», and the open page is lit.
+- [ ] 224: Read the hints after a key and after an SMC-PAD press. No hint joins two
+  controls with `/`, and no control has a colon after it. Questions keep `Enter: ...`.
+- [ ] 224: On PADS, hold PAD BANK, open the Edit page and press P10 Source. The panel
+  line says «PANEL», «Screens · Pad · [Edit]» and «knobs SOURCE».
+- [ ] 225: Open CHOP. The play range cell says «slice». Space plays only the slice.
+- [ ] 226: Open the pad edit. TONE has volume, pitch, pan and fine tune. HIT has
+  velocity, curve and mute. Only the block of the knob page is open. The other blocks
+  show their titles with «▸».
+- [ ] 226: On TONE, turn E3 and E6. Pan and fine tune change. Hold PAD BANK and turn E6.
+  Each detent changes one cent. The pitch row shows only semitones.
+- [ ] 227: Put 4 slices of one sample on 4 pads. Normalize one slice. All 4 pads get the
+  same gain. The quiet slices stay quieter than the loud slice. Put slice 5 on a new
+  pad. It gets the same gain.
+- [ ] 228: Turn Roll on. Turn knob 5. The decay of the selected pad changes, and the
+  rate stays. Knob 7 changes the rate.
+- [ ] 229: Turn Roll on at 1/16. Press `mark pads`. The title shows MARK and ROLL. Hit
+  pads 1 and 2. Each hit sounds once, and both pads are marked. Press P1 for mark off.
+  Hold pad 1. It repeats at 1/16.
+- [ ] 229: With Roll on, press `copy pad`. A notice tells that Roll is on and names P7.
+- [ ] Listen to `renders/227-normalize-slices-before.wav` and
+  `renders/227-normalize-slices-after.wav`. After normalize, the low hit is louder, and
+  the high hit stays about 12 dB quieter than the low hit.

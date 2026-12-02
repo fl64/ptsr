@@ -68,6 +68,8 @@ pub(super) struct State {
     pub(super) active: Option<Source>,
     // Controller identity outlives its highlight and is independent of keyboard input.
     last_controller: Option<(Source, Instant)>,
+    /// The keyboard undo key of the last key event; `Some(None)` when undo has no key (220).
+    pub(super) undo_key: Option<Option<String>>,
 }
 
 impl State {

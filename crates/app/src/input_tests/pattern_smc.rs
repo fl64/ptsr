@@ -64,7 +64,7 @@ fn pattern_actions_view_shows_its_cells() {
     let page = labels(&mut drive);
     let expected = [
         "metro",
-        "",
+        "tap tempo",
         "",
         "",
         "pads are",

@@ -23,10 +23,12 @@ mod notices;
 mod pads;
 mod pads_source;
 use pads_source::{BIG_COLS, file_name};
+mod hints;
 mod panel;
 mod pattern_keys;
 mod pattern_record;
 mod pattern_view;
+use hints::hint_for;
 mod saving;
 mod session;
 mod transport;
@@ -1105,7 +1107,7 @@ const NO_AUDIO_SERVER: &str = "No sound: the audio server is not available.";
 /// Same, when the fallback output carries the sound.
 const AUDIO_FALLBACK: &str = "JACK did not answer; the sound goes through the fallback output.";
 /// The startup warning on a terminal without the kitty keyboard protocol.
-const NO_RELEASES_NOTICE: &str = "This terminal has no kitty keyboard protocol: no key releases, gate pads play as one-shot. Use Ghostty, kitty, WezTerm or foot.";
+const NO_RELEASES_NOTICE: &str = "No key releases: gates play one-shot. Use kitty.";
 
 /// The saved device, if audio is not going to it right now.
 fn missing_device<'a>(want: &'a Option<String>, got: &Option<String>) -> Option<&'a str> {
@@ -1639,10 +1641,11 @@ fn main() -> std::io::Result<()> {
         let learn_lines = app.learning_view(&keymap);
         let question = app.question_view(&keymap);
         let panel = app.panel_for_frame();
+        let hint = hint_for(&app)
+            .filter(|_| app.screen == Screen::Settings || !app.input_sources.last_is_smc());
         let help = tui::Help {
             groups: &groups,
-            hint: hint_for(&app)
-                .filter(|_| app.screen == Screen::Settings || !app.input_sources.last_is_smc()),
+            hint: hint.as_deref(),
             full: full
                 .as_deref()
                 .and_then(|rows| app.full_help_view(rows, &messages)),
@@ -1778,48 +1781,6 @@ fn graphics_support() -> bool {
 }
 
 /// The hint line under the help groups; a short-lived message never removes it.
-fn hint_for(app: &App) -> Option<&'static str> {
-    match app.screen {
-        Screen::Pads if app.pattern_view.edit => {
-            Some("Step edit: pads add or remove one hit. Undo restores.")
-        }
-        Screen::Pads if app.pattern_view.overview => Some(if app.pattern_view.hide_empty_banks {
-            "Pattern: view only · pads play · row toggle shows all rows."
-        } else {
-            "Pattern: view only · pads play · row toggle hides empty rows."
-        }),
-        Screen::Pads if app.pads.file.iter().all(Option::is_none) => {
-            Some("Pads are empty: F6 opens files, Enter takes one, a pad hit puts it there.")
-        }
-        Screen::Pads => Some("Hit 1-4 Q-R A-F Z-V to play pads; Shift for full velocity."),
-        Screen::Fx => Some("Shared by all pads: Tab selects FX 1 / FX 2; I K select, J L change."),
-        Screen::Files if app.browser.editing => {
-            Some("Type to filter; pads are silent. Enter keeps the filter, Esc clears it.")
-        }
-        Screen::Files => {
-            Some("Enter takes a file, a pad hit puts it there; Ctrl+Enter: the selected pad.")
-        }
-        Screen::Settings => Some(app.settings_hint()),
-        Screen::Chop if app.plan.is_some() => Some(
-            "Hit pads to plan where the slices go; J L pick the slice, PgUp/PgDn the bank; Enter applies.",
-        ),
-        // the next step of the chop (35): start it, lay it out, then fine-tune the bounds
-        Screen::Chop if app.edit => None,
-        Screen::Chop if app.chop.as_ref().is_some_and(|c| c.slices().len() > 1) => {
-            if app.linked_pads() > 0 && app.slices_on_no_pad() > 0 {
-                Some("○ slices lie on no pad: P, J L and a pad hit place them.")
-            } else if app.linked_pads() > 0 {
-                Some("Hold Ctrl or Alt and press J L to move a bound; the pads follow it.")
-            } else {
-                Some("P lays the slices on pads; hit a pad to hear its slice.")
-            }
-        }
-        Screen::Chop => Some(
-            "Start with Y (equal parts) or Space and M on the beat; P lays the slices on pads.",
-        ),
-    }
-}
-
 const CLEANUP_DEFAULTS: &[(Option<Screen>, &str, &str)] = &[
     (None, "Space", "transport.toggle"),
     (None, "Ctrl+Up", "transport.tempo_up"),
@@ -2580,13 +2541,13 @@ fn chop_view_routed<'a>(
             }
             side.push(
                 if by_hand {
-                    "Tab: all in order"
+                    "Tab all in order"
                 } else {
-                    "Tab: back to by hand"
+                    "Tab back to by hand"
                 }
                 .into(),
             );
-            side.push("Enter: apply · Esc: back".into());
+            side.push("Enter apply · Esc back".into());
             (
                 mode.to_string(),
                 side,
@@ -2938,24 +2899,9 @@ fn help_groups(keymap: &Keymap, screen: Screen, st: &HelpState) -> Vec<tui::Help
         }];
     }
     let mut groups = match screen {
-        Screen::Files | Screen::Pads if st.hand.is_some() => vec![
-            tui::HelpGroup {
-                name: "IN HAND",
-                items: if screen == Screen::Files {
-                    vec![
-                        ("1-4 Q-R A-F Z-V".into(), st.hand.unwrap_or_default().into()),
-                        item(&[Action::BrowserHold], "on the selected pad".into()),
-                        item(&[Action::Back], "put back".into()),
-                    ]
-                } else {
-                    vec![
-                        ("1-4 Q-R A-F Z-V".into(), st.hand.unwrap_or_default().into()),
-                        item(&[Action::Back], "put back".into()),
-                    ]
-                },
-            },
-            bank(),
-        ],
+        Screen::Files | Screen::Pads if st.hand.is_some() => {
+            vec![help::in_hand_group(keymap, screen, st), bank()]
+        }
         Screen::Fx => vec![
             tui::HelpGroup {
                 name: "SHARED FX",
@@ -3228,6 +3174,9 @@ fn help_groups(keymap: &Keymap, screen: Screen, st: &HelpState) -> Vec<tui::Help
             }]
         }
     };
+    if st.hand.is_some() && !matches!(screen, Screen::Files | Screen::Pads) {
+        groups.insert(0, help::in_hand_group(keymap, screen, st));
+    }
     groups.push(transport_help(keymap, screen));
     groups.push(tui::HelpGroup {
         name: "REC",
@@ -3747,7 +3696,7 @@ mod tests {
         let slices = app.chop.as_ref().unwrap().slices().to_vec();
         app.apply(xs_live(&app, msg).unwrap());
         assert_eq!(app.chop.as_ref().unwrap().slices().to_vec(), slices);
-        assert_eq!(flash(&app), "assigning: Enter applies, Esc leaves");
+        assert_eq!(flash(&app), "placing: Esc place off");
     }
 
     /// 28 midi-learn: "Open a group" — → on the CHOP row shows its actions under it;
@@ -7413,8 +7362,8 @@ Enter = "browser.hold"
     fn empty_session() {
         let app = test_app();
         assert_eq!(
-            super::hint_for(&app),
-            Some("Pads are empty: F6 opens files, Enter takes one, a pad hit puts it there.")
+            super::hint_for(&app).as_deref(),
+            Some("F6 files · Enter take · pad place")
         );
     }
 
@@ -7430,8 +7379,8 @@ Enter = "browser.hold"
         );
         app.notices = Notices::new(Instant::now());
         assert_eq!(
-            super::hint_for(&app),
-            Some("Pads are empty: F6 opens files, Enter takes one, a pad hit puts it there."),
+            super::hint_for(&app).as_deref(),
+            Some("F6 files · Enter take · pad place"),
             "the hint is back as soon as the message is gone"
         );
     }
@@ -7446,8 +7395,8 @@ Enter = "browser.hold"
         let wav = app.browser.in_hand.clone().unwrap();
         app.pads.file[0] = Some(wav);
         assert_eq!(
-            super::hint_for(&app),
-            Some("Hit 1-4 Q-R A-F Z-V to play pads; Shift for full velocity.")
+            super::hint_for(&app).as_deref(),
+            Some("1-V play · Shift full hit")
         );
         std::fs::remove_dir_all(&dir).ok();
         std::fs::remove_dir_all(&dir).ok();
@@ -7459,10 +7408,8 @@ Enter = "browser.hold"
         let mut app = test_app();
         app.screen = Screen::Chop;
         assert_eq!(
-            super::hint_for(&app),
-            Some(
-                "Start with Y (equal parts) or Space and M on the beat; P lays the slices on pads."
-            )
+            super::hint_for(&app).as_deref(),
+            Some("Y equal parts · M cut · P to pads")
         );
     }
 
@@ -7656,13 +7603,13 @@ Enter = "browser.hold"
             let c = app.chop.as_ref().unwrap();
             super::chop_view(c, None, None, 48_000, &app.pads).play
         };
-        assert_eq!(bar(&app), Some((0.0, 0.5)), "to the cut of slice 1");
+        assert_eq!(bar(&app), Some((0.0, 1.0)), "from the slice to the end");
         let help = line(&super::help_groups(
             &keymap,
             input::Screen::Chop,
             &app.help_state(),
         ));
-        assert!(help.contains(&("O".into(), "to cut".into())), "{help:?}");
+        assert!(help.contains(&("O".into(), "to end".into())), "{help:?}");
         app.chop.as_mut().unwrap().set_cursor(60_000);
         let (from, to) = bar(&app).unwrap();
         assert!(
@@ -8904,9 +8851,9 @@ Enter = "browser.hold"
             .map(|(_, t)| t)
         };
         chop_key(&mut app, KeyCode::Char('p'), M::ALT);
-        assert_eq!(o_item(&app).as_deref(), Some("to end · as pad"));
+        assert_eq!(o_item(&app).as_deref(), Some("slice · as pad"));
         chop_key(&mut app, KeyCode::Char('p'), M::ALT);
-        assert_eq!(o_item(&app).as_deref(), Some("to end"));
+        assert_eq!(o_item(&app).as_deref(), Some("slice"));
     }
 
     /// 49: the help line names the loop by the play mode while it is on.
@@ -8922,7 +8869,7 @@ Enter = "browser.hold"
             &app.help_state(),
         ));
         assert!(
-            items.contains(&("O".into(), "to end · loop: on".into())),
+            items.contains(&("O".into(), "slice · loop: on".into())),
             "{items:?}"
         );
     }
@@ -9276,10 +9223,7 @@ Enter = "browser.hold"
             right: true,
             fine: false,
         });
-        assert_eq!(
-            status(&app).as_deref(),
-            Some("2 pads changed; Ctrl+Z returns")
-        );
+        assert_eq!(status(&app).as_deref(), Some("2 pads changed · Ctrl+Z"));
         app.apply(input::Action::Undo);
         assert_eq!(
             status(&app).as_deref(),
@@ -9872,6 +9816,7 @@ Enter = "browser.hold"
         // over an occupied pad the question comes first; the same key applies after it
         app.screen = input::Screen::Chop;
         app.apply(input::Action::ChopAssign);
+        app.apply(input::Action::ChopAssignOrder);
         app.apply(input::Action::PadPress {
             pad: 2,
             velocity: 1.0,
@@ -9929,10 +9874,10 @@ Enter = "browser.hold"
         assert_eq!(app.plan, plan, "the plan stayed as it was");
         assert_eq!(
             app.chop.as_ref().unwrap().play,
-            super::chop::PlayMode::ToEnd,
+            super::chop::PlayMode::Slice,
             "the play mode stayed"
         );
-        assert_eq!(flash(&app), "assigning: Enter applies, Esc leaves");
+        assert_eq!(flash(&app), "placing: Esc place off");
         // Esc leaves the assign
         app.apply(input::Action::Back);
         assert!(app.plan.is_none(), "Esc leaves the assign");
@@ -10393,7 +10338,8 @@ Enter = "browser.hold"
             pages,
             [
                 (Param::Pitch, "TONE"),
-                (Param::Group, "TONE"),
+                (Param::Pan, "TONE"),
+                (Param::FineTune, "TONE"),
                 (Param::Attack, "ENV"),
                 (Param::Decay, "ENV"),
                 (Param::Release, "ENV"),
@@ -10407,16 +10353,15 @@ Enter = "browser.hold"
                 (Param::Drive, "FX"),
                 (Param::Send1, "FX"),
                 (Param::Send2, "FX"),
-                (Param::Pan, "SOUND"),
-                (Param::FineTune, "SOUND"),
-                (Param::Velocity, "SOUND"),
-                (Param::Curve, "SOUND"),
+                (Param::Velocity, "HIT"),
+                (Param::Curve, "HIT"),
+                (Param::Group, "HIT"),
                 (Param::Volume, "TONE"),
             ]
         );
         assert_eq!(
             app.pads.page().1,
-            [Param::Volume, Param::Pitch, Param::Group]
+            [Param::Volume, Param::Pitch, Param::Pan, Param::FineTune]
         );
     }
 
@@ -10600,7 +10545,7 @@ Enter = "browser.hold"
     }
 
     /// 56 "SOURCE last" (as 56 has it): K from the reso of FILTER picks the source; K past
-    /// SOURCE picks the drive on FX. SOUND comes after FX and before TONE.
+    /// SOURCE picks the drive on FX. HIT comes after FX and before TONE.
     #[test]
     fn source_last() {
         use super::pads::Param;
@@ -10623,15 +10568,18 @@ Enter = "browser.hold"
             app.apply(input::Action::ParamNext);
         }
         app.apply(input::Action::ParamNext);
-        assert_eq!(app.pads.param, Param::Pan);
-        while app.pads.param != Param::Curve {
+        assert_eq!(
+            (app.pads.param, app.pads.page().0),
+            (Param::Velocity, "HIT")
+        );
+        while app.pads.param != Param::Group {
             app.apply(input::Action::ParamNext);
         }
         app.apply(input::Action::ParamNext);
         assert_eq!(app.pads.param, Param::Volume);
         assert_eq!(
             super::pads::page_names(),
-            ["TONE", "ENV", "FILTER", "SOURCE", "FX", "SOUND"]
+            ["TONE", "ENV", "FILTER", "SOURCE", "FX", "HIT"]
         );
     }
 
@@ -10668,8 +10616,8 @@ Enter = "browser.hold"
     fn arrows_change_the_picked_value() {
         let mut app = test_app();
         app.apply(input::Action::PadEdit);
-        // volume, pitch, mute group (70), attack
-        for _ in 0..3 {
+        // volume, pitch, pan, fine tune, attack (226)
+        for _ in 0..4 {
             app.apply(input::Action::ParamNext);
         }
         let (abs, selected) = (app.pads.selected_abs(), app.pads.selected);
@@ -10765,8 +10713,8 @@ Enter = "browser.hold"
         assert_eq!(v.edit, None, "no frame while the mode is closed");
         // the edit mode on the ENV page: the frame names it, the knobs carry numbers
         app.apply(input::Action::PadEdit);
-        // volume, pitch, mute group (70), attack
-        for _ in 0..3 {
+        // volume, pitch, pan, fine tune, attack (226)
+        for _ in 0..4 {
             app.apply(input::Action::ParamNext);
         }
         app.apply(input::Action::EditValue {
@@ -11905,7 +11853,7 @@ Enter = "browser.hold"
         page(&mut app, 0.47);
         assert_eq!(app.pads.param, P::Cutoff);
         page(&mut app, 1.0);
-        assert_eq!(app.pads.page().0, "SOUND");
+        assert_eq!(app.pads.page().0, "HIT");
         // a slice has one page: the knob keeps it
         app.apply(input::Action::Back);
         app.screen = input::Screen::Chop;
@@ -13398,7 +13346,7 @@ Enter = "browser.hold"
         );
     }
 
-    /// 70 editing "Up down with the edit closed": K K ↓ I walk pitch, mute group, attack
+    /// 70 editing "Up down with the edit closed": K K ↓ I walk pitch, pan, fine tune
     /// and back, the edit stays closed.
     #[test]
     fn up_down_with_the_edit_closed() {
@@ -13417,7 +13365,7 @@ Enter = "browser.hold"
         }
         assert_eq!(
             seen,
-            [Param::Pitch, Param::Group, Param::Attack, Param::Group]
+            [Param::Pitch, Param::Pan, Param::FineTune, Param::Pan]
         );
         assert!(!app.edit);
     }
@@ -13447,7 +13395,7 @@ Enter = "browser.hold"
         while app.pads.param != super::pads::Param::Group {
             app.apply(Action::ParamNext);
         }
-        assert_eq!(app.pads.page().0, "TONE");
+        assert_eq!(app.pads.page().0, "HIT");
     }
 
     fn tap_up(app: &mut super::App) {
@@ -13956,10 +13904,7 @@ Enter = "browser.hold"
             (six, eight),
             "the neighbours stay"
         );
-        assert_eq!(
-            flash(&app),
-            "pad E no longer follows the cuts; Ctrl+Z links it back"
-        );
+        assert_eq!(flash(&app), "pad E no longer follows the cuts · Ctrl+Z");
     }
 
     /// 27 pad-playback: "Undo links it back".
@@ -14164,7 +14109,7 @@ Enter = "browser.hold"
         assert_eq!(c.slices().len(), 1, "no cuts");
         assert_eq!(
             flash(&app),
-            "a new chop of this file; the older one keeps its pads, Ctrl+Z goes back to it"
+            "new chop · the old one keeps its pads · Ctrl+Z"
         );
         for (i, a) in (16..24).enumerate() {
             assert_eq!(
@@ -14442,8 +14387,8 @@ Enter = "browser.hold"
             "the old slice 6, now 7, stays on its pad"
         );
         assert_eq!(
-            super::hint_for(&app),
-            Some("○ slices lie on no pad: P, J L and a pad hit place them.")
+            super::hint_for(&app).as_deref(),
+            Some("P to pads · J L slice · pad place")
         );
     }
 
@@ -15123,7 +15068,7 @@ Enter = "browser.hold"
             before,
             "Shift+H is deaf while assigning"
         );
-        assert_eq!(flash(&app), "assigning: Enter applies, Esc leaves");
+        assert_eq!(flash(&app), "placing: Esc place off");
     }
 
     /// 83a midi-learn "Cleanup does not reset X Session controls" and "Cleanup learned
@@ -15705,9 +15650,7 @@ Enter = "browser.hold"
             cuts,
             "the cuts did not move"
         );
-        assert!(
-            last_notice(&app).is_none() || flash(&app) != "assigning: Enter applies, Esc leaves"
-        );
+        assert!(last_notice(&app).is_none() || flash(&app) != "placing: Esc place off");
     }
 
     /// 35 chopping "A region over a laid-out break": the region start at slice 8 leaves
@@ -15737,7 +15680,7 @@ Enter = "browser.hold"
             "its slice is the first of the region"
         );
         assert_eq!(app.pads.region[11], before[7]);
-        assert_eq!(flash(&app), "7 pads changed; Ctrl+Z returns");
+        assert_eq!(flash(&app), "7 pads changed · Ctrl+Z");
         app.apply(Action::Undo);
         assert_eq!(
             flash(&app),
@@ -15779,24 +15722,22 @@ Enter = "browser.hold"
         app.screen = Screen::Chop;
         app.chop = Some(chop_with_parts(0));
         assert!(
-            super::hint_for(&app).unwrap().starts_with("Start with Y"),
+            super::hint_for(&app).unwrap().starts_with("Y equal parts"),
             "no cuts yet"
         );
         let mut app = chop_open();
         assert!(
-            super::hint_for(&app)
-                .unwrap()
-                .starts_with("P lays the slices"),
+            super::hint_for(&app).unwrap().starts_with("P to pads"),
             "cut, not laid"
         );
         app.apply(Action::ChopCommit);
         app.apply(Action::ChopCommit); // laid in order from pad 1
         app.screen = Screen::Chop;
         let hint = super::hint_for(&app).unwrap();
-        assert!(hint.contains("move a bound"), "{hint}");
+        assert!(hint.contains("move bound"), "{hint}");
         app.apply(Action::ChopEdit);
         assert_eq!(
-            super::hint_for(&app),
+            super::hint_for(&app).as_deref(),
             None,
             "the edit line speaks for itself"
         );
@@ -15810,7 +15751,7 @@ Enter = "browser.hold"
         assert!(app.pads.file[app.pads.selected_abs()].is_none());
         app.apply(Action::ScreenChop);
         assert_eq!(app.screen, Screen::Pads, "the screen does not change");
-        assert!(flash(&app).starts_with("pad is empty"), "{}", flash(&app));
+        assert!(flash(&app).contains("pad is empty"), "{}", flash(&app));
     }
 
     /// chopping "Hear the plan": a hit in the assign mode plays the slice planned there.
@@ -15838,8 +15779,8 @@ Enter = "browser.hold"
         );
     }
 
-    /// 04e chopping "All placed": with every slice planned, a hit plans nothing new and
-    /// plays what is planned for that pad, if anything.
+    /// chopping "All placed": with every slice on a pad, a hit puts the selected slice on one
+    /// more pad and plays it (222).
     #[test]
     fn all_placed() {
         let mut app = chop_open();
@@ -15852,16 +15793,13 @@ Enter = "browser.hold"
         assert_eq!(before.len(), 8);
         app.sent.clear();
         hit(&mut app, 9);
-        assert_eq!(targets(&app), before, "nothing planned on pad 10");
-        assert_eq!(flash(&app), "all 8 slices placed: Enter applies");
+        assert_eq!(targets(&app).len(), 9, "slice 8 also lies on pad 10");
         assert_eq!(
             last_played(&app),
-            None,
-            "nothing is planned for pad 10: silence"
+            Some(app.chop.as_ref().unwrap().slices()[7])
         );
         hit(&mut app, 2);
-        let slice3 = app.chop.as_ref().unwrap().slices()[2];
-        assert_eq!(last_played(&app), Some(slice3), "pad 3 plays its slice");
+        assert_eq!(app.pads.slice[2], Some(8), "the selection stays on slice 8");
     }
 
     /// 04e chopping "Undo a tap": the last tap is undone and its slice selected again.
@@ -15915,15 +15853,15 @@ Enter = "browser.hold"
         assert_eq!(v.pads.selected, 5, "pad W is the selected cell");
     }
 
-    /// chopping "Plain overwrite question": slice 3 planned on pad 3 of bank 1 that holds
+    /// chopping "Plain overwrite question": in order from pad 1, slice 3 on pad 3 that holds
     /// "kick" asks "bank 1, pad 3: kick → slice 3".
     #[test]
     fn plain_overwrite_question() {
         let mut app = chop_open();
         app.pads.file[2] = Some("kick.wav".into());
         app.apply(Action::ChopAssign);
-        app.chop.as_mut().unwrap().select_slice(2);
-        hit(&mut app, 2);
+        app.apply(Action::ChopAssignOrder);
+        hit(&mut app, 0);
         app.apply(Action::ChopCommit);
         let Some(super::Ask::Plan { lines }) = &app.ask else {
             panic!("a question");
@@ -16023,7 +15961,7 @@ Enter = "browser.hold"
         );
         assert_eq!(app.pads.source(4), Source::Slice(1), "Q stays linked");
         assert_eq!(panel_line(&mut app, 4), "break.wav · slice 1");
-        assert_eq!(flash(&app), "pad 1-Q is shorter now; Ctrl+Z returns");
+        assert_eq!(flash(&app), "pad 1-Q is shorter · Ctrl+Z");
         assert_eq!(
             app.pads.source(5),
             Source::Slice(3),
@@ -16424,8 +16362,8 @@ Enter = "browser.hold"
         app.pads.file[4] = Some("kick.wav".into());
         app.pads.file[7] = Some("snare.wav".into());
         app.apply(Action::ChopAssign);
-        hit(&mut app, 4); // slice 1 over "kick"
-        hit(&mut app, 5); // slice 2 on an empty pad
+        app.apply(Action::ChopAssignOrder);
+        hit(&mut app, 4); // in order: slice 1 over "kick", slice 4 over "snare"
         let c = app.chop.as_ref().unwrap();
         let v = super::chop_view(c, app.plan.as_ref(), None, 48_000, &app.pads);
         let p = &v.pads.pads;
@@ -16439,10 +16377,10 @@ Enter = "browser.hold"
             ("—", Some("→ 2"))
         );
         assert!(!p[5].in_hand);
-        assert_eq!((p[7].name.as_str(), p[7].note.as_deref()), ("snare", None));
-        assert!(!p[7].in_hand, "not planned: not replaced");
+        assert_eq!(p[7].note.as_deref(), Some("→ 4"), "snare");
+        assert!(p[7].in_hand, "snare would be replaced");
         assert_eq!(p[0].name, "—");
-        assert_eq!(v.side[0], "2 slices → bank 1 · replaces 1 · 6 left out");
+        assert_eq!(v.side[0], "8 slices → bank 1 · replaces 2");
     }
 
     /// Scenario "Start the chain on another pad" (chopping): in order, nothing is planned
@@ -16497,7 +16435,7 @@ Enter = "browser.hold"
             (41..48).all(|a| app.pads.file[a].is_none()),
             "10–16 untouched"
         );
-        assert!(flash(&app).starts_with("slices placed on bank 3: "));
+        assert!(flash(&app).contains("slices placed on bank 3: "));
     }
 
     /// Scenario "More slices than pads to the end of the bank" (chopping): 9 slices from
@@ -16514,18 +16452,18 @@ Enter = "browser.hold"
             assert_eq!(app.pads.region[12 + i], *slice);
         }
         assert!(app.pads.file[21].is_none() && app.pads.file[11].is_none());
-        assert!(flash(&app).starts_with("slices placed on banks 1–2: "));
+        assert!(flash(&app).contains("slices placed on banks 1–2: "));
     }
 
-    /// Slices 1 and 2 planned on pads Q and W of bank 2, which hold "kick" and "amen 3".
+    /// In order from pad Q of bank 2, where pads Q and W hold "kick" and "amen 3".
     fn plan_over_kick_and_amen() -> super::App {
         let mut app = chop_open();
         app.pads.file[20] = Some("kick.wav".into());
         app.pads.file[21] = Some("amen 3.wav".into());
         app.apply(Action::ChopAssign);
+        app.apply(Action::ChopAssignOrder);
         app.pads.bank = 1;
         hit(&mut app, 4);
-        hit(&mut app, 5);
         app
     }
 
@@ -16678,7 +16616,7 @@ Enter = "browser.hold"
     }
 
     /// Scenario "Tap pads in turn" (chopping): 4 slices, P and hits on Q 1 W E place
-    /// slices 1–4 there in turn; the status says all 4 are placed and Enter applies.
+    /// slices 1–4 there at once; the status says all 4 are on pads (222).
     #[test]
     fn tap_pads_in_turn() {
         use ratatui::crossterm::event::{KeyCode, KeyModifiers as M};
@@ -16693,7 +16631,8 @@ Enter = "browser.hold"
         let mut t = app.plan.as_ref().unwrap().targets(4);
         t.sort();
         assert_eq!(t, [(0, 4), (1, 0), (2, 5), (3, 6)]);
-        assert_eq!(flash(&app), "all 4 slices placed: Enter applies");
+        assert_eq!(app.pads.slice[4], Some(1), "on the pad at once");
+        assert_eq!(flash(&app), "all 4 slices on pads · Ctrl+Z");
     }
 
     /// Scenario "Put a file on a taken pad" (chopping): a hit with a file in hand on a pad
@@ -17653,7 +17592,7 @@ Enter = "browser.hold"
         assert!(panel_now(&mut app).slot.is_none());
         recorded_workflow_key(&mut app, K::Enter, M::NONE);
         recorded_workflow_key(&mut app, K::Tab, M::NONE);
-        assert_eq!(app.pads.page().0, "SOUND");
+        assert_eq!(app.pads.page().0, "HIT");
         recorded_workflow_key(&mut app, K::Tab, M::NONE);
         assert_eq!(app.pads.page().0, "TONE");
         recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
@@ -17678,7 +17617,7 @@ Enter = "browser.hold"
         recorded_workflow_key(&mut app, K::Char('p'), M::NONE);
         recorded_workflow_hit(&mut app, 'e');
         recorded_workflow_hit(&mut app, 'r');
-        assert!(app.pads.file[6].is_none());
+        assert!(app.pads.file[6].is_some(), "by hand places at once");
         recorded_workflow_key(&mut app, K::Enter, M::NONE);
         assert!(app.plan.is_none());
         for (abs, region) in [(6, slices[0]), (7, slices[1])] {
@@ -17773,8 +17712,9 @@ Enter = "browser.hold"
         assert_eq!(panel_now(&mut app).scope, "2 marked");
         assert_eq!(app.pads.selected_abs(), 5);
         recorded_workflow_key(&mut app, K::Enter, M::NONE);
-        recorded_workflow_key(&mut app, K::Char('k'), M::NONE);
-        recorded_workflow_key(&mut app, K::Char('k'), M::NONE);
+        while app.pads.param != super::pads::Param::Group {
+            recorded_workflow_key(&mut app, K::Char('k'), M::NONE);
+        }
         recorded_workflow_key(&mut app, K::Char('l'), M::NONE);
         assert_eq!(app.pads.group[4..7], [1, 1, 0]);
         recorded_workflow_key(&mut app, K::Char('z'), M::CONTROL);
@@ -17782,8 +17722,6 @@ Enter = "browser.hold"
         assert_eq!(flash(&app), "undo: mute group on 2 pads");
         page_knob(&mut app, 2, 0.25);
         assert_eq!(app.pads.group[4..7], [2, 2, 0]);
-        recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
-        assert_eq!(app.pads.page().0, "SOUND");
         recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
         assert_eq!(app.pads.page().0, "FX");
         page_knob(&mut app, 0, 0.4);

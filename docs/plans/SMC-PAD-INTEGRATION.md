@@ -59,7 +59,7 @@ The knob strip and one-row help name the list that the buttons move.
 | Screen or mode | LEFT and RIGHT | Bank 1 knob 1 |
 |---|---|---|
 | Pads | Pad banks | Neighboring pad without sound |
-| Pad edit | TONE, ENV, FILTER, SOURCE, FX and SOUND pages | Neighboring pad without sound |
+| Pad edit | TONE, ENV, FILTER, SOURCE, FX and HIT pages | Neighboring pad without sound |
 | Pattern | Previous and next bar page | Step in the selected row |
 | Chop and Chop edit | Pad banks | Cursor and the slice under it |
 | Files | Parent folder and enter the selected folder | File or folder in the list |
@@ -147,12 +147,13 @@ to bottom. Give Pattern, FX and Chop their own value pages.
 Remove the global roles for project scroll, tempo and bank selection from knobs 1,
 7 and 8. Use knob 1 for project scroll only in the picker.
 
-Pattern knob 4 sets tempo. Change 216 removes the Tap cell. Alt+B keeps keyboard Tap Tempo.
+Pattern knob 4 sets tempo. Change 223 adds the Pattern `tap tempo` cell (P14). Alt+B keeps keyboard Tap Tempo.
 The bare B key stays a playing pad (176).
 Files, Chop and Settings have no tempo knob.
 While ptsr Note Repeat is on, bank 1 knobs 1–4 use RATE, SWING, TEMPO and LATCH.
 These roles follow the printed labels. Keep this override tied to change 100.
-Change 126 leaves bank 2 with only master.
+Change 221 makes bank 2 knobs 1–7 repeat bank 1, so the KNOB BANK lamp does not change a knob.
+On Files (223), knob 2 jumps to the next first letter, knob 3 selects the target pad and knob 4 its bank.
 
 #### Pairs and page examples
 
@@ -176,8 +177,8 @@ the left knob column follows that column from top to bottom.
 
 #### Bank 2 (CC 38–45)
 
-Change 126 removed these pad roles. Only knob 8 (master) stays. The table
-records the layout of change 124.
+Change 126 removed these pad roles. Change 221 then made knobs 1–7 repeat bank 1.
+Knob 8 stays master. The table records the old layout of change 124.
 
 | Physical row | Left knob | Right knob |
 |---|---|---|

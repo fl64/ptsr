@@ -227,6 +227,38 @@ pub(super) fn pad_line(p: &Pads, mut spans: Vec<Span<'static>>, with_bank: bool)
     Line::from(spans)
 }
 
+/// The mark column of a selected row: `▸` in cyan bold, a space on the others (224).
+pub(super) fn mark(selected: bool) -> Span<'static> {
+    Span::styled(
+        if selected { "▸" } else { " " },
+        Style::new().fg(CYAN).bold(),
+    )
+}
+
+/// A list row whose first cell is the mark column. The selected row gets `chosen`.
+pub(super) fn list_line(
+    text: String,
+    selected: bool,
+    plain: Style,
+    chosen: Style,
+) -> Line<'static> {
+    if !selected {
+        return Line::from(Span::styled(text, plain));
+    }
+    let rest: String = text.chars().skip(1).collect();
+    Line::from(vec![mark(true), Span::styled(rest, chosen)])
+}
+
+/// The start of every screen title: the inverse name badge, 14 cells wide, then the
+/// 10-cell state slot. An idle slot is blank, so the badges after it keep their column.
+pub(super) fn screen_head(name: &str, slot: Option<(&str, Style)>) -> Vec<Span<'static>> {
+    let (text, style) = slot.unwrap_or(("", Style::new().fg(DIM).bg(BG)));
+    vec![
+        Span::styled(format!(" {name:<12} "), Style::new().fg(BG).bg(TEXT)),
+        Span::styled(format!("{text:<10}"), style),
+    ]
+}
+
 /// Keep fixed slots first. Compact labels before dropping lower-priority badges.
 pub(super) fn title<'a>(
     mut fixed: Vec<Span<'a>>,

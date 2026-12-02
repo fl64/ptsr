@@ -13,7 +13,7 @@ impl App {
         match (&self.project_picker, modifier) {
             _ if self.hide_keyboard_help() => Vec::new(),
             (Some(picker), _) => crate::picker_help(picker.naming.is_some()),
-            (None, _) if self.performance_active() => crate::as_combos(groups),
+            (None, _) if self.performance_rolls() => crate::as_combos(groups),
             (None, Some(modifier)) => {
                 crate::modifier_groups(keymap, self.screen, modifier, self.ui.hide_pads)
             }
@@ -76,7 +76,7 @@ impl App {
             .iter()
             .flat_map(|&action| self.help_bindings(keymap, action))
             .collect::<Vec<_>>()
-            .join("/");
+            .join(" ");
         vec![tui::HelpGroup {
             name: "ROLL",
             items: vec![
@@ -98,5 +98,5 @@ fn method_keys(app: &App, keymap: &input::Keymap) -> String {
             .cloned()
             .unwrap_or_default()
     };
-    format!("{}/{}", pick(false, "←"), pick(true, "→"))
+    format!("{} {}", pick(false, "←"), pick(true, "→"))
 }

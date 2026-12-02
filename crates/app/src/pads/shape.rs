@@ -48,8 +48,9 @@ impl Pads {
         }
     }
 
+    /// The cents have their own `fine` row on TONE (226), so pitch names only semitones.
     pub(crate) fn pitch_text(&self, pad: usize) -> String {
-        format!("{:+} st {:+} ct", self.pitch[pad], self.shape[pad].cents)
+        format!("{:+} st", self.pitch[pad])
     }
 
     fn shape_value(&self, pad: usize, param: Param) -> i32 {

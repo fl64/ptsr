@@ -24,7 +24,7 @@ fn close_help_before_canceling_placement() {
     assert_eq!(drive.app.plan, plan);
     assert_eq!(
         drive.app.panel_snapshot().unwrap().labels[12].as_deref(),
-        Some("cancel")
+        Some("place off")
     );
     cell(&mut drive, panel_note(13));
     assert!(drive.app.plan.is_none());
@@ -38,8 +38,9 @@ fn peak_adjustment_follows_the_selected_pad() {
         let mut drive = hold_drive();
         drive.prepare_chop(sound(), 2);
         drive.link_chop_pad(0, 0);
-        drive.link_chop_pad(1, 0);
-        drive.link_chop_pad(2, 1);
+        drive.link_chop_pad(1, 1);
+        // a pad of another file keeps its gain (227)
+        drive.load_pad(2, sound(), "other");
         drive.app.chop.as_mut().unwrap().select_slice(1);
         drive.app.goto(Screen::Pads);
         drive.app.pads.selected = 0;
@@ -288,30 +289,27 @@ fn a_question_keeps_priority_over_the_panel_and_help() {
     }
 }
 
-/// Scenario "Apply waits for a manual target" (command-panel).
+/// By hand has no apply: P4 is empty and does nothing, and a hit places at once (222).
 #[test]
-fn apply_waits_for_a_manual_target() {
+fn by_hand_has_no_apply() {
     let mut drive = hold_drive();
     drive.prepare_chop(sound(), 2);
     hold(&mut drive, true);
     manual_plan(&mut drive);
-    let plan = drive.app.plan.clone();
-    assert!(drive.app.panel_snapshot().unwrap().dim[15]);
+    assert_eq!(drive.app.panel_snapshot().unwrap().labels[15], None);
+    let pads = drive.seen().pads;
     cell(&mut drive, panel_note(16));
-    assert_eq!(drive.app.plan, plan);
-    assert_eq!(drive.last_notice().text, "hit a pad first");
+    assert!(drive.app.by_hand());
+    assert_eq!(drive.seen().pads, pads, "P4 changes no pad");
     hold(&mut drive, false);
     drive.bytes(SMC, &[0x99, 36, 100]);
     drive.bytes(SMC, &[0x89, 36, 0]);
     drive.frame();
-    hold(&mut drive, true);
-    assert!(!drive.app.panel_snapshot().unwrap().dim[15]);
-    assert_eq!(
-        drive.app.panel_snapshot().unwrap().pad_rows.unwrap().cells[12].corner,
-        Some(tui::PadCorner::Slice(1))
+    assert_eq!(drive.app.pads.link.iter().flatten().count(), 1);
+    assert!(
+        drive.app.by_hand(),
+        "the placement stays open for the next slice"
     );
-    cell(&mut drive, panel_note(16));
-    assert!(drive.app.plan.is_none());
 }
 
 /// Scenario "Placement shows a saved binding's action" (command-panel).
@@ -393,6 +391,8 @@ fn cut_here_uses_the_stationary_cursor_while_preview_plays() {
 fn cut_here_availability_uses_the_stationary_cursor() {
     let mut drive = hold_drive();
     drive.prepare_chop(sound(), 1);
+    // play from the cursor, not from the slice start
+    drive.app.chop.as_mut().unwrap().play = chop::PlayMode::ToEnd;
     drive.app.chop.as_mut().unwrap().set_cursor(12_000);
     drive.tap(KeyCode::Char(' '), M::NONE);
     drive.render_blocks(48);
@@ -430,10 +430,11 @@ fn placement_opens_screens_without_losing_targets() {
         assert!(drive.app.panel.target_menu.is_none());
         let panel = drive.app.panel_snapshot().unwrap();
         assert!(panel.target);
-        assert_eq!(panel.labels[12].as_deref(), Some("cancel"));
+        assert_eq!(panel.labels[12].as_deref(), Some("place off"));
         cell(&mut drive, panel_note(13));
         assert!(drive.app.plan.is_none());
-        assert!(drive.app.pads.link.iter().all(Option::is_none));
+        // the hit by hand put slice 1 on its pad at once, and it stays (222)
+        assert_eq!(drive.app.pads.link.iter().flatten().count(), 1);
     }
 }
 
@@ -454,7 +455,11 @@ fn help_closes_before_the_placement_menu() {
     assert_eq!(drive.app.plan, plan);
     cell(&mut drive, panel_note(13));
     assert!(drive.app.plan.is_none());
-    assert!(drive.app.pads.link.iter().all(Option::is_none));
+    assert_eq!(
+        drive.app.pads.link.iter().flatten().count(),
+        1,
+        "the hit stays"
+    );
 }
 
 /// Scenario "A saved Back binding closes the placement menu" (command-panel).

@@ -5,17 +5,18 @@ use std::time::Instant;
 
 const DEVICE: &str = "SMC-PAD";
 
-// Known shipped roles of each changed slot: the first complete map, then change 124.
+// Known shipped roles of each changed slot: the first complete map, then change 124, then 126.
 // None means the slot had no saved role.
-// Roles that a later change added (FX return, 111) show as an empty slot (179).
-const ADDED: &[(Group, u8)] = &[(Group::Fx, 34)];
+// Roles that a later change added (FX return, 111; row 4 on knob 6 since 221) show as an
+// empty slot (179).
+const ADDED: &[(Group, u8)] = &[(Group::Fx, 35)];
 
 const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Global, 30, &[Some("projects.scroll")]),
-    (Group::Global, 35, &[Some("edit.page")]),
+    (Group::Global, 35, &[Some("edit.page"), None]),
     (Group::Global, 36, &[Some("transport.tempo")]),
     (Group::Global, 37, &[Some("bank")]),
-    (Group::Global, 38, &[Some("pad.volume")]),
+    (Group::Global, 38, &[Some("pad.volume"), None]),
     (Group::Global, 39, &[None, Some("pad.cutoff")]),
     (Group::Global, 40, &[Some("pad.pitch")]),
     (Group::Global, 41, &[Some("pad.cutoff"), Some("pad.decay")]),
@@ -24,9 +25,9 @@ const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Pads, 25, &[Some("pad.select_left")]),
     (Group::Pads, 26, &[Some("pad.select_right")]),
     (Group::Pads, 30, &[Some("bank")]),
-    (Group::Pads, 31, &[Some("pad.volume")]),
+    (Group::Pads, 31, &[Some("pad.volume"), Some("smc.page_2")]),
     (Group::Pads, 32, &[Some("pad.pitch")]),
-    (Group::Pads, 33, &[Some("pad.cutoff")]),
+    (Group::Pads, 33, &[Some("pad.cutoff"), Some("smc.page_4")]),
     (Group::Pads, 34, &[Some("pad.decay")]),
     (Group::Pads, 35, &[None]),
     (Group::Pads, 36, &[None]),
@@ -53,13 +54,45 @@ const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Pattern, 36, &[None]),
     (Group::Fx, 25, &[None]),
     (Group::Fx, 26, &[None]),
-    (Group::Fx, 31, &[None]),
-    (Group::Fx, 32, &[None]),
-    (Group::Fx, 33, &[None]),
-    (Group::Fx, 34, &[None]),
-    (Group::Fx, 35, &[Some("edit.page")]),
+    (Group::Fx, 31, &[None, Some("edit.param_1")]),
+    (Group::Fx, 32, &[None, Some("edit.param_2")]),
+    (Group::Fx, 33, &[None, Some("edit.param_3")]),
+    (Group::Fx, 34, &[None, Some("edit.param_4")]),
+    (Group::Fx, 35, &[Some("edit.page"), None]),
+    (Group::Fx, 36, &[None]),
     (Group::Settings, 25, &[Some("settings.row_prev")]),
     (Group::Settings, 26, &[Some("settings.row_next")]),
+    (Group::Settings, 32, &[None]),
+    // 221: bank 2 knobs 1 to 7 repeat bank 1, which had no roles there before.
+    (Group::Pads, 39, &[None]),
+    (Group::Pads, 40, &[None]),
+    (Group::Pads, 41, &[None]),
+    (Group::Pads, 42, &[None]),
+    (Group::Pads, 43, &[None]),
+    (Group::Pads, 44, &[None]),
+    (Group::Files, 38, &[None]),
+    // 223: the letter, the target pad and its bank on Files.
+    (Group::Files, 31, &[None]),
+    (Group::Files, 32, &[None]),
+    (Group::Files, 33, &[None]),
+    (Group::Files, 39, &[None]),
+    (Group::Files, 40, &[None]),
+    (Group::Files, 41, &[None]),
+    (Group::Chop, 38, &[None]),
+    (Group::Chop, 39, &[None]),
+    (Group::Chop, 40, &[None]),
+    (Group::Chop, 41, &[None]),
+    (Group::Chop, 42, &[None]),
+    (Group::Chop, 43, &[None]),
+    (Group::Chop, 44, &[None]),
+    (Group::Fx, 39, &[None]),
+    (Group::Fx, 40, &[None]),
+    (Group::Fx, 42, &[None]),
+    (Group::Fx, 43, &[None]),
+    (Group::Fx, 44, &[None]),
+    (Group::Settings, 38, &[None]),
+    (Group::Settings, 39, &[None]),
+    (Group::Settings, 40, &[None]),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -182,9 +215,7 @@ impl App {
             self.post_notice(
                 Level::Info,
                 (
-                    format!(
-                        "SMC-PAD: {count} new knob role{s}. Review them in F12 MIDI · SMC-PAD layout review."
-                    ),
+                    format!("SMC-PAD: {count} new knob role{s} · F12 MIDI · layout review"),
                     Instant::now(),
                 ),
             );

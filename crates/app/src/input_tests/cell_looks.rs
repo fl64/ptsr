@@ -388,7 +388,7 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
         };
         assert_eq!(presses, [(0, velocity)], "keyboard {keyboard}");
         let notice = drive.last_notice();
-        assert!(notice.text.contains("step 17: added one hit"), "{notice:?}");
+        assert!(notice.text.contains("step 17: hit added"), "{notice:?}");
         assert!(notice.text.contains("Kick"), "{notice:?}");
         assert_eq!(drive.app.pads.pattern.as_ref().unwrap().hits[0][0], 3840);
 
@@ -464,13 +464,13 @@ fn play_range_shows_its_state() {
     let mut drive = reach_drive_from(hold_drive(), ChopEdit, tone());
     hold(&mut drive, true);
     let range = at(ChopEdit, "play range");
-    assert_eq!(looks(&drive).states[range].as_deref(), Some("to end"));
+    assert_eq!(looks(&drive).states[range].as_deref(), Some("slice"));
     labelled_press(&mut drive, ChopEdit, "play range");
-    assert_eq!(looks(&drive).states[range].as_deref(), Some("to cut"));
+    assert_eq!(looks(&drive).states[range].as_deref(), Some("to end"));
     hold(&mut drive, false);
     drive.tap(KeyCode::Char('o'), M::NONE);
     hold(&mut drive, true);
-    assert_eq!(looks(&drive).states[range].as_deref(), Some("slice"));
+    assert_eq!(looks(&drive).states[range].as_deref(), Some("to cut"));
 }
 
 /// Scenario "Loop play shows its state at 80×26" (command-panel): the state of each state

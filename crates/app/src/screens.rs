@@ -2,6 +2,7 @@
 
 mod performance;
 
+use super::input_tests::controller_reach::smc_frames::Kind;
 use super::*;
 use ratatui::{
     Terminal, TerminalOptions, Viewport, backend::CrosstermBackend, buffer::Buffer, layout::Rect,
@@ -22,7 +23,7 @@ enum Mode {
     Filter,
     Source,
     Sends,
-    SoundEdit,
+    HitEdit,
     Bounds,
     Fx2,
     Mark,
@@ -142,6 +143,32 @@ enum Mode {
     RepeatPanel,
     RepeatPattern,
     RepeatFallback,
+    SmcPadEditOn,
+    SmcPadEditOff,
+    SmcFileInHandOn,
+    SmcFileInHandOff,
+    SmcCopyOn,
+    SmcCopyOff,
+    SmcSwapOn,
+    SmcSwapOff,
+    SmcMarkOn,
+    SmcMarkOff,
+    SmcRecordingOn,
+    SmcRecordingOff,
+    SmcProjectOn,
+    SmcProjectOff,
+    SmcLearnOn,
+    SmcLearnOff,
+    SmcPatternRecordOn,
+    SmcPatternRecordOff,
+    SmcCountInOn,
+    SmcCountInOff,
+    SmcEraseOn,
+    SmcEraseOff,
+    SmcFinishingOn,
+    SmcFinishingOff,
+    SmcStepEditOn,
+    SmcStepEditOff,
 }
 
 impl Mode {
@@ -156,7 +183,7 @@ impl Mode {
         Self::Filter,
         Self::Source,
         Self::Sends,
-        Self::SoundEdit,
+        Self::HitEdit,
         Self::Bounds,
         Self::Fx2,
         Self::Mark,
@@ -276,6 +303,32 @@ impl Mode {
         Self::RepeatPanel,
         Self::RepeatPattern,
         Self::RepeatFallback,
+        Self::SmcPadEditOn,
+        Self::SmcPadEditOff,
+        Self::SmcFileInHandOn,
+        Self::SmcFileInHandOff,
+        Self::SmcCopyOn,
+        Self::SmcCopyOff,
+        Self::SmcSwapOn,
+        Self::SmcSwapOff,
+        Self::SmcMarkOn,
+        Self::SmcMarkOff,
+        Self::SmcRecordingOn,
+        Self::SmcRecordingOff,
+        Self::SmcProjectOn,
+        Self::SmcProjectOff,
+        Self::SmcLearnOn,
+        Self::SmcLearnOff,
+        Self::SmcPatternRecordOn,
+        Self::SmcPatternRecordOff,
+        Self::SmcCountInOn,
+        Self::SmcCountInOff,
+        Self::SmcEraseOn,
+        Self::SmcEraseOff,
+        Self::SmcFinishingOn,
+        Self::SmcFinishingOff,
+        Self::SmcStepEditOn,
+        Self::SmcStepEditOff,
     ];
 
     fn name(self) -> &'static str {
@@ -285,6 +338,32 @@ impl Mode {
             Self::RepeatPanel => "repeat-panel",
             Self::RepeatPattern => "repeat-pattern",
             Self::RepeatFallback => "repeat-fallback",
+            Self::SmcPadEditOn => "smc-edit-on",
+            Self::SmcPadEditOff => "smc-edit-off",
+            Self::SmcFileInHandOn => "smc-file-on",
+            Self::SmcFileInHandOff => "smc-file-off",
+            Self::SmcCopyOn => "smc-copy-on",
+            Self::SmcCopyOff => "smc-copy-off",
+            Self::SmcSwapOn => "smc-swap-on",
+            Self::SmcSwapOff => "smc-swap-off",
+            Self::SmcMarkOn => "smc-mark-on",
+            Self::SmcMarkOff => "smc-mark-off",
+            Self::SmcRecordingOn => "smc-recording-on",
+            Self::SmcRecordingOff => "smc-recording-off",
+            Self::SmcProjectOn => "smc-project-on",
+            Self::SmcProjectOff => "smc-project-off",
+            Self::SmcLearnOn => "smc-learn-on",
+            Self::SmcLearnOff => "smc-learn-off",
+            Self::SmcPatternRecordOn => "smc-pattern-record-on",
+            Self::SmcPatternRecordOff => "smc-pattern-record-off",
+            Self::SmcCountInOn => "smc-count-in-on",
+            Self::SmcCountInOff => "smc-count-in-off",
+            Self::SmcEraseOn => "smc-erase-on",
+            Self::SmcEraseOff => "smc-erase-off",
+            Self::SmcFinishingOn => "smc-finishing-on",
+            Self::SmcFinishingOff => "smc-finishing-off",
+            Self::SmcStepEditOn => "smc-step-edit-on",
+            Self::SmcStepEditOff => "smc-step-edit-off",
             Self::Normal => "normal",
             Self::FilesLegacy => "legacy-help",
             Self::QuietEmpty => "quiet-empty",
@@ -295,7 +374,7 @@ impl Mode {
             Self::Filter => "edit-filter",
             Self::Source => "edit-source",
             Self::Sends => "edit-fx",
-            Self::SoundEdit => "edit-sound",
+            Self::HitEdit => "edit-hit",
             Self::Bounds => "edit-bounds",
             Self::Fx2 => "fx-2",
             Self::Mark => "mark",
@@ -413,6 +492,39 @@ impl Mode {
         }
     }
 
+    /// The raw SMC-PAD route of this mode and whether the preset-3 panel is latched (219).
+    fn smc(self) -> Option<(Kind, bool)> {
+        Some(match self {
+            Self::SmcPadEditOn => (Kind::PadEdit, true),
+            Self::SmcPadEditOff => (Kind::PadEdit, false),
+            Self::SmcFileInHandOn => (Kind::FileInHand, true),
+            Self::SmcFileInHandOff => (Kind::FileInHand, false),
+            Self::SmcCopyOn => (Kind::Copy, true),
+            Self::SmcCopyOff => (Kind::Copy, false),
+            Self::SmcSwapOn => (Kind::Swap, true),
+            Self::SmcSwapOff => (Kind::Swap, false),
+            Self::SmcMarkOn => (Kind::Mark, true),
+            Self::SmcMarkOff => (Kind::Mark, false),
+            Self::SmcRecordingOn => (Kind::Recording, true),
+            Self::SmcRecordingOff => (Kind::Recording, false),
+            Self::SmcProjectOn => (Kind::Project, true),
+            Self::SmcProjectOff => (Kind::Project, false),
+            Self::SmcLearnOn => (Kind::Learn, true),
+            Self::SmcLearnOff => (Kind::Learn, false),
+            Self::SmcPatternRecordOn => (Kind::PatternRecord, true),
+            Self::SmcPatternRecordOff => (Kind::PatternRecord, false),
+            Self::SmcCountInOn => (Kind::CountIn, true),
+            Self::SmcCountInOff => (Kind::CountIn, false),
+            Self::SmcEraseOn => (Kind::Erase, true),
+            Self::SmcEraseOff => (Kind::Erase, false),
+            Self::SmcFinishingOn => (Kind::Finishing, true),
+            Self::SmcFinishingOff => (Kind::Finishing, false),
+            Self::SmcStepEditOn => (Kind::StepEdit, true),
+            Self::SmcStepEditOff => (Kind::StepEdit, false),
+            _ => return None,
+        })
+    }
+
     fn applies(self, screen: Screen) -> bool {
         match self {
             Self::RepeatGrid
@@ -464,7 +576,7 @@ impl Mode {
             | Self::Filter
             | Self::Source
             | Self::Sends
-            | Self::SoundEdit
+            | Self::HitEdit
             | Self::PitchGateOff
             | Self::PitchGateA1
             | Self::PitchGateSource
@@ -491,6 +603,31 @@ impl Mode {
             | Self::Loop
             | Self::AsPad
             | Self::QuestionPlan => screen == Screen::Chop,
+            Self::SmcPadEditOn
+            | Self::SmcPadEditOff
+            | Self::SmcCopyOn
+            | Self::SmcCopyOff
+            | Self::SmcSwapOn
+            | Self::SmcSwapOff
+            | Self::SmcMarkOn
+            | Self::SmcMarkOff
+            | Self::SmcRecordingOn
+            | Self::SmcRecordingOff
+            | Self::SmcProjectOn
+            | Self::SmcProjectOff
+            | Self::SmcLearnOn
+            | Self::SmcLearnOff
+            | Self::SmcPatternRecordOn
+            | Self::SmcPatternRecordOff
+            | Self::SmcCountInOn
+            | Self::SmcCountInOff
+            | Self::SmcEraseOn
+            | Self::SmcEraseOff
+            | Self::SmcFinishingOn
+            | Self::SmcFinishingOff
+            | Self::SmcStepEditOn
+            | Self::SmcStepEditOff => screen == Screen::Pads,
+            Self::SmcFileInHandOn | Self::SmcFileInHandOff => screen == Screen::Files,
             Self::Fx2 => screen == Screen::Fx,
             Self::FilesLegacy => screen == Screen::Files,
             Self::Learn => screen.rules().screen_learn,
@@ -664,6 +801,30 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pitch-gate-a1",
                         "pitch-gate-source",
                         "pitch-gate-pitch",
+                        "smc-edit-on",
+                        "smc-edit-off",
+                        "smc-copy-on",
+                        "smc-copy-off",
+                        "smc-swap-on",
+                        "smc-swap-off",
+                        "smc-mark-on",
+                        "smc-mark-off",
+                        "smc-recording-on",
+                        "smc-recording-off",
+                        "smc-project-on",
+                        "smc-project-off",
+                        "smc-learn-on",
+                        "smc-learn-off",
+                        "smc-pattern-record-on",
+                        "smc-pattern-record-off",
+                        "smc-count-in-on",
+                        "smc-count-in-off",
+                        "smc-erase-on",
+                        "smc-erase-off",
+                        "smc-finishing-on",
+                        "smc-finishing-off",
+                        "smc-step-edit-on",
+                        "smc-step-edit-off",
                     ]
                     .map(str::to_owned),
                 );
@@ -696,7 +857,9 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                 ]
                 .map(str::to_owned),
             ),
-            Screen::Files => modes.push("legacy-help".into()),
+            Screen::Files => {
+                modes.extend(["legacy-help", "smc-file-on", "smc-file-off"].map(str::to_owned))
+            }
         }
         if matches!(screen, Screen::Pads | Screen::Files | Screen::Chop) {
             modes.push("hidden-grid".into());
@@ -916,9 +1079,9 @@ fn fixture(case: Case, now: Instant) -> App {
                 _ => pads::Param::Volume,
             };
         }
-        Mode::SoundEdit => {
+        Mode::HitEdit => {
             app.edit = true;
-            app.pads.param = pads::Param::FineTune;
+            app.pads.param = pads::Param::Velocity;
             let abs = app.pads.selected_abs();
             app.pads.shape[abs] = session::PadShape {
                 pan: -25,
@@ -1156,6 +1319,36 @@ fn fixture(case: Case, now: Instant) -> App {
             app.session_write_error = Some("Save refused.".into());
         }
         Mode::Normal | Mode::FilesLegacy | Mode::Value | Mode::Device => {}
+        // The recorded raw input builds the SMC-PAD apps (219).
+        Mode::SmcPadEditOn
+        | Mode::SmcPadEditOff
+        | Mode::SmcFileInHandOn
+        | Mode::SmcFileInHandOff
+        | Mode::SmcCopyOn
+        | Mode::SmcCopyOff
+        | Mode::SmcSwapOn
+        | Mode::SmcSwapOff
+        | Mode::SmcMarkOn
+        | Mode::SmcMarkOff
+        | Mode::SmcRecordingOn
+        | Mode::SmcRecordingOff
+        | Mode::SmcProjectOn
+        | Mode::SmcProjectOff
+        | Mode::SmcLearnOn
+        | Mode::SmcLearnOff
+        | Mode::SmcPatternRecordOn
+        | Mode::SmcPatternRecordOff
+        | Mode::SmcCountInOn
+        | Mode::SmcCountInOff
+        | Mode::SmcEraseOn
+        | Mode::SmcEraseOff
+        | Mode::SmcFinishingOn
+        | Mode::SmcFinishingOff
+        | Mode::SmcStepEditOn
+        | Mode::SmcStepEditOff => {
+            let (kind, latched) = case.mode.smc().unwrap();
+            app = super::input_tests::controller_reach::smc_frames::app(kind, latched).0;
+        }
         Mode::SourceLive
         | Mode::SourceOverflow
         | Mode::SourceSilent
@@ -1494,6 +1687,11 @@ fn render(case: Case, keymap: &Keymap) -> (Vec<u8>, Buffer) {
 }
 
 fn render_at(case: Case, keymap: &Keymap, now: Instant) -> (Vec<u8>, Buffer) {
+    // An SMC-PAD frame is the app after recorded raw input; it brings its own time (219).
+    if let Some((kind, latched)) = case.mode.smc() {
+        let (app, now) = super::input_tests::controller_reach::smc_frames::app(kind, latched);
+        return render_app(case, keymap, app, now);
+    }
     render_app(case, keymap, fixture(case, now), now)
 }
 
@@ -1510,8 +1708,10 @@ fn render_app_layers(
 ) -> (Vec<u8>, Buffer) {
     let panel_view = app.panel_view();
     app.panel.sync_view(panel_view);
-    let feedback = tui::Feedback {
-        inputs: vec![
+    let inputs = if case.mode.smc().is_some() {
+        app.input_sources.snapshot(now).into()
+    } else {
+        vec![
             tui::InputSource {
                 normal: "KB".into(),
                 compact: "KB".into(),
@@ -1528,7 +1728,10 @@ fn render_app_layers(
                 active: case.mode == Mode::Device,
             },
         ]
-        .into(),
+        .into()
+    };
+    let feedback = tui::Feedback {
+        inputs,
         recording_seconds: app.recording.map(|_| 12),
         knob_strip: app.smc_knob_strip(now),
     };
@@ -1618,9 +1821,10 @@ fn render_app_layers(
         app.filter_help_groups(keymap, groups, kitty, None)
     };
     let history = app.message_history();
+    let hint = hint_for(&app);
     let help = tui::Help {
         groups: &groups,
-        hint: hint_for(&app),
+        hint: hint.as_deref(),
         full: app
             .help_open
             .then(|| app.full_help_view(&help_keys, &history))
@@ -1809,7 +2013,9 @@ fn check_frame(case: Case, buffer: &Buffer) {
                 require("1 bar");
             }
         }
-        Mode::Picker | Mode::PickerName => require("PROJECT"),
+        Mode::Picker | Mode::PickerName | Mode::SmcProjectOn | Mode::SmcProjectOff => {
+            require("PROJECT")
+        }
         Mode::PanelMain
         | Mode::PanelContext
         | Mode::PanelQuestion
@@ -1834,10 +2040,10 @@ fn check_frame(case: Case, buffer: &Buffer) {
         | Mode::PatternStepCursor
         | Mode::PatternStepTarget
         | Mode::PatternStepAdd
-        | Mode::PatternStepSafety => require("[STEP · pads = sounds]"),
-        Mode::PatternStepSteps => require("[STEP · pads = steps of rec-20261031-200404"),
-        Mode::PatternStepSounds => require("[STEP · pads = sounds]"),
-        Mode::PatternStepFinePage => require("[STEP · pads = steps of kick]"),
+        | Mode::PatternStepSafety => require("STEP · pads = sounds"),
+        Mode::PatternStepSteps => require("STEP · pads = steps of rec-20261031-200404"),
+        Mode::PatternStepSounds => require("STEP · pads = sounds"),
+        Mode::PatternStepFinePage => require("STEP · pads = steps of kick"),
         Mode::Help
         | Mode::HelpKeys
         | Mode::PatternHelp
@@ -1850,7 +2056,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
                 Mode::Help if case.screen == Screen::Pads => {
                     require("[THIS SCREEN]");
                     require("Play pads");
-                    require("Set up a pad");
+                    require("Pad setup");
                 }
                 Mode::HelpKeys => {
                     require("[KEYS]");
@@ -1858,7 +2064,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
                 }
                 Mode::PatternHelp => {
                     require("Record a beat");
-                    require("Length, tempo and grid");
+                    require("Bars, tempo, grid");
                 }
                 Mode::PatternHelpKeys => require("PATTERN · "),
                 _ => {}
@@ -1896,13 +2102,14 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("cancel");
         }
         Mode::PanelManualOn | Mode::PanelManualOff => {
+            // by hand has nothing to apply; P1 reads "place off" (222)
             require("TO PADS");
-            require("apply");
-            require("cancel");
+            require("by hand");
+            require("place");
         }
 
         Mode::PanelMain | Mode::PanelImageOn | Mode::PanelImageOff => {
-            require("‹ Screens  [");
+            require("‹ Screens · [");
             require("screens");
             require("redo");
         }
@@ -1911,7 +2118,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("metro");
         }
         Mode::PatternActionsStep => {
-            require("[STEP");
+            require("STEP");
             // Framed cells wrap a label by words: P1 reads "place off" over two lines.
             require("place");
             require("undo");
@@ -1930,13 +2137,13 @@ fn check_frame(case: Case, buffer: &Buffer) {
         }
         Mode::PanelTargets => {
             require("pads 1-4: playing layer");
-            require("cancel");
-            if case.screen == Screen::Chop {
-                require("redo");
-                require("apply");
+            require("redo");
+            // Chop opens the placement by hand: P1 ends it, and nothing waits for apply (222)
+            require(if case.screen == Screen::Chop {
+                "place"
             } else {
-                require("redo");
-            }
+                "cancel"
+            });
         }
         Mode::PanelQuestion => {
             require("ASK");
@@ -1960,9 +2167,8 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("Save failed");
         }
         Mode::Tone | Mode::Envelope | Mode::Filter | Mode::Source | Mode::Sends => require("EDIT"),
-        Mode::SoundEdit => {
-            require("SOUND");
-            require("-12 ct");
+        Mode::HitEdit => {
+            require("HIT");
             require("30 dB");
         }
         Mode::Bounds => {
@@ -2076,7 +2282,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
         Mode::PatternStepEmpty => require("no hit"),
         Mode::PatternStepAdd => {
             require("vel 80");
-            require("added one hit");
+            require("hit added");
         }
         Mode::PatternStepTriplet => require("grid 1/16T"),
         Mode::PatternStepTarget => {
@@ -2103,7 +2309,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
         }
         Mode::PatternControls => {
             // The fields need a valid pattern; the frame test checks them.
-            require("[SETUP]");
+            require("SETUP");
         }
         Mode::Info => require("Offline fixture: the target is unchanged"),
         Mode::Done => require("Offline fixture: operation complete"),
@@ -2228,6 +2434,8 @@ fn check_frame(case: Case, buffer: &Buffer) {
 
 #[cfg(test)]
 mod tests {
+    mod one_look;
+
     use super::*;
 
     /// Scenario "Audio help names the click level controls".
@@ -2290,12 +2498,12 @@ mod tests {
                 (
                     Screen::Pads,
                     Mode::Picker,
-                    ["knob 1/↑↓", "Enter/P4", "Esc/P1"],
+                    ["↑↓ select", "Enter open", "Esc close"],
                 ),
                 (
                     Screen::Settings,
                     Mode::FolderPicker,
-                    ["knob 1/↑↓", "Enter/P4", "Esc/P1"],
+                    ["↑↓ select", "Enter pick", "Esc cancel"],
                 ),
             ] {
                 let case = Case { screen, mode, size };
@@ -2324,11 +2532,7 @@ mod tests {
                 .iter()
                 .map(|cell| cell.symbol())
                 .collect::<String>();
-            assert!(
-                text.contains("J/L changes and saves"),
-                "{}\n{text}",
-                case.name()
-            );
+            assert!(text.contains("J L change"), "{}\n{text}", case.name());
         }
     }
 
@@ -2516,12 +2720,18 @@ mod tests {
                         // the newest notice: a pass that ended first has its own Done notice
                         let warning = app.notices.history().front().unwrap().clone();
                         assert_eq!(warning.level, Level::Warn, "{cause}: {warning:?}");
-                        assert!(warning.text.contains(match cause {
-                            "phase" => "Idle",
+                        let expected = match cause {
+                            "phase" => "idle",
                             "newer" => "newer",
                             "full" => "row-limit refusals",
                             _ => "omitted onsets",
-                        }));
+                        };
+                        // an interrupted take gives one count of lost hits (220)
+                        assert!(
+                            warning.text.contains(expected) || warning.text.contains("hits lost"),
+                            "{cause}: {}",
+                            warning.text
+                        );
                         if cause == "full" {
                             assert_eq!(app.pads.pattern.as_ref().unwrap().hits.len(), 4096);
                             assert_eq!(app.pattern_record_state().unwrap().captured_onsets, 0);
@@ -2779,7 +2989,7 @@ L="none"
                             rows.join("\n")
                         );
                         if layer == "controls" {
-                            assert!(rows[1].contains("[SETUP]"));
+                            assert!(rows[1].contains("SETUP"));
                         }
                         if layer == "question" {
                             assert!(rows[1].contains("ASK"), "{}", rows[1]);
@@ -2846,7 +3056,7 @@ L="none"
                     let text = screen_text(shown, &keymap, app, now);
                     let rows = text.lines().collect::<Vec<_>>();
                     assert!(
-                        rows[1].contains("F5 PATTERN") && rows[1].contains("[SETUP]"),
+                        rows[1].contains("F5 PATTERN") && rows[1].contains("SETUP"),
                         "{text}"
                     );
                     assert!(text.contains("[bars "), "the focused field shows: {text}");
@@ -2861,7 +3071,7 @@ L="none"
                     closed.apply(Action::Back);
                     let text = screen_text(shown, &keymap, closed, now);
                     assert!(
-                        !text.contains("[SETUP]") && text.contains(" setup  bars"),
+                        !text.contains("SETUP") && text.contains(" setup  bars"),
                         "{text}"
                     );
                 }
@@ -2885,7 +3095,7 @@ L="none"
             app.apply(Action::PatternParamNext);
             let text = screen_text(case, &keymap, app, now);
             let rows = text.lines().collect::<Vec<_>>();
-            assert!(rows[1].contains("[SETUP]"), "{size:?}: {}", rows[1]);
+            assert!(rows[1].contains("SETUP"), "{size:?}: {}", rows[1]);
             assert!(text.contains("[record quantize"), "{size:?}: {text}");
             assert!(
                 rows.iter()
@@ -2893,7 +3103,7 @@ L="none"
                 "{size:?}: the focused line fits whole: {text}"
             );
             let help = rows[usize::from(size.1) - 3..].join("\n");
-            for key in ["I/K", "J/L", "Esc", "/N"] {
+            for key in ["I K", "J L", "Esc", " N "] {
                 assert!(help.contains(key), "{size:?} {key}: {help}");
             }
         }
@@ -2944,11 +3154,11 @@ L="none"
                 }
                 let shown = text(app);
                 assert!(shown.contains(hint), "{size:?}: {hint}\n{shown}");
-                // N also closes the focus (175), so the keys read Alt+N/Enter/Esc/N.
+                // N also closes the focus (175), so the keys read Enter Esc N.
                 let enter = if rows == 3 {
                     "Enter clear"
                 } else {
-                    "Enter/Esc/N close"
+                    "Enter Esc N close"
                 };
                 assert!(shown.contains(enter), "{size:?}: {enter}\n{shown}");
             }
@@ -3464,10 +3674,7 @@ L="none"
                     .chunks(size.0 as usize)
                     .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
                     .collect::<Vec<_>>();
-                assert!(
-                    rows.iter()
-                        .any(|row| row.contains("[STEP · pads = sounds]"))
-                );
+                assert!(rows.iter().any(|row| row.contains("STEP · pads = sounds")));
                 assert!(rows.iter().any(|row| row.contains("F5 PATTERN")));
                 if mode == Mode::PatternStepSafety {
                     assert!(
@@ -3526,9 +3733,9 @@ L="none"
         };
         for size in SIZES {
             let long = if size.0 == 80 {
-                "[STEP · pads = steps of rec-20261031-200404 20…]"
+                "STEP · pads = steps of rec-20261031-200404 20…"
             } else {
-                "[STEP · pads = steps of rec-20261031-200404 20 minute take]"
+                "STEP · pads = steps of rec-20261031-200404 20 minute take"
             };
             let (title, over) = lines(Mode::PatternStepSteps, size);
             assert!(
@@ -3540,17 +3747,14 @@ L="none"
                 "{size:?}: {over}"
             );
             let (title, over) = lines(Mode::PatternStepSounds, size);
-            assert!(
-                title.contains("[STEP · pads = sounds]"),
-                "{size:?}: {title}"
-            );
+            assert!(title.contains("STEP · pads = sounds"), "{size:?}: {title}");
             assert!(
                 over.ends_with("1 · · · 2 · · · 3 · · · 4 · · ·"),
                 "{size:?}: {over}"
             );
             let (title, over) = lines(Mode::PatternStepFinePage, size);
             assert!(
-                title.contains("[STEP · pads = steps of kick]"),
+                title.contains("STEP · pads = steps of kick"),
                 "{size:?}: {title}"
             );
             let beyond = if size.0 == 80 {
@@ -3670,7 +3874,7 @@ L="none"
                 assert!(help.contains(text), "{text}: {help}");
             }
             assert!(
-                rows[size.1 as usize - 4].contains("row toggle hides empty rows."),
+                rows[size.1 as usize - 4].contains("empty rows shown"),
                 "{}",
                 rows[size.1 as usize - 4]
             );
@@ -4436,19 +4640,19 @@ L="none"
             }));
             let help = render_text(setup_with_help);
             assert!(help.contains("Close A1 Setup."), "{help}");
-            assert!(help.contains("Alt+N/Enter/Esc/N close"), "{help}");
+            assert!(help.contains("Alt+N Enter Esc N close"), "{help}");
             assert!(!help.contains("Bksp clear"), "{help}");
             assert!(!help.contains("PANEL │ HELP"), "{help}");
 
             let shown = render_text(make_setup());
             assert!(
-                shown.contains("A1 SETUP") && shown.contains("Enter/Esc/N close"),
+                shown.contains("A1 SETUP") && shown.contains("Enter Esc N close"),
                 "{shown}"
             );
             assert!(!shown.contains("Bksp clear"), "{shown}");
             // Setup is a line on the Pattern screen; the command panel stays (175).
             assert!(
-                shown.contains("[SETUP]") && !shown.contains("BANKS · pads"),
+                shown.contains("SETUP") && !shown.contains("BANKS · pads"),
                 "{shown}"
             );
         }
@@ -4601,23 +4805,24 @@ L="none"
                     app
                 };
                 for (page, title, cue) in [
-                    (Page::Tasks, "[THIS SCREEN]", "P5/P6 page"),
-                    (Page::Help, "[KEYS]", "P5/P6 page"),
-                    (Page::Messages, "[MESSAGES]", "P5/P6/PgUp/PgDn page"),
-                    (Page::Controller, "[CONTROLLER]", "P5/P6 select"),
+                    // the last input is a key: the footer names keys only (224)
+                    (Page::Tasks, "[THIS SCREEN]", "↑↓ recipe"),
+                    (Page::Help, "[KEYS]", "Tab tabs"),
+                    (Page::Messages, "[MESSAGES]", "PgUp PgDn page"),
+                    (Page::Controller, "[CONTROLLER]", "↑↓←→ select"),
                 ] {
                     let mut app = make();
                     app.help_overlay.page = page;
                     let shown = text(render_app(case, &keymap, app, now).1);
                     assert!(shown.contains(title) && shown.contains(cue), "{shown}");
-                    assert!(shown.contains("P1 close"), "{shown}");
+                    assert!(shown.contains("F1 Esc close"), "{shown}");
                     assert!(!shown.contains("PANEL │ HELP"), "{shown}");
                 }
                 let mut app = make();
                 assert!(app.help_key(&KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
                 assert_eq!(app.screen, screen);
                 let shown = text(render_app(case, &keymap, app, now).1);
-                assert!(shown.contains("‹ Screens  ["), "{shown}");
+                assert!(shown.contains("‹ Screens · ["), "{shown}");
             }
             let case = Case {
                 screen: Screen::Pads,
@@ -4682,7 +4887,7 @@ L="none"
         });
         let shown = text(&render_app(case, &keymap, picker, now).1);
         assert!(
-            shown.contains("Third take") && shown.contains("Esc/P1 close"),
+            shown.contains("Third take") && shown.contains("Esc close"),
             "{shown}"
         );
         assert!(!shown.contains("PANEL │ LIST"), "{shown}");
@@ -4883,8 +5088,10 @@ L="none"
             for label in [
                 "PICK THE PROJECTS ROOT",
                 "folder-39",
-                "LEFT/RIGHT folder",
-                "Enter/P4 pick · Esc/P1 cancel",
+                // the controls of the last input device only (224)
+                " folder",
+                " pick · ",
+                " cancel",
             ] {
                 assert!(rows.contains(label), "{size:?} {label}: {rows}");
             }
@@ -5083,66 +5290,69 @@ L="none"
                     mode: Mode::Normal,
                     size,
                 };
-                let mut app = fixture(case, at);
-                if smc {
-                    fixture_smc_knob_strip(&mut app, at);
-                    let port = "SMC-PAD-Master offline";
-                    let (producer, _consumer) = rtrb::RingBuffer::new(4);
-                    let project = Arc::new(engine::rt::ProjectState::default());
-                    let shared = Arc::new(midi::Shared::default());
-                    app.publish_midi(&shared);
-                    let (midi, worker) = midi::Midi::recorded(
-                        app.profiles.clone(),
-                        producer,
-                        project.clone(),
-                        shared,
-                    );
-                    midi.recorded_connect(port);
-                    midi.recorded_smc_setup();
-                    midi.recorded_bytes_at(port, &[0x99, 48, 100], &project, at);
-                    midi.recorded_fence();
-                    for event in midi.events.try_iter() {
-                        app.input_sources.observe(&event, at);
-                    }
-                    assert!(app.input_sources.last_is_smc());
-                    drop(midi);
-                    worker.join().unwrap();
-                }
-                app.edit = true;
-                app.pads.param = pads::Param::FineTune;
-                let abs = app.pads.selected_abs();
-                app.pads.shape[abs] = session::PadShape {
-                    pan: -100,
-                    cents: -12,
-                    hold_ms: 2000,
-                    exponential: true,
-                    velocity_db: Some(30),
-                };
-                let rows = drawn_rows(case, app, at);
-                let fine = if smc {
-                    "PAD BANK+E5: 1 ct"
-                } else {
-                    "Shift: 1 ct"
-                };
-                let back = if smc {
-                    "PAD BANK + 1 close"
-                } else {
-                    "Esc back"
-                };
-                for expected in [
-                    "SOUND",
-                    "L 100 %",
-                    "fine tune",
-                    "-12 ct",
-                    "velocity  30 dB",
-                    "exponential",
-                    fine,
-                    back,
+                for (param, expected) in [
+                    (
+                        pads::Param::FineTune,
+                        vec!["TONE", "L 100 %", "fine", "-12 ct"],
+                    ),
+                    (
+                        pads::Param::Velocity,
+                        vec!["HIT", "velocity  30 dB", "exponential"],
+                    ),
                 ] {
-                    assert!(
-                        rows.iter().any(|row| row.contains(expected)),
-                        "{size:?} {smc} {expected}: {rows:?}"
-                    );
+                    let mut app = fixture(case, at);
+                    if smc {
+                        fixture_smc_knob_strip(&mut app, at);
+                        let port = "SMC-PAD-Master offline";
+                        let (producer, _consumer) = rtrb::RingBuffer::new(4);
+                        let project = Arc::new(engine::rt::ProjectState::default());
+                        let shared = Arc::new(midi::Shared::default());
+                        app.publish_midi(&shared);
+                        let (midi, worker) = midi::Midi::recorded(
+                            app.profiles.clone(),
+                            producer,
+                            project.clone(),
+                            shared,
+                        );
+                        midi.recorded_connect(port);
+                        midi.recorded_smc_setup();
+                        midi.recorded_bytes_at(port, &[0x99, 48, 100], &project, at);
+                        midi.recorded_fence();
+                        for event in midi.events.try_iter() {
+                            app.input_sources.observe(&event, at);
+                        }
+                        assert!(app.input_sources.last_is_smc());
+                        drop(midi);
+                        worker.join().unwrap();
+                    }
+                    app.edit = true;
+                    app.pads.param = param;
+                    let abs = app.pads.selected_abs();
+                    app.pads.shape[abs] = session::PadShape {
+                        pan: -100,
+                        cents: -12,
+                        hold_ms: 2000,
+                        exponential: true,
+                        velocity_db: Some(30),
+                    };
+                    let rows = drawn_rows(case, app, at);
+                    let fine = if smc {
+                        "PAD BANK+E6 1 ct"
+                    } else {
+                        "Shift 1 ct"
+                    };
+                    let back = if smc { "P1 close" } else { "Esc back" };
+                    let mut expected = expected;
+                    // the fine-step row of TONE names the step and the way back
+                    if param == pads::Param::FineTune {
+                        expected.extend([fine, back]);
+                    }
+                    for expected in expected {
+                        assert!(
+                            rows.iter().any(|row| row.contains(expected)),
+                            "{size:?} {smc} {expected}: {rows:?}"
+                        );
+                    }
                 }
 
                 let mut app = fixture(case, at);
@@ -5221,10 +5431,10 @@ L="none"
             let rows = drawn_rows(case, app, now);
             let all = rows.join("\n");
             if size == (120, 40) {
-                assert!(stacked(&rows, &["play", "range", "to end"]), "{all}");
+                assert!(stacked(&rows, &["play", "range", "slice"]), "{all}");
                 assert!(stacked(&rows, &["loop", "off"]), "{all}");
             } else {
-                assert!(stacked(&rows, &["play range", "to end"]), "{all}");
+                assert!(stacked(&rows, &["play range", "slice"]), "{all}");
                 assert!(stacked(&rows, &["loop", "off"]), "{all}");
             }
         }
@@ -5362,7 +5572,10 @@ L="none"
             .map(|row| row.iter().map(|cell| cell.symbol()).collect())
             .collect();
         let all = rows.join("\n");
-        let (apply, cancel) = if line.contains("Pad B2") {
+        // by hand has nothing to apply: the line keeps its exit (222)
+        let (apply, cancel) = if line.contains("place off") {
+            ("ASSIGN", "place off")
+        } else if line.contains("Pad B2") {
             ("P4×2 apply", "P1×2 cancel")
         } else if line.contains("P4 apply") {
             ("P4 apply", "P1 cancel")
@@ -5439,6 +5652,45 @@ L="none"
             "Catalogue: {} ANSI files at 120x40 and 80x26 in renders/screens/",
             cases.len()
         );
+    }
+
+    /// Scenario "Controller frames show the controller input" (controller-reach).
+    #[test]
+    fn controller_frames_show_the_controller_input() {
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        let mut frames = 0;
+        for case in matrix()
+            .into_iter()
+            .filter(|case| case.mode.smc().is_some())
+        {
+            let (kind, latched) = case.mode.smc().unwrap();
+            let (app, now) = super::input_tests::controller_reach::smc_frames::app(kind, latched);
+            let inputs = app.status_feedback_at(now).inputs;
+            assert!(
+                !inputs[0].active,
+                "{}: the keyboard is inactive",
+                case.name()
+            );
+            assert!(
+                inputs[1].active,
+                "{}: the controller is active",
+                case.name()
+            );
+            assert_eq!(
+                app.panel.visible(),
+                latched,
+                "{}: the panel follows PAD BANK",
+                case.name()
+            );
+            assert!(
+                inputs[1].normal.trim().starts_with('M'),
+                "{}: the status line names the device",
+                case.name()
+            );
+            render(case, &keymap);
+            frames += 1;
+        }
+        assert_eq!(frames, 52);
     }
 
     #[test]

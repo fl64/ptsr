@@ -28,12 +28,12 @@ mode.
 The system SHALL group edited parameters into pages of at most four.
 On every screen, knob k SHALL turn parameter k of the current page.
 Pads SHALL use these pages in order:
-- TONE: volume, pitch, mute group.
+- TONE: volume, pitch, pan, fine tune.
 - ENV: attack, decay, release, hold.
 - FILTER: filter, cutoff, reso.
 - SOURCE: source, start, end.
 - FX: drive, send 1, send 2.
-- SOUND: pan, fine tune, velocity, curve.
+- HIT: velocity, curve, mute group.
 Chop SHALL use BOUNDS: slice start, slice end.
 
 #### Scenario: The envelope page fills three knobs
@@ -51,7 +51,7 @@ An object with one page SHALL keep its page and selected parameter on `Tab`.
 
 #### Scenario: Shift+Tab turns back
 - **WHEN** the pad edit is open on TONE and the owner presses `Shift+Tab`
-- **THEN** the page is SOUND and the program selects Pan
+- **THEN** the page is HIT and the program selects Velocity
 
 ### Requirement: Parameter page knob
 The `edit.page` knob SHALL divide its travel equally among pages in their defined order.
@@ -98,8 +98,8 @@ The pad panel SHALL show the FX block, with each send naming its slot's effect k
 #### Scenario: Up down with the edit closed
 - **WHEN** the pads screen is open, the pad edit is closed, the pick is on the volume and
   the owner presses `K` twice, `↓` once and then `I`
-- **THEN** the pick goes to the pitch, the mute group, the attack and back to the mute
-  group, and the edit stays closed
+- **THEN** the pick goes to the pitch, the pan, the fine tune and back to the pan, and the
+  edit stays closed
 
 #### Scenario: Tab with the edit closed
 - **WHEN** the pads screen is open, the pad edit is closed, the pick is on the volume and
@@ -159,7 +159,7 @@ Minus, equal and arrows SHALL NOT select a pad.
 ### Requirement: The screen shows the layer
 The system SHALL always show the active layer, selected object and selected parameter.
 Edit SHALL change the edited panel's frame colour and name the mode and all pages in its title, with the current page lit.
-The pad title SHALL use `EDIT · TONE ENV FILTER SOURCE FX SOUND`.
+The pad title SHALL use `EDIT · TONE ENV FILTER SOURCE FX HIT`.
 A title wider than the panel SHALL omit `EDIT ·` first.
 If the page names still do not fit, show the current page and its position.
 Frame colour SHALL still identify edit mode.
@@ -167,11 +167,11 @@ Frame colour SHALL still identify edit mode.
 #### Scenario: The frame tells the mode
 - **WHEN** the owner presses `Enter` on a pad and then `Esc`
 - **THEN** the pad panel frame changes colour and its title says
-  `EDIT · TONE ENV FILTER SOURCE FX SOUND` with TONE lit, and after `Esc` the frame is
+  `EDIT · TONE ENV FILTER SOURCE FX HIT` with TONE lit, and after `Esc` the frame is
   as before
 
 #### Scenario: The title shows where Tab leads
-- **WHEN** the pad edit is open on TONE and the owner presses `Tab` until SOUND
+- **WHEN** the pad edit is open on TONE and the owner presses `Tab` until HIT
 - **THEN** the lit page in the title moves through every page in order, the other pages
   stay named in it
 

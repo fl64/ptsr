@@ -920,19 +920,20 @@ A row can belong to a pad edit page, the FX screen or a picker. If an SMC-PAD kn
 
 ### Requirement: A mode line shows the next step
 
-A mode line SHALL show above the hints while a mode, an item in hand or an operation is active. It SHALL have four parts in this order: the mode, the item in hand or the target, the next step and the exit control. The line SHALL stay after the owner releases PAD BANK. It SHALL use the words of the last input device. It SHALL NOT hide notices. Without an active mode the line SHALL be empty.
+A mode line SHALL show above the hints during a mode, an item in hand or an operation. It SHALL have four parts in this order: the mode, the item in hand or the target, the next step and the exit control. The line SHALL stay after the owner releases PAD BANK. It SHALL use the words of the last input device. A device pad SHALL be spelled `P<n>`. While the panel is hidden, the line SHALL start the cells with `PAD BANK:`. It SHALL NOT hide notices. Without an active mode the line SHALL be empty.
 
 #### Scenario: The mode line shows an item in hand
 - **WHEN** the owner takes a file with the SMC-PAD and releases PAD BANK
-- **THEN** the mode line names the file, says to hit a pad and names PAD BANK and pad 1 as cancel
+- **THEN** the mode line names the file, says to hit a pad and names PAD BANK and P1 as cancel
 
 #### Scenario: The mode line shows a running recording
 - **WHEN** an output recording runs
 - **THEN** the mode line shows the recording time and the control that stops it
 
 #### Scenario: The mode line shows the next Assign slice
-- **WHEN** an Assign plan with two of nine slices placed is open
-- **THEN** the mode line names slice 3 as the next slice, the apply control and the cancel control
+- **WHEN** a placement by hand with two of nine slices on pads is open
+- **THEN** the mode line names slice 3 as the next slice and the exit control `place off`
+- **AND** an in-order plan names the apply control and the cancel control
 
 ### Requirement: The LEFT and RIGHT hint names what the arrows do
 
@@ -956,11 +957,11 @@ At 80×26, the mode line SHALL keep its exit control visible in full. The middle
 
 #### Scenario: Assign keeps apply and cancel at 80 by 26
 - **WHEN** the owner opens Assign and hits a pad at 80×26
-- **THEN** the mode line names the apply and the cancel control in full
+- **THEN** the mode line names the apply and the cancel control in full, or `place off` in full by hand
 
 #### Scenario: Pad edit keeps its close control at 80 by 26
 - **WHEN** the owner opens pad edit with the SMC-PAD on each of its five pages at 80×26
-- **THEN** the mode line ends with «PAD BANK + 1 close» in full
+- **THEN** the mode line ends with «P1 close» in full
 
 ### Requirement: Chop knob labels name the trim and the hit level
 
@@ -1144,3 +1145,64 @@ The map SHALL cover every bar. It SHALL distinguish the visible page from playba
 - **WHEN** the player shows all rows at 80x26 or 120x40 in a 64-bar loop
 - **THEN** the map identifies the visible part of the loop, including a page shorter than a bar
 - **AND** the selected row, warnings, velocity lane and controls remain visible
+
+### Requirement: Panel labels have at most two words
+
+Each panel cell label SHALL have at most 2 words. Numbers, units and the short words `to` and `as` SHALL NOT count.
+
+#### Scenario: Panel labels have at most two words
+- **WHEN** the test reads each panel cell label of each screen
+- **THEN** each label has at most 2 words
+
+### Requirement: Every screen has one title row
+
+Each screen badge SHALL be 14 cells wide. A 10-cell state slot SHALL follow it on every screen, blank when idle. The badges SHALL follow the slot. PATTERN SHALL use the same title. Its status text SHALL follow the badges in muted color. Its mode badge SHALL use the pad-mode badge style, without brackets.
+
+#### Scenario: The transport stands in one column
+- **WHEN** the owner opens PADS, CHOP, FILES, FX, SETTINGS and PATTERN at 80×26 with the transport stopped
+- **THEN** the transport badge «■» stands in the same column on each screen
+
+#### Scenario: PATTERN uses the common title
+- **WHEN** the owner opens PATTERN in step edit
+- **THEN** the title starts with the inverse badge «F5 PATTERN» and the mode badge has no brackets
+
+### Requirement: An item in hand shows its hint on every screen
+
+A pad copy, a pad swap or a file can be in hand. Then every screen SHALL show the IN HAND help group with the put back control.
+
+#### Scenario: An item in hand shows its hint on every screen
+- **WHEN** a pad copy is in hand and the owner opens CHOP, FX and SETTINGS
+- **THEN** each screen shows the IN HAND group and «put back»
+
+### Requirement: One selection mark
+
+A selected row of a list or an edit frame SHALL start with `▸` in cyan bold. Other rows SHALL start with a space. This SHALL apply to FILES, the project and folder lists, SETTINGS, the CHOP slice edit, FX and the pad panel.
+
+#### Scenario: A selected row starts with the mark
+- **WHEN** the owner selects a row on FILES, SETTINGS, the CHOP slice edit, FX and the pad panel
+- **THEN** the selected row starts with «▸» on each of them
+
+### Requirement: Edit frames name EDIT and their pages
+
+The title of each edit frame SHALL start with `EDIT ·` and name its pages, with the open page lit. This SHALL apply to the pad edit, the CHOP slice edit, FX and SETTINGS. A frame that is too narrow for `EDIT ·` and all pages SHALL drop `EDIT ·` first. Then the screen title badge SHALL show EDIT.
+
+#### Scenario: Edit frames name EDIT and their pages
+- **WHEN** the owner opens the pad edit, the CHOP slice edit, FX and SETTINGS at 120×40
+- **THEN** the CHOP slice edit, FX and SETTINGS frame titles start with «EDIT ·» and their open page is lit
+- **AND** the pad edit frame names its six pages with the open page lit, and the screen title shows «EDIT»
+
+### Requirement: Keys are spelled one way
+
+Hints, help groups, mode lines and frame footers SHALL separate alternative controls with a space, not with `/`. A control and its words SHALL have no colon between them. They SHALL name the controls of the last input device only. Question answer rows SHALL keep their form.
+
+#### Scenario: Keys are spelled one way
+- **WHEN** the screen catalogue draws every screen and mode
+- **THEN** no hint, help group or frame footer has a control pair joined by `/` or a control followed by a colon
+
+### Requirement: The panel line names the panel page and the knob page
+
+The panel line SHALL start with `PANEL`. It SHALL separate the panel pages with ` · ` and mark the open page with brackets. When a knob page applies, the line SHALL end with `knobs` and the knob page name.
+
+#### Scenario: The panel line names the panel page and the knob page
+- **WHEN** the owner opens the Edit page of the panel on PADS with the SOURCE knob page
+- **THEN** the panel line says «PANEL», «Screens · Pad · [Edit]» and «knobs SOURCE»

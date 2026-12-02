@@ -69,7 +69,7 @@ The system SHALL, while no pad holds a sample, say on the pads screen how to put
 
 #### Scenario: Empty session
 - **WHEN** the program starts with no samples on pads and there is no other message
-- **THEN** the hint line says "Pads are empty: F6 opens files, Enter takes one, a pad hit puts it there."
+- **THEN** the hint line says "F6 files · Enter take · pad place"
 
 #### Scenario: A message passes
 - **WHEN** no pad holds a sample, the program shows "MIDI connected" and the message fades out
@@ -915,11 +915,11 @@ A visible question SHALL name the SMC-PAD P1 No and P4 Yes paths when the device
 
 ### Requirement: Hints follow the last input device
 
-The hint lines, the mode line, question answer rows and mode texts SHALL use the words of the last input device. After an SMC-PAD press, hit or knob turn, they SHALL name device pads, buttons and knobs that work through current production dispatch. After a key, they SHALL name keys as now. A release SHALL NOT change the device. A change of device SHALL redraw these texts at once. F1 SHALL keep both inputs. A question SHALL keep its target and safety text.
+The hint lines, the mode line, notices, question answer rows and mode texts SHALL use the words of the last input device. After an SMC-PAD press, hit or knob turn, they SHALL name device pads, buttons and knobs that work now. A device pad SHALL be spelled `P<n>`. After a key, they SHALL name keys as now. A release SHALL NOT change the device. A change of device SHALL redraw these texts at once. F1 SHALL keep both inputs. A question SHALL keep its target and safety text.
 
 #### Scenario: SMC-PAD input switches hints to controller words
 - **WHEN** the owner takes a file with the SMC-PAD
-- **THEN** the hints and the in-hand text name pad hits and PAD BANK with pad 1, and name no arrow keys or Enter
+- **THEN** the hints and the in-hand text name pad hits and P1 cancel, and name no arrow keys or Enter
 
 #### Scenario: A key switches hints back
 - **WHEN** after an SMC-PAD input the owner presses a keyboard key on Pads
@@ -927,7 +927,7 @@ The hint lines, the mode line, question answer rows and mode texts SHALL use the
 
 #### Scenario: A question changes answer words with the device
 - **WHEN** a question shows after a keyboard input and the owner then turns an SMC-PAD knob
-- **THEN** the answer row names pad 1 and pad 4, and the question and its target stay
+- **THEN** the answer row names P1 and P4, and the question and its target stay
 
 ### Requirement: The SMC-PAD Private port does not change the input device
 
@@ -1012,7 +1012,7 @@ The Audio tab SHALL show Click level and its value from 0 to 100 percent. The he
 
 ### Requirement: The FX frame shows return and mute controls
 
-The FX frame SHALL show the level and mute state of the current return. The keyboard SHALL select Return in the existing parameter list and use the normal value controls. M SHALL toggle its mute. The SMC-PAD SHALL use E5 for the current return. The panel SHALL show the mute action on P13. The state and hints SHALL fit both supported terminal sizes.
+The FX frame SHALL show the level and mute state of the current return. The keyboard SHALL select Return in the existing parameter list and use the normal value controls. M SHALL toggle its mute. The SMC-PAD SHALL use E6 for the current return, the knob of row 4. The panel SHALL show the mute action on P13. The state and hints SHALL fit both supported terminal sizes.
 
 #### Scenario: Both inputs show the same FX return feedback
 
@@ -1022,11 +1022,11 @@ The FX frame SHALL show the level and mute state of the current return. The keyb
 
 ### Requirement: The pad edit shows sound shape controls
 
-The pad edit SHALL show Pan, Fine tune, Velocity and Curve on SOUND. ENV SHALL show Hold after its current rows. The pitch readout SHALL show semitones and cents. The visible controls and values SHALL fit at 80 by 26 and 120 by 40.
+The pad edit SHALL show Pan and Fine tune on TONE, and Velocity and Curve on HIT. ENV SHALL show Hold after its current rows. The pitch readout SHALL show semitones and cents. The visible controls and values SHALL fit at 80 by 26 and 120 by 40.
 
 #### Scenario: Sound shape values fit on both terminal sizes
 
-- **WHEN** the owner selects SOUND or the Hold row on ENV
+- **WHEN** the owner selects TONE, HIT or the Hold row on ENV
 - **THEN** the current values and available controls are visible at both supported sizes
 
 ### Requirement: A1 tap tempo keeps the bank row visible
@@ -1191,7 +1191,7 @@ The lines SHALL fit at 80x26 and 120x40.
 
 ### Requirement: F1 opens on the tasks of the current screen
 
-F1 SHALL open on the `THIS SCREEN` tab. The tab SHALL list the tasks of the current screen and mode as short recipes of one to three lines. Each recipe SHALL name its controls in the order of use. The recipes SHALL use the effective bindings. A recipe SHALL NOT name a removed or rebound key. The Pattern screen SHALL have the recipes "Record a beat", "Write steps", "Change one hit", "Erase a pad", "Length, tempo and grid" and "Undo".
+F1 SHALL open on the `THIS SCREEN` tab. The tab SHALL list the tasks of the screen and mode as recipes of one to three lines. Only the selected recipe SHALL show its steps. The others SHALL show only titles. Each recipe SHALL name its controls in order of use. The recipes SHALL use the effective bindings and SHALL NOT name a removed or rebound key. The Pattern screen SHALL have the recipes "Record a beat", "Write steps", "Change one hit", "Erase a pad", "Bars, tempo, grid" and "Undo".
 
 #### Scenario: F1 opens on the tasks of the current screen
 - **WHEN** the owner presses F1 on Pads, Chop, Files, FX, Settings and the Pattern screen
@@ -1209,7 +1209,7 @@ After an SMC-PAD input, the recipes SHALL name the SMC-PAD controls of each step
 
 #### Scenario: Recipes name SMC-PAD controls after a controller input
 - **WHEN** the owner turns an SMC-PAD knob and then opens F1 on the Pattern screen
-- **THEN** "Record a beat" names RECORD and the pads, and "Length, tempo and grid" names the knobs
+- **THEN** "Record a beat" names RECORD and the pads, and "Bars, tempo, grid" names the knobs
 - **AND** after a key press the same recipes name the keys
 
 ### Requirement: Recipe details open on request
@@ -1258,11 +1258,12 @@ The offline screen catalogue SHALL include `THIS SCREEN` and `KEYS` for Pads and
 
 ### Requirement: Assign names the available controls
 
-The Assign line SHALL show Apply and Cancel at both terminal sizes. Keyboard hints SHALL name Enter and Esc. SMC-PAD hints SHALL name P4 and P1, with the applicable hold or reveal route. In the placement menu, hints SHALL name the current return control. A saved binding SHALL keep its actual action. Help SHALL name LEFT for Screens and P3 for Redo.
+The Assign line SHALL show Apply and Cancel at both terminal sizes for a placement in order. A placement by hand has nothing to apply, so its line SHALL show only `place off`. Keyboard hints SHALL name Enter and Esc. SMC-PAD hints SHALL name P4 and P1, with the applicable hold or reveal route. In the placement menu, hints SHALL name the current return control. A saved binding SHALL keep its actual action. Help SHALL name LEFT for Screens and P3 for Redo.
 
 #### Scenario: Assign hints name the active panel route
 - **WHEN** the owner opens Assign and uses the keyboard or SMC-PAD with the panel hidden
-- **THEN** the line shows the Apply and Cancel route for that input at both screen sizes
+- **THEN** in order, the line shows the Apply and Cancel route for that input at both screen sizes
+- **AND** by hand, the line shows the `place off` route
 - **AND** the SMC-PAD line shows the hold or the two presses in pad bank 2 as applicable
 
 #### Scenario: Assign menu names the way back to targets
@@ -1336,3 +1337,55 @@ The instructions SHALL fit at 80x26 and 120x40 without moving the fixed help ban
 - **AND** SMC-PAD input shows bank 1 knob 7 rate
 - **AND** the command layer shows PAD BANK to play and P7 roll off
 - **AND** the playing layer shows how to open the panel and leave Roll
+
+### Requirement: Hints are a control and two words
+
+The hint line under the help groups SHALL have at most 5 items. Each item SHALL be a control and at most 2 words. Items SHALL be separated by `·`. Names and numbers SHALL NOT count as words.
+
+#### Scenario: Hints are a control and two words
+- **WHEN** the owner opens each screen and each mode with the keyboard at 80x26 and at 120x40
+- **THEN** each hint item is a control and at most 2 words, and the line has at most 5 items
+
+### Requirement: Notices are short
+
+A notice SHALL have at most 8 words. Names in quotes, file names, pad names and numbers SHALL NOT count. A notice about more than 4 items SHALL give their count and the first and last item, not a list. A notice SHALL fit one row at 80 columns.
+
+#### Scenario: A notice has at most eight words
+- **WHEN** any action makes a notice
+- **THEN** the notice has at most 8 words
+
+#### Scenario: A long result gives a count
+- **WHEN** the owner places 16 slices on pads in order
+- **THEN** the notice gives the count of placed slices, the first and the last pad and the undo control, and does not list each slice
+
+### Requirement: SMC-PAD texts name no keyboard keys
+
+After an SMC-PAD input, the hint line, the mode line, notices, question answers and mode texts SHALL NOT name a keyboard key. F1 SHALL keep both devices.
+
+#### Scenario: The SMC-PAD walk shows no keyboard names
+- **WHEN** the owner enters each screen and mode with the SMC-PAD at 80x26 and at 120x40
+- **THEN** no text outside F1 names `Ctrl`, `Alt`, `Shift+`, `Esc`, `Enter`, `Tab`, `Backspace`, `PgUp`, `PgDn` or an F key
+
+### Requirement: One undo word source
+
+Each text that names the undo control SHALL take it from one source in the words of the last input device. After an SMC-PAD input it SHALL be `P2 undo`. After a key it SHALL be the key of the undo action.
+
+#### Scenario: Undo after an SMC-PAD cut names P2
+- **WHEN** the owner cuts a slice with the SMC-PAD
+- **THEN** the notice names `P2 undo` and no keyboard key
+
+### Requirement: Chop names the real cells
+
+The SMC-PAD words for a Chop panel action SHALL come from the cell that does the action on the open panel. A text SHALL NOT name a fixed pad number for a panel action.
+
+#### Scenario: Chop names the real cells
+- **WHEN** the owner opens Chop with slices after an SMC-PAD input
+- **THEN** the words for `to pads` and `by hand` name the cells that do these actions on the Chop panel
+
+### Requirement: F1 THIS SCREEN is short
+
+F1 THIS SCREEN SHALL show at most 12 rows for each screen with its details closed. A step SHALL have at most 5 words. A recipe title SHALL have at most 3 words. A missing key SHALL show as empty, not as `none`.
+
+#### Scenario: THIS SCREEN fits
+- **WHEN** the owner opens F1 THIS SCREEN on each screen at 120x40
+- **THEN** the page has at most 12 rows, each step has at most 5 words and no row says `none`
