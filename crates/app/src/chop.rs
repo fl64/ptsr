@@ -483,7 +483,8 @@ impl Chop {
         }
     }
 
-    /// A cut at `pos` without undo, when a chop is first made from a pad's slice edges.
+    /// A cut at `pos` without undo, for tests that set up a chop.
+    #[cfg(test)]
     pub fn ensure_cut(&mut self, pos: usize) {
         if pos <= self.range.start || pos >= self.range.end || self.markers.contains(&pos) {
             return;
@@ -997,6 +998,11 @@ impl Chop {
         }
         self.save_undo();
         self.apply_range(start, end);
+    }
+
+    /// The region of a new chop, without an undo step: there is nothing to go back to.
+    pub fn cover(&mut self, r: Region) {
+        self.apply_range(r.start, r.end);
     }
 
     /// The body of `set_range` without the undo step: the region knobs keep a whole
@@ -1529,11 +1535,10 @@ impl App {
                 i
             }
             _ => {
-                // a free slice on a new chop brings its edges as the first cuts; an existing
-                // chop is left as it is, so its linked pads keep their sound
+                // a new chop of a trimmed pad covers only the trim (218); an existing chop
+                // is left as it is, so its linked pads keep their sound
                 if created && region != Region::WHOLE {
-                    c.ensure_cut(region.start);
-                    c.ensure_cut(region.end);
+                    c.cover(region);
                 }
                 // the pad's own piece: the picture opens on it (69)
                 if region != Region::WHOLE {

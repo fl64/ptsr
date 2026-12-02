@@ -11,6 +11,9 @@ mod chop_from_pad;
 #[path = "chop_zoom.rs"]
 mod chop_zoom;
 
+#[path = "chop_trim.rs"]
+mod chop_trim;
+
 #[path = "chop_join.rs"]
 mod chop_join;
 
