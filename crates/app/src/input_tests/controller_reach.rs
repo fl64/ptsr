@@ -59,6 +59,9 @@ mod layout_216;
 #[path = "pad_performance.rs"]
 mod pad_performance;
 
+#[path = "preset_walk.rs"]
+mod preset_walk;
+
 const SMC: &str = "SINCO SMC-PAD-Master 28:1";
 
 /// A verified SMC-PAD with the PAD BANK shortcut off: second-bank hits reach the panel.
@@ -5144,8 +5147,11 @@ fn mode_cases() -> Vec<ModeCase> {
 
 /// The owner's starting points: empty pads, sounds on bank 2, and marked pads.
 fn state_drive(state: usize, files: &TransitionFiles) -> Drive {
+    state_drive_from(hold_drive(), state, files)
+}
+
+fn state_drive_from(mut drive: Drive, state: usize, files: &TransitionFiles) -> Drive {
     let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
-    let mut drive = hold_drive();
     drive.app.loader = Some(loader::start(48_000));
     drive.app.browser.dir = files.0.clone();
     drive.app.browser.reread();
