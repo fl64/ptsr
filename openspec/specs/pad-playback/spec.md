@@ -447,18 +447,6 @@ Status SHALL say it no longer follows cuts and name the undo control, and undo S
 - **WHEN** a pad plays the whole break and the owner steps its source to `slice 2`
 - **THEN** the pad plays slice 2 and follows its cuts
 
-### Requirement: Pad page rows stay visible
-
-The pad panel SHALL show all page rows at once, without hiding rows on page changes.
-Pages SHALL select only knob targets and show knob numbers.
-Short windows SHALL fold rows per "The pad panel fits the window".
-
-#### Scenario: Every row in sight
-- **WHEN** the window is tall enough for every row, the edit of a pad is open on the ENV
-  page and the owner presses `Tab` until the page is SOURCE
-- **THEN** the panel shows the rows of every page the whole time, from volume to end, and
-  the knob numbers 1–3 move from attack, decay, release to source, start, end
-
 ### Requirement: The bank comes back
 The system SHALL keep the open bank in the session and open it again on the next start and when the project opens again.
 
@@ -541,20 +529,21 @@ Other pages SHALL show the wave with its envelope as before.
 
 ### Requirement: The pad panel in blocks
 
-The system SHALL group the parameter rows in this order: TONE, ENV, FILTER, SOURCE, FX, SOUND.
-Each block SHALL show its page name above its rows. The current page name SHALL be bright. `Tab` turns the pages in this order, `I` `K` walk
+The system SHALL group the parameter rows in this order: TONE, ENV, FILTER, SOURCE, FX, HIT.
+Each block SHALL show its page name. Only the block of the knob page SHALL show its rows, with the pad edit open or closed. Its name SHALL be bright. The other blocks SHALL show only their `▸` title lines. `Tab` turns the pages in this order, `I` `K` walk
 the parameters in this order, and the frame title names the pages in this order.
 
 #### Scenario: Blocks
 - **WHEN** the pad edit is open
-- **THEN** the panel shows the lines TONE, ENV, FILTER, SOURCE, FX, SOUND in this order, each over its rows
+- **THEN** the panel shows the lines TONE, ENV, FILTER, SOURCE, FX, HIT in this order
+- **AND** only the block of the knob page shows its rows, and its name is bright
 
 #### Scenario: SOURCE last
 - **WHEN** the edit is on the reso of the FILTER page and the owner presses `K`
 - **THEN** the program selects Source on SOURCE.
 - **AND** `K` moves from the last row of SOURCE to Drive on FX.
-- **AND** `K` moves from the last row of FX to Pan on SOUND.
-- **AND** `K` moves from the last row of SOUND to Volume on TONE.
+- **AND** `K` moves from the last row of FX to Velocity on HIT.
+- **AND** `K` moves from the last row of HIT to Volume on TONE.
 
 ### Requirement: Pad drive
 The system SHALL give every pad a drive from 0 to 100 %: turning it up adds grit and keeps
@@ -717,17 +706,17 @@ screen are in no group.
 - **THEN** pad 1-1 stops
 
 ### Requirement: The mute group is set like any pad parameter
-The system SHALL set the mute group as the third parameter of the TONE page of the pad
-edit, by the value keys (off, 1, …, 8, then it stops at 8) and by knob 3 of the page, for
-the change scope: every pad of the scope takes the group the selected pad steps to. The
-panel shows it on its own row of the TONE block, under the pitch: `mute    off` or
-`mute    1`. `Ctrl+Z` undoes a change of it as any pad change.
+The mute group SHALL be the third parameter of the HIT page of the pad edit.
+The value keys and knob 3 of the page SHALL set it: off, 1, …, 8, then it stops at 8.
+Every pad of the change scope SHALL take the group that the selected pad steps to.
+The panel SHALL show it on its own row of the HIT block, under the curve: `mute      off`
+or `mute      1`. `Ctrl+Z` SHALL undo a change of it as any pad change.
 
 #### Scenario: A group for the marked pads
 - **WHEN** the owner presses `M`, hits pads Q, W and E, presses `M`, opens the edit,
   steps to "mute group" and presses `L` once
 - **THEN** pads Q, W and E are in group 1, pad R keeps the group off, and the panel says
-  `mute    1` under the pitch
+  `mute    1` under the curve
 
 #### Scenario: Undo a group
 - **WHEN** the owner puts pad Q into group 2 and presses `Ctrl+Z`
@@ -757,14 +746,14 @@ a project saved before mute groups opens with every group off. Swapping two pads
 
 ### Requirement: The pad panel fits the window
 The pad panel SHALL fit any window height and width.
-Short windows SHALL fold unopened page blocks to `▸` title lines (`─ SOURCE ▸ ──`), lowest first, until they fit.
-Taller windows SHALL unfold them as the panel grows with the grid, not the strip.
+Unopened page blocks SHALL show `▸` title lines (`─ SOURCE ▸ ──`) at every window size.
 Top pad, scope, file and mode rows SHALL always stay visible.
 
 #### Scenario: A shorter window folds the blocks
 - **WHEN** the window is 100×40, the edit of a pad with effects is open on TONE
-- **THEN** the TONE, ENV and FILTER rows are seen, SOURCE and FX show only their titles
-  with `▸`, and the scope row is seen; on SOURCE the SOURCE rows are seen and FILTER folds
+- **THEN** the TONE rows and the scope row are seen
+- **AND** ENV, FILTER, SOURCE, FX and HIT show only their titles with `▸`
+- **AND** on SOURCE the SOURCE rows are seen and TONE folds
 
 ### Requirement: Folded pad panel scrolls when necessary
 
@@ -784,7 +773,7 @@ When labels and values do not fit, labels SHALL shorten (`vol`, `pit`, `atk`…)
 
 #### Scenario: A narrow window
 - **WHEN** the window is 70×40 and the edit is open on TONE
-- **THEN** the rows say `vol`, `pit`, `mute` with their whole values, and the frame title
+- **THEN** the rows say `vol`, `pit`, `pan`, `fine` with their whole values, and the frame title
   says `TONE 1/7`
 
 ### Requirement: The closed panel names the edit key
@@ -1182,7 +1171,7 @@ Other pads SHALL flash and show marks as before.
 
 ### Requirement: Pad edit page cells
 
-The Edit page SHALL have six page cells: `tone`, `sound`, `envelope` and `filter` on device pads 13 to 16, `pad fx` on pad 9 and `source` on pad 10. A press SHALL select that page for the knobs and SHALL NOT open or close pad edit. The selected cell SHALL be bright white. The line under the bank row SHALL name the page. In an open pad edit, LEFT and RIGHT with the panel closed SHALL go around the pages as Tab and Shift+Tab do.
+The Edit page SHALL have six page cells: `tone`, `hit`, `envelope` and `filter` on device pads 13 to 16, `pad fx` on pad 9 and `source` on pad 10. A press SHALL select that page for the knobs and SHALL NOT open or close pad edit. The selected cell SHALL be bright white. The line under the bank row SHALL name the page. In an open pad edit, LEFT and RIGHT with the panel closed SHALL go around the pages as Tab and Shift+Tab do.
 
 #### Scenario: The fx page cell opens FX in one press
 - **WHEN** the selected page is TONE and the owner presses device pad 9 on the Edit page
@@ -1191,7 +1180,7 @@ The Edit page SHALL have six page cells: `tone`, `sound`, `envelope` and `filter
 
 #### Scenario: LEFT on TONE opens FX
 - **WHEN** pad edit is open on TONE, the panel is hidden and the owner presses LEFT
-- **THEN** the page is SOUND
+- **THEN** the page is HIT
 
 #### Scenario: A page cell does not open pad edit
 - **WHEN** pad edit is closed and the owner presses `envelope` on the Edit page

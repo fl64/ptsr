@@ -101,6 +101,11 @@ P7 `roll`, Esc and Shift+N SHALL end Roll. Exit SHALL restore the ordinary roles
 - **WHEN** Help or a question opens over held pads
 - **THEN** releases end the relevant rolls without closing or answering the overlay
 
+#### Scenario: Page knobs keep their roles in Roll
+- **WHEN** Roll is on and the owner turns knob 5, which the knob strip names «decay»
+- **THEN** the decay of the selected pad changes and the rate stays
+- **AND** knob 7 still selects the rate
+
 ### Requirement: Roll looks like the other pad modes
 
 The pad grid SHALL keep its ordinary size and look.
@@ -146,3 +151,16 @@ Redraws and callback block lengths SHALL NOT change timing or release ownership.
 - **WHEN** MIDI starts and releases a roll while interface frame processing pauses
 - **THEN** the audio thread retains timing and honors the release
 - **AND** no UI timer supplies the repeated sound
+
+### Requirement: Marking pauses Roll
+
+During Roll, `mark pads`, `mark all 16` and the mark key SHALL start marking. Marking start SHALL end the held rolls. While marking is on, a pad hit SHALL follow the marking rules and SHALL NOT repeat. When marking ends, Roll SHALL continue with the same rate. The title SHALL show the MARK badge and the ROLL badge. Copy, swap, place and erase SHALL still refuse during Roll.
+
+#### Scenario: Marking pauses Roll
+- **WHEN** Roll is on at 1/16, the owner presses `mark pads` and hits pads 1 and 2
+- **THEN** pads 1 and 2 are marked and each hit sounds once, without repeats
+- **AND** after `mark off`, a held pad repeats at 1/16
+
+#### Scenario: Copy still refuses during Roll
+- **WHEN** Roll is on and the owner presses `copy pad`
+- **THEN** a notice says that Roll is on and names the control that ends it

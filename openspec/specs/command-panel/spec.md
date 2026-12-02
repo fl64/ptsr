@@ -380,7 +380,7 @@ A cell whose action changes a state SHALL show the current state below its label
 
 #### Scenario: Play range shows its state
 - **WHEN** the owner holds PAD BANK on Chop at 120×40 and presses `play range`
-- **THEN** the cell shows «play», «range» and «to end» before the press and «to cut» after it
+- **THEN** the cell shows «play», «range» and «slice» before the press and «to end» after it
 
 #### Scenario: Loop play shows its state at 80×26
 - **WHEN** the owner holds PAD BANK on Chop at 80×26 with the loop off and presses `loop play`
@@ -407,7 +407,7 @@ The panel SHALL show a state for these cells only.
 | pin wave | on, off |
 | auto cut | off, hand cuts, by hits and the slice count, equal and the slice count |
 | hear as pad | on, off |
-| play range | to end, to cut, slice |
+| play range | slice, to end, to cut |
 | loop | on, off |
 | metro | on, off |
 | pads are | steps, sounds |
@@ -491,11 +491,11 @@ Target choice, lists, questions, learning, map editing and text entry SHALL use 
 
 ### Requirement: Pad tools use the selected pad
 
-On Pads, Peak -1 dB SHALL use the selected pad's slice and the same matching rules as Chop normalization. It SHALL name the number of affected pads, preserve pad volumes and source data, and create one undo step. An empty or unavailable selection SHALL disable the cell. Ctrl+G on Pads SHALL run the same action. The existing Chop shortcut and custom action SHALL retain their behavior.
+On Pads, Peak -1 dB SHALL use the sample of the selected pad and the same rules as Chop normalization. It SHALL name the number of affected pads, preserve pad volumes and source data, and create one undo step. An empty or unavailable selection SHALL disable the cell. Ctrl+G on Pads SHALL run the same action. The existing Chop shortcut and custom action SHALL retain their behavior.
 
 #### Scenario: Peak adjustment follows the selected pad
-- **WHEN** the player selects a loaded slice pad while another slice is selected in Chop and presses Peak -1 dB
-- **THEN** only the pads of the selected pad's slice receive the sound gain
+- **WHEN** the player selects a loaded slice pad while a pad of another file is loaded and presses Peak -1 dB
+- **THEN** only the pads of the selected pad's sample receive the sound gain
 - **AND** one Undo restores their gain and their volume controls and source data stay intact
 
 #### Scenario: Empty pads cannot change the peak
@@ -640,6 +640,7 @@ Roll SHALL NOT be a work mode. P7 `roll` on the Pad and Pattern pages SHALL show
 P1 SHALL keep `screens`, and the screens view SHALL stay available.
 Roll SHALL stay on between Pads and Pattern and keep its rate. Another screen SHALL end Roll with the notice `roll off`.
 The owner selected this on 2026-12-01: a roll is recorded on the Pattern screen.
+Marking SHALL pause Roll. Other pad modes SHALL wait for Roll off.
 
 #### Scenario: Roll stays on between Pads and Pattern
 - **WHEN** Roll is on with rate 1/32 on Pads and the owner opens the screens view and selects Pattern
@@ -647,7 +648,7 @@ The owner selected this on 2026-12-01: a roll is recorded on the Pattern screen.
 - **AND** selecting Chop ends Roll with the notice `roll off`
 
 #### Scenario: Pad modes wait for Roll off
-- **WHEN** Roll is on and the owner presses `mark pads`, `copy pad`, `swap pads`, `place hits` or `erase hits`, or uses their keys
+- **WHEN** Roll is on and the owner presses `copy pad`, `swap pads`, `place hits` or `erase hits`, or uses their keys
 - **THEN** the mode does not start and the notice names P7 as the way out
 
 ### Requirement: Roll keeps its targets and way out visible

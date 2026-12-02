@@ -621,14 +621,15 @@ MIDI learn SHALL list both under CHOP.
 
 ### Requirement: Normalize
 
-The system SHALL, on Ctrl+G on Chop or on `norm` in the slice edit, set the sound gain of each pad that plays the selected slice. The loudest peak of what that pad plays SHALL sit at -1 dB. The sound gain SHALL be separate from the pad volume and SHALL NOT be limited by the pad volume range. The gain SHALL be at most +30 dB. The status SHALL show the gain and say when the limit stopped it. The file on disk SHALL NOT change.
+Ctrl+G on Chop and `norm` in the slice edit SHALL set one sound gain on all loaded pads of the sample. The loudest peak of the sample, or of its Chop region, SHALL sit at -1 dB. A slice placed later SHALL take the shared gain of its sample. The sound gain SHALL be separate from the pad volume and its range. The gain SHALL be at most +30 dB. The status SHALL show the gain and say when the limit stopped it. The file on disk SHALL NOT change.
 
 #### Scenario: Quiet break
-- **WHEN** the owner selects a slice whose pad peaks 6 dB below full scale and presses `norm`
-- **THEN** the pad sound gain is +5 dB, the pad volume stays, the status shows "+5 dB", and the pad plays without clipping
+- **WHEN** the sample peaks 6 dB below full scale and the owner presses `norm`
+- **THEN** each pad of the sample has the sound gain +5 dB and the status shows "+5 dB"
+- **AND** the pad volume stays, and the pad plays without clipping
 
 #### Scenario: Very quiet break
-- **WHEN** the pad peaks are 20 dB below full scale and the owner presses `norm`
+- **WHEN** the sample peaks 20 dB below full scale and the owner presses `norm`
 - **THEN** the pad sound gain is +19 dB, beyond the +6 dB pad volume limit
 
 #### Scenario: Twice in a row
@@ -638,6 +639,15 @@ The system SHALL, on Ctrl+G on Chop or on `norm` in the slice edit, set the soun
 #### Scenario: Chop without a pad
 - **WHEN** Chop was opened from Files, no pad plays the selected slice and the owner presses Ctrl+G
 - **THEN** the status says there is no pad to normalize
+
+#### Scenario: Normalize keeps the slice levels
+- **WHEN** two slices of one sample are on pads, the kick slice peaks at -6 dB and the hi-hat slice at -12 dB
+- **AND** the owner presses `norm`
+- **THEN** both pads have the sound gain +5 dB, so the hi-hat stays 6 dB quieter than the kick
+
+#### Scenario: A later slice takes the gain
+- **WHEN** the pads of a sample share the gain +5 dB and the owner puts one more slice of that sample on an empty pad
+- **THEN** the new pad has the sound gain +5 dB
 
 ### Requirement: Normalize is saved and can be undone
 
@@ -758,13 +768,13 @@ right hand moves with; `Tab` switches in order / by hand in the assign mode.
 - **THEN** the sample is cut into the next count of equal parts
 
 ### Requirement: Play modes
-`O` SHALL cycle Chop play modes:
+`O` SHALL cycle Chop play modes in this order:
+- "the slice": the whole slice under the cursor.
 - "to the end": cursor to region end, or sample end without a region.
 - "to the cut": cursor to its slice's end.
-- "the slice": the whole slice under the cursor.
 A green bar directly above the wave SHALL always show the next play span and follow cursor and cuts immediately.
 Help SHALL name the mode.
-Chop SHALL open in "to the end" without saving the mode.
+Chop SHALL open in "the slice" without saving the mode.
 
 #### Scenario: To the cut
 - **WHEN** the cursor stands in the middle of slice 3, the mode is "to the cut" and the
@@ -780,6 +790,11 @@ Chop SHALL open in "to the end" without saving the mode.
 - **WHEN** the owner presses `O` and moves the cursor into the next slice
 - **THEN** the green bar above the wave changes at once to the span the next play covers,
   and the help line names the mode
+
+#### Scenario: Chop opens in the slice play range
+- **WHEN** the owner opens a new chop with cuts, puts the cursor in the middle of slice 2 and presses play
+- **THEN** the whole slice 2 plays, from its start
+- **AND** one press of `O` selects "to the end"
 
 ### Requirement: The chop screen opens in silence
 

@@ -2,7 +2,7 @@
 
 ### Requirement: Normalize
 
-Ctrl+G on Chop and `norm` in the slice edit SHALL set one sound gain on every loaded pad that plays a part of the sample. The loudest peak of the sample SHALL sit at -1 dB. When the sample has a Chop region, the region SHALL give the peak. A slice that goes on a pad later SHALL take the gain of the other pads of its sample when they share one gain. The sound gain SHALL be separate from the pad volume and SHALL NOT be limited by the pad volume range. The gain SHALL be at most +30 dB. The status SHALL show the gain and say when the limit stopped it. The file on disk SHALL NOT change.
+Ctrl+G on Chop and `norm` in the slice edit SHALL set one sound gain on all loaded pads of the sample. The loudest peak of the sample, or of its Chop region, SHALL sit at -1 dB. A slice placed later SHALL take the shared gain of its sample. The sound gain SHALL be separate from the pad volume and its range. The gain SHALL be at most +30 dB. The status SHALL show the gain and say when the limit stopped it. The file on disk SHALL NOT change.
 
 #### Scenario: Quiet break
 - **WHEN** the sample peaks 6 dB below full scale and the owner presses `norm`

@@ -19,11 +19,11 @@ the parameters in this order, and the frame title names the pages in this order.
 - **AND** `K` moves from the last row of HIT to Volume on TONE.
 
 ### Requirement: The mute group is set like any pad parameter
-The system SHALL set the mute group as the third parameter of the HIT page of the pad
-edit, by the value keys (off, 1, …, 8, then it stops at 8) and by knob 3 of the page, for
-the change scope: every pad of the scope takes the group the selected pad steps to. The
-panel shows it on its own row of the HIT block, under the curve: `mute    off` or
-`mute    1`. `Ctrl+Z` undoes a change of it as any pad change.
+The mute group SHALL be the third parameter of the HIT page of the pad edit.
+The value keys and knob 3 of the page SHALL set it: off, 1, …, 8, then it stops at 8.
+Every pad of the change scope SHALL take the group that the selected pad steps to.
+The panel SHALL show it on its own row of the HIT block, under the curve: `mute      off`
+or `mute      1`. `Ctrl+Z` SHALL undo a change of it as any pad change.
 
 #### Scenario: A group for the marked pads
 - **WHEN** the owner presses `M`, hits pads Q, W and E, presses `M`, opens the edit,
@@ -60,8 +60,9 @@ Top pad, scope, file and mode rows SHALL always stay visible.
 
 #### Scenario: A shorter window folds the blocks
 - **WHEN** the window is 100×40, the edit of a pad with effects is open on TONE
-- **THEN** the TONE rows are seen, ENV, FILTER, SOURCE, FX and HIT show only their titles
-  with `▸`, and the scope row is seen; on SOURCE the SOURCE rows are seen and TONE folds
+- **THEN** the TONE rows and the scope row are seen
+- **AND** ENV, FILTER, SOURCE, FX and HIT show only their titles with `▸`
+- **AND** on SOURCE the SOURCE rows are seen and TONE folds
 
 ### Requirement: Narrow pad panel labels
 
@@ -77,3 +78,8 @@ When labels and values do not fit, labels SHALL shorten (`vol`, `pit`, `atk`…)
 ### Requirement: Pad page rows stay visible
 **Reason**: The owner could not see which block the knobs change (226). Only the block of the knob page shows its rows now.
 **Migration**: The other pages show their names. A page cell, Tab or the page knob opens a page and shows its rows.
+
+## REMOVED Scenarios
+
+#### Scenario: Every row in sight
+**Reason**: Change 226 shows only the block of the knob page. `A shorter window folds the blocks` covers the current panel.
