@@ -1608,7 +1608,8 @@ impl App {
             && ev
                 .origin()
                 .is_some_and(|port| port.contains("SMC-PAD-Master"))
-            && matches!(ev.control_key(), Some(input::midi::Key::Cc(31)))
+            // bank 2 knob 2 repeats knob 2 (234)
+            && matches!(ev.control_key(), Some(input::midi::Key::Cc(31 | 39)))
             && matches!(ev.event, midi::Event::Action(Action::SettingsValue(_)));
         let editor_suppressed = self.help_overlay.controller.editor.is_some()
             && match ev.event {
