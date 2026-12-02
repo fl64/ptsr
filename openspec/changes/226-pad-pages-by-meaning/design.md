@@ -9,6 +9,8 @@
 - The page name is HIT and the cell label is `hit`. The action keeps the name `edit.page_sound`, because saved keymaps, profiles and panel files can name it.
 - The one-cent step moves with fine tune to knob 6.
 
+- The owner asked to fold the blocks that the knobs do not change and to light the active block (2026-12-02). The block of the picked parameter is open with the pad edit open or closed, because the page knobs act in both states (179).
+
 ## Open questions
 
 None.

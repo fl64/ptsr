@@ -9,6 +9,7 @@ The owner asked why TONE and SOUND are two pages. TONE has volume, pitch and the
 - On TONE, knob 7 is volume, knob 5 pitch, knob 6 fine tune and knob 3 pan. Pitch and fine tune are neighbors on one knob row.
 - The `sound` cell of the Edit page becomes `hit`. The page order stays: TONE, ENV, FILTER, SOURCE, FX, HIT.
 - The action name `edit.page_sound` stays, so saved keymaps and profiles keep working.
+- The pad panel shows the rows of the knob page only. Its name is bright, also with the pad edit closed. The other pages show one title line each.
 
 ## Capabilities
 

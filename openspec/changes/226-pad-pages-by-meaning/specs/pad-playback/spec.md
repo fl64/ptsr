@@ -3,12 +3,13 @@
 ### Requirement: The pad panel in blocks
 
 The system SHALL group the parameter rows in this order: TONE, ENV, FILTER, SOURCE, FX, HIT.
-Each block SHALL show its page name above its rows. The current page name SHALL be bright. `Tab` turns the pages in this order, `I` `K` walk
+Each block SHALL show its page name. Only the block of the knob page SHALL show its rows, with the pad edit open or closed. Its name SHALL be bright. The other blocks SHALL show only their `▸` title lines. `Tab` turns the pages in this order, `I` `K` walk
 the parameters in this order, and the frame title names the pages in this order.
 
 #### Scenario: Blocks
 - **WHEN** the pad edit is open
-- **THEN** the panel shows the lines TONE, ENV, FILTER, SOURCE, FX, HIT in this order, each over its rows
+- **THEN** the panel shows the lines TONE, ENV, FILTER, SOURCE, FX, HIT in this order
+- **AND** only the block of the knob page shows its rows, and its name is bright
 
 #### Scenario: SOURCE last
 - **WHEN** the edit is on the reso of the FILTER page and the owner presses `K`
@@ -51,3 +52,28 @@ The Edit page SHALL have six page cells: `tone`, `hit`, `envelope` and `filter` 
 - **WHEN** pad edit is closed and the owner presses `envelope` on the Edit page
 - **THEN** pad edit stays closed and the line under the bank row names ENV
 - **AND** a knob turn changes an envelope value of the selected pad
+
+### Requirement: The pad panel fits the window
+The pad panel SHALL fit any window height and width.
+Unopened page blocks SHALL show `▸` title lines (`─ SOURCE ▸ ──`) at every window size.
+Top pad, scope, file and mode rows SHALL always stay visible.
+
+#### Scenario: A shorter window folds the blocks
+- **WHEN** the window is 100×40, the edit of a pad with effects is open on TONE
+- **THEN** the TONE rows are seen, ENV, FILTER, SOURCE, FX and HIT show only their titles
+  with `▸`, and the scope row is seen; on SOURCE the SOURCE rows are seen and TONE folds
+
+### Requirement: Narrow pad panel labels
+
+When labels and values do not fit, labels SHALL shorten (`vol`, `pit`, `atk`…) and the frame title SHALL name only the open page and its position (`TONE 1/7`).
+
+#### Scenario: A narrow window
+- **WHEN** the window is 70×40 and the edit is open on TONE
+- **THEN** the rows say `vol`, `pit`, `pan`, `fine` with their whole values, and the frame title
+  says `TONE 1/7`
+
+## REMOVED Requirements
+
+### Requirement: Pad page rows stay visible
+**Reason**: The owner could not see which block the knobs change (226). Only the block of the knob page shows its rows now.
+**Migration**: The other pages show their names. A page cell, Tab or the page knob opens a page and shows its rows.
