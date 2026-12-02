@@ -120,8 +120,13 @@ fn the_rate_role_leaves_master_bank_two_and_overlay_priorities_intact() {
             })
         ));
     }
-    for cc in 38..45 {
-        assert_eq!(turn(&profile, repeat, cc), None);
+    // bank 2 knobs 1 to 7 repeat bank 1, also in Roll (221)
+    let role = |cc: u8| match turn(&profile, repeat, cc) {
+        Some(Resolved::Step { target, steps, .. }) => Some(format!("{target:?} {steps}")),
+        other => other.map(|other| format!("{other:?}")),
+    };
+    for knob in 0..7u8 {
+        assert_eq!(role(38 + knob), role(30 + knob), "knob {}", knob + 1);
     }
     for mode in [
         Mode {

@@ -80,7 +80,6 @@ rows = [
 knob_pairs = [
   { scope = "chop", left = "slice.start", right = "slice.end" },
   { scope = "chop", left = "chop.region_start_pos", right = "chop.region_end_pos" },
-  { scope = "fx", left = "edit.param_2", right = "edit.param_3" },
   { scope = "pattern", left = "smc.position", right = "pattern.row" },
   { scope = "pattern", left = "pattern.bars", right = "transport.tempo" },
   { scope = "pattern", left = "pattern.view", right = "pattern.quantize" },
@@ -109,21 +108,33 @@ c16 = "panel.cell.16"
 f8 = "master.volume"
 e1 = "smc.position"
 e8 = "master.volume"
+# bank 2 knobs 1 to 7 repeat bank 1 (221)
+f1 = "smc.position"
 
 [screens.pads]
 left = "smc.list_prev"
 right = "smc.list_next"
-e2 = "smc.page_2"
+# knob 2 the page and knob 4 the bank that the screen shows (221)
+e2 = "edit.page"
 e3 = "smc.page_3"
-e4 = "smc.page_4"
+e4 = "bank"
 e5 = "smc.page_5"
 e6 = "smc.page_6"
 e7 = "smc.page_7"
+# bank 2 knobs 1 to 7 repeat bank 1 (221)
+f2 = "edit.page"
+f3 = "smc.page_3"
+f4 = "bank"
+f5 = "smc.page_5"
+f6 = "smc.page_6"
+f7 = "smc.page_7"
 
 [screens.files]
 left = "smc.list_prev"
 right = "smc.list_next"
 e1 = "files.scroll"
+# bank 2 knobs 1 to 7 repeat bank 1 (221)
+f1 = "files.scroll"
 
 [screens.chop]
 left = "smc.list_prev"
@@ -135,6 +146,14 @@ e4 = "slice.end"
 e5 = "chop.region_start_pos"
 e6 = "chop.region_end_pos"
 e7 = "chop.auto_amount"
+# bank 2 knobs 1 to 7 repeat bank 1 (221)
+f1 = "chop.cursor_pos"
+f2 = "chop.zoom"
+f3 = "slice.start"
+f4 = "slice.end"
+f5 = "chop.region_start_pos"
+f6 = "chop.region_end_pos"
+f7 = "chop.auto_amount"
 
 [screens.pattern]
 # Pairs on one row (177): 1 step, 2 row; 3 bars, 4 tempo; 5 view grid, 6 quantize; 7 strength, 8 master
@@ -145,20 +164,44 @@ e4 = "transport.tempo"
 e5 = "pattern.view"
 e6 = "pattern.quantize"
 e7 = "pattern.strength"
+# bank 2 knobs 1 to 7 repeat bank 1 (221)
+f1 = "smc.position"
+f2 = "pattern.row"
+f3 = "pattern.bars"
+f4 = "transport.tempo"
+f5 = "pattern.view"
+f6 = "pattern.quantize"
+f7 = "pattern.strength"
 
 [screens.repeat]
 e7 = "repeat.method"
+# bank 2 knobs 1 to 7 repeat bank 1 (221)
+f7 = "repeat.method"
 
 [screens.fx]
 left = "smc.list_prev"
 right = "smc.list_next"
-e2 = "edit.param_1"
-e3 = "edit.param_2"
-e4 = "edit.param_3"
-e5 = "edit.param_4"
+# knob 2 the slot; knobs 7, 5, 3, 6 the rows from top to bottom, as in pad edit (221)
+e2 = "edit.page"
+e3 = "edit.param_3"
+e5 = "edit.param_2"
+e6 = "edit.param_4"
+e7 = "edit.param_1"
+# bank 2 knobs 1 to 7 repeat bank 1 (221)
+f2 = "edit.page"
+f3 = "edit.param_3"
+f5 = "edit.param_2"
+f6 = "edit.param_4"
+f7 = "edit.param_1"
 
 [screens.settings]
 left = "smc.list_prev"
 right = "smc.list_next"
 e1 = "settings.row"
 e2 = "settings.value_next"
+# knob 3 the tab, as LEFT and RIGHT (221)
+e3 = "edit.page"
+# bank 2 knobs 1 to 7 repeat bank 1 (221)
+f1 = "settings.row"
+f2 = "settings.value_next"
+f3 = "edit.page"

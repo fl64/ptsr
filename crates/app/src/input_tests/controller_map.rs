@@ -223,13 +223,12 @@ fn last_knob_input_marks_its_bank() {
         drive.app.smc_knob_strip(Instant::now()).unwrap().last_bank,
         Some(0)
     );
-    let volume = drive.app.pads.volume_db[0];
     drive.bytes(port, &[0xB0, 44, 65]);
     drive.frame();
     let strip = drive.app.smc_knob_strip(Instant::now()).unwrap();
     assert_eq!(strip.last_bank, Some(1));
-    assert_eq!(strip.roles[1][6], ("-", false));
-    assert_eq!(drive.app.pads.volume_db[0], volume);
+    // bank 2 knob 7 repeats bank 1 knob 7, the first row of the page (221)
+    assert_eq!(strip.roles[1][6], strip.roles[0][6]);
 
     let connection = drive.midi().recorded_connection(port).unwrap();
     drive.midi().recorded_disconnect(port);

@@ -136,7 +136,7 @@ fn the_first_project_survives_a_controller_only_cycle() {
     screens_cell(&mut drive, "fx");
     assert_eq!(drive.app.screen, Screen::Fx);
     let original = drive.app.pads.fx[0].return_level;
-    turn(&mut drive, 34, 63);
+    turn(&mut drive, 35, 63);
     let fx = drive.app.pads.fx[0].return_level;
     assert_ne!(fx, original);
 

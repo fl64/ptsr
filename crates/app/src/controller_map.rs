@@ -512,7 +512,9 @@ impl App {
             Some("transport.tempo") if self.pattern_knobs() => ("tempo", true),
             Some("pattern.quantize") if self.pattern_knobs() => ("quantize", true),
             Some("pattern.strength") if self.pattern_knobs() => ("strength", true),
-            Some("settings.row") if self.path_picker.is_some() => ("folder", name == "e1"),
+            Some("settings.row") if self.path_picker.is_some() => {
+                ("folder", matches!(name, "e1" | "f1"))
+            }
             Some("settings.row") => (
                 "row",
                 self.screen == input::Screen::Settings
@@ -530,6 +532,7 @@ impl App {
                 },
                 self.screen == input::Screen::Chop && self.chop.is_some() && self.plan.is_none(),
             ),
+            Some("edit.page") if self.screen == input::Screen::Settings => ("tab", true),
             Some("files.scroll") => ("file", true),
             Some("projects.scroll") => ("select", true),
             Some(action) => {

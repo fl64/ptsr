@@ -373,7 +373,8 @@ fn every_current_keyboard_action_has_a_controller_route() {
                         profile.control_action(screen, false, "e3") == Some("smc.page_3")
                     }
                     Screen::Fx => {
-                        profile.control_action(screen, false, "e2") == Some("edit.param_1")
+                        // the FX rows follow knobs 7, 5, 3 and 6 as in pad edit (221)
+                        profile.control_action(screen, false, "e7") == Some("edit.param_1")
                     }
                     Screen::Chop => {
                         profile.control_action(screen, false, "e3") == Some("slice.start")
@@ -3543,7 +3544,8 @@ fn fx_knobs_change_the_current_slot() {
     let first = fx.app.pads.fx[0];
     let second = fx.app.pads.fx[1];
     list_button(&mut fx, true);
-    turn(&mut fx, 31, 65);
+    // row 1 is knob 7, as in pad edit (221)
+    turn(&mut fx, 36, 65);
     assert_eq!(fx.app.pads.fx[0], first);
     assert_ne!(fx.app.pads.fx[1].kind, second.kind);
 }
@@ -3783,34 +3785,35 @@ fn a_chop_bound_turn_keeps_the_current_panel_page() {
     assert_eq!(drive.app.panel.page(), 0);
 }
 
-/// Scenario "Bank 2 turns change no pad value" (controller-reach).
+/// Scenario "A knob does the same with the panel open" (controller-reach): bank 2 knobs 1
+/// to 7 give the same state and the same strip names as bank 1 on each view (221).
 #[test]
-fn bank_2_turns_change_no_pad_value() {
+fn a_knob_does_the_same_with_the_panel_open() {
     let sound = Arc::new(Sample::mono(vec![0.2; 48_000]));
     for view in ALL_VIEWS {
-        let mut drive = reach_drive(view, sound.clone());
-        drive.app.pads.selected = 0;
-        let pad = drive.app.pads.snapshot(0);
-        let (page, bank, selected) = (
-            drive.app.pads.page().0,
-            drive.app.pads.bank,
-            drive.app.pads.selected,
-        );
-        for cc in 38..=44 {
-            for value in [63, 65] {
-                turn(&mut drive, cc, value);
+        for knob in 0..7u8 {
+            let mut states = Vec::new();
+            for bank in [30u8, 38] {
+                let mut drive = reach_drive(view, sound.clone());
+                drive.app.pads.selected = 0;
+                for value in [65, 65, 63] {
+                    turn(&mut drive, bank + knob, value);
+                }
+                let strip = drive.app.smc_knob_strip(Instant::now()).unwrap();
+                assert_eq!(
+                    strip.roles[0][usize::from(knob)].0,
+                    strip.roles[1][usize::from(knob)].0,
+                    "{view:?} knob {}",
+                    knob + 1
+                );
+                // the first turn of each bank shows its own connection notice
+                let mut seen = drive.seen();
+                seen.notice = None;
+                states.push((seen, drive.app.pads.page().0, drive.app.settings_tab));
             }
+            assert!(states[0] == states[1], "{view:?} knob {}", knob + 1);
         }
-        assert!(drive.app.pads.snapshot(0) == pad, "{view:?}");
-        assert_eq!(
-            (
-                drive.app.pads.page().0,
-                drive.app.pads.bank,
-                drive.app.pads.selected
-            ),
-            (page, bank, selected),
-            "{view:?}"
-        );
+        let mut drive = reach_drive(view, sound.clone());
         let db = drive.app.master_db;
         turn(&mut drive, 45, 63);
         assert_eq!(drive.app.master_db, db - 1, "{view:?}");
@@ -5670,21 +5673,18 @@ seeded = ["SMC-PAD", "Recorded pads", "X-Session Pro"]
     select_layout_row(&mut drive, |row| matches!(row, MidiListRow::SmcLayoutApply));
     drive.tap(KeyCode::Enter, M::NONE);
     let saved = config::load_from(&path).config.midi;
-    for cc in 38..=43 {
+    // the change 124 pad roles go; bank 2 knobs repeat bank 1 (221)
+    for cc in 39..=43 {
         assert!(
             !saved["SMC-PAD"]["global"].contains_key(&format!("cc {cc}")),
             "cc {cc}"
         );
     }
-    assert_eq!(saved["SMC-PAD"]["pads"].len(), 2);
+    let role = |group: &str, cc: u8| saved["SMC-PAD"][group][&format!("cc {cc}")].as_str();
+    assert_eq!(role("global", 38), "smc.position");
+    assert_eq!(role("pads", 39), role("pads", 31));
 
     let mut restarted = saved_layout_drive(&path);
-    let abs = restarted.app.pads.selected_abs();
-    let pad = restarted.app.pads.snapshot(abs);
-    for cc in 38..=43 {
-        turn(&mut restarted, cc, 65);
-    }
-    assert!(restarted.app.pads.snapshot(abs) == pad);
     let volume = restarted.app.master_db;
     turn(&mut restarted, 45, 65);
     assert!(restarted.app.master_db > volume);
@@ -6141,7 +6141,7 @@ fn both_inputs_show_the_same_fx_return_feedback() {
     let level = keyboard.app.pads.fx[0].return_level;
     assert!(level < 100);
     for _ in level..100 {
-        turn(&mut controller, 34, 63);
+        turn(&mut controller, 35, 63); // row 4 is knob 6 (221)
     }
     assert_eq!(controller.app.pads.fx[0].return_level, level);
     assert_eq!(controller.app.fx_param, 3);
@@ -6424,7 +6424,7 @@ fn knob_1_moves_the_step_in_both_views() {
     assert_eq!((drive.app.pads.bank, drive.app.pads.selected), (1, 1));
 }
 
-/// A saved map of the current layout without the FX return knob (CC 34) of change 111.
+/// A saved map of the current layout without the FX return knob (CC 35) of change 111.
 fn map_without_fx_return(files: &TransitionFiles) -> PathBuf {
     let mut fresh = Drive::smc_offline();
     fresh.midi().recorded_smc_setup();
@@ -6432,7 +6432,7 @@ fn map_without_fx_return(files: &TransitionFiles) -> PathBuf {
     let mut learned = fresh.app.learned.clone();
     let fx = learned.get_mut("SMC-PAD").unwrap().get_mut("fx").unwrap();
     assert!(
-        fx.remove("cc 34").is_some(),
+        fx.remove("cc 35").is_some(),
         "the shipped map has the FX return knob"
     );
     let path = files.0.join("no-return.toml");
@@ -6466,7 +6466,7 @@ fn the_layout_review_offers_a_missing_shipped_role() {
     );
     open_layout_review(&mut drive);
     assert!(drive.app.midi_list().iter().any(|row| matches!(row,
-        MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 34)"))));
+        MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 35)"))));
 }
 
 /// Scenario "A new role waits for the owner" (input-devices).
@@ -6478,13 +6478,13 @@ fn a_new_role_waits_for_the_owner() {
     open_layout_review(&mut drive);
     select_layout_row(
         &mut drive,
-        |row| matches!(row, MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 34)")),
+        |row| matches!(row, MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 35)")),
     );
     assert!(matches!(drive.app.ask, Some(Ask::SmcLayout(_))));
     drive.tap(KeyCode::Esc, M::NONE);
     let restarted = saved_layout_drive(&path);
     assert!(
-        !restarted.app.learned["SMC-PAD"]["fx"].contains_key("cc 34"),
+        !restarted.app.learned["SMC-PAD"]["fx"].contains_key("cc 35"),
         "keeping the old map adds no role"
     );
 
@@ -6492,17 +6492,17 @@ fn a_new_role_waits_for_the_owner() {
     open_layout_review(&mut drive);
     select_layout_row(
         &mut drive,
-        |row| matches!(row, MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 34)")),
+        |row| matches!(row, MidiListRow::SmcLayoutSlot(slot) if slot.label().contains("(cc 35)")),
     );
     drive.tap(KeyCode::Enter, M::NONE);
     let mut restarted = saved_layout_drive(&path);
-    assert!(restarted.app.learned["SMC-PAD"]["fx"].contains_key("cc 34"));
+    assert!(restarted.app.learned["SMC-PAD"]["fx"].contains_key("cc 35"));
     restarted.tap(KeyCode::F(4), M::NONE);
     let before = restarted.app.pads.fx[restarted.app.fx_slot];
-    turn(&mut restarted, 34, 63);
+    turn(&mut restarted, 35, 63);
     assert_ne!(
         restarted.app.pads.fx[restarted.app.fx_slot], before,
-        "knob 5 changes the return"
+        "knob 6 changes the return"
     );
 }
 
@@ -6621,4 +6621,169 @@ fn slice_page_selects_the_same_neighbor_as_the_keyboard() {
             pads.app.chop.as_ref().unwrap().selected
         );
     }
+}
+
+/// What the screen shows that a knob can change: the seen state and the shown values.
+fn shown_values(drive: &mut Drive) -> String {
+    let frame = drive.frame();
+    let (mut seen, extra, _) = reach_result(drive, &frame);
+    seen.notice = None;
+    let app = &drive.app;
+    let chop = app.chop.as_ref().map(|c| {
+        format!(
+            "{:?} {:?} {:?} {} {} {}",
+            c.view, c.range, c.markers, c.cursor, c.selected, c.threshold_db
+        )
+    });
+    format!(
+        "{seen:?} {extra} {chop:?} {:?} {} {} {:?} {:?} {:?} {} {} {:?}",
+        app.pads.page(),
+        app.browser.selected,
+        app.master_db,
+        app.pattern_view.division,
+        app.pattern_view.browse_cell,
+        app.pads.pattern,
+        app.fx_slot,
+        app.fx_param,
+        app.pads.fx,
+    )
+}
+
+/// A screen with items for every knob: a pattern with hits and a folder with files.
+fn knob_drive(view: panel::View, sound: Arc<Sample>, files: &TransitionFiles) -> Drive {
+    let mut drive = reach_drive(view, sound);
+    drive.app.pads.pattern = Some(session::PatternState {
+        slot: "A1".into(),
+        bars: 2,
+        quantize: "off".into(),
+        strength: 50,
+        hits: vec![[0, 0, 100, 0], [240, 17, 100, 0]],
+    });
+    for name in ["a.wav", "b.wav", "c.wav"] {
+        std::fs::write(files.0.join(name), b"").unwrap();
+    }
+    drive.app.browser = browser::Browser::new(Some(files.0.clone()));
+    drive
+}
+
+/// Scenario "Every bound knob changes a visible item" (controller-reach).
+/// `knob_strip::tests` draws the same strip at 80x26 and 120x40.
+#[test]
+fn every_bound_knob_changes_a_visible_item() {
+    let sound = Arc::new(Sample::mono(vec![0.2; 48_000]));
+    let files = TransitionFiles::new();
+    for view in ALL_VIEWS {
+        for knob in 0..8u8 {
+            let mut drive = knob_drive(view, sound.clone(), &files);
+            let (name, bound) =
+                drive.app.smc_knob_strip(Instant::now()).unwrap().roles[0][usize::from(knob)];
+            let start = shown_values(&mut drive);
+            let mut changed = false;
+            for value in [65, 65, 63, 63, 63] {
+                turn(&mut drive, 30 + knob, value);
+                let strip = drive.app.smc_knob_strip(Instant::now()).unwrap();
+                changed |= shown_values(&mut drive) != start
+                    || strip.value.is_some_and(|value| value != start);
+            }
+            // a gray name has no item here; "-" has no role
+            assert!(
+                bound || !changed || name == "-",
+                "{view:?} knob {} {name}",
+                knob + 1
+            );
+            if bound {
+                assert!(changed, "{view:?} knob {} {name} changes nothing", knob + 1);
+            }
+        }
+    }
+}
+
+/// Scenario "Knob 1 selects the slice in hand with the panel open" (controller-reach).
+#[test]
+fn knob_1_selects_the_slice_in_hand_with_the_panel_open() {
+    let sound = Arc::new(Sample::mono(vec![0.2; 48_000]));
+    let mut results = Vec::new();
+    for cc in [30u8, 38] {
+        let mut drive = reach_drive_from(hold_drive(), panel::View::Chop, sound.clone());
+        manual_cell(&mut drive);
+        assert_eq!(drive.app.chop.as_ref().unwrap().selected, 0);
+        if cc == 38 {
+            hold(&mut drive, true);
+            assert!(drive.app.panel_snapshot().is_some(), "the panel is open");
+        }
+        drive.bytes(SMC, &[0xB0, cc, 65]);
+        let frame = drive.frame();
+        assert!(matches!(drive.app.plan, Some(chop::Plan::ByHand(_))));
+        assert_eq!(drive.app.chop.as_ref().unwrap().selected, 1, "cc {cc}");
+        let commands = frame
+            .commands()
+            .iter()
+            .map(|command| format!("{:?}", std::mem::discriminant(*command)))
+            .collect::<Vec<_>>();
+        assert!(!commands.is_empty(), "the slice plays");
+        results.push(commands);
+    }
+    assert_eq!(results[0], results[1]);
+}
+
+/// Scenario "FX knobs follow the screen rows" (controller-reach).
+#[test]
+fn fx_knobs_follow_the_screen_rows() {
+    let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
+    let drive = reach_drive(panel::View::Fx, sound.clone());
+    let names = drive.app.smc_knob_strip(Instant::now()).unwrap().roles[0];
+    let rows = [
+        "edit.param_1",
+        "edit.param_2",
+        "edit.param_3",
+        "edit.param_4",
+    ];
+    let shipped = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/devices/smc-pad.toml"),
+    )
+    .unwrap();
+    // knobs 7, 5, 3 and 6 hold rows 1 to 4, as in pad edit
+    for (knob, row) in [
+        ("e7", rows[0]),
+        ("e5", rows[1]),
+        ("e3", rows[2]),
+        ("e6", rows[3]),
+    ] {
+        assert!(
+            shipped.contains(&format!("{knob} = \"{row}\"")),
+            "{knob} {row}"
+        );
+    }
+    assert_eq!(names[5].0, "return");
+    for (cc, row) in [(36u8, 0usize), (34, 1), (32, 2), (35, 3)] {
+        let mut drive = reach_drive(panel::View::Fx, sound.clone());
+        let before = drive.app.pads.fx;
+        for value in [65, 65, 63, 63, 63] {
+            turn(&mut drive, cc, value);
+        }
+        assert_ne!(drive.app.pads.fx, before, "row {}", row + 1);
+        assert_eq!(drive.app.fx_slot, 0);
+    }
+    let mut drive = reach_drive(panel::View::Fx, sound);
+    turn(&mut drive, 31, 65);
+    assert_eq!(drive.app.fx_slot, 1, "knob 2 selects the other slot");
+}
+
+/// Scenario "Settings knob 3 selects the tab" (controller-reach).
+#[test]
+fn settings_knob_3_selects_the_tab() {
+    let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
+    let mut drive = reach_drive(panel::View::Settings, sound.clone());
+    let mut keyboard = reach_drive(panel::View::Settings, sound);
+    let tab = drive.app.settings_tab;
+    turn(&mut drive, 32, 65);
+    assert_ne!(drive.app.settings_tab, tab);
+    list_button(&mut keyboard, true);
+    assert_eq!(
+        drive.app.settings_tab, keyboard.app.settings_tab,
+        "as RIGHT does"
+    );
+    let strip = drive.app.smc_knob_strip(Instant::now()).unwrap();
+    assert_eq!(strip.roles[0][2].0, "tab");
+    assert_eq!(strip.roles[1][2].0, "tab");
 }

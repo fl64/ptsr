@@ -3239,7 +3239,9 @@ impl App {
         {
             return;
         }
-        let smc_selector = port.contains("SMC-PAD-Master") && matches!(control, "e1" | "cc 30");
+        // bank 2 knob 1 repeats knob 1 (221)
+        let smc_selector =
+            port.contains("SMC-PAD-Master") && matches!(control, "e1" | "cc 30" | "f1" | "cc 38");
         if self.path_picker.is_some() {
             if smc_selector {
                 for _ in 0..steps.unsigned_abs() {
@@ -3259,7 +3261,7 @@ impl App {
             return;
         }
         if port.contains("SMC-PAD-Master")
-            && matches!(control, "e6" | "cc 35")
+            && matches!(control, "e6" | "cc 35" | "f6" | "cc 43")
             && target == StepTarget::List(ListTarget::Page)
         {
             if self.panel.owner() == Some(port)
@@ -3324,8 +3326,18 @@ impl App {
             StepTarget::List(ListTarget::Settings) if self.screen == Screen::Settings => {
                 Some(Action::SettingsRow(if right { 1 } else { -1 }))
             }
+            // knob 3 selects the Settings tab, as LEFT and RIGHT do (221)
+            StepTarget::List(ListTarget::Page) if self.screen == Screen::Settings => {
+                Some(if right {
+                    Action::SettingsTab
+                } else {
+                    Action::SettingsTabPrev
+                })
+            }
+            // knob 2 selects the pad page with the edit closed too, as the page knobs act (221)
             StepTarget::List(ListTarget::Page)
-                if self.screen == Screen::Fx || (self.screen == Screen::Pads && self.edit) =>
+                if self.screen == Screen::Fx
+                    || (self.screen == Screen::Pads && !self.pattern_view.overview) =>
             {
                 Some(if right {
                     Action::PageNext

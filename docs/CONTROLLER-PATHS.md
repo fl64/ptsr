@@ -76,7 +76,7 @@ step and its cancel control. It stays after the PAD BANK release.
 | Set up a pad | Select a parameter page on Edit (`1/3`). Turn E7, E5, E3 and E6. Pad has Play mode, Pitch gate, Copy and Clear. | P1 Screens keeps values. P1/P4 answer a question. |
 | Mute groups: the closed hat stops the open hat | Pads Edit P13 Tone (`1/3`). Turn E3 for the mute group (`0/0`). | Listen to the pad hits. |
 | The pad panel in a small window | With the panel hidden, LEFT or RIGHT selects the edit page (`1/1`). Knobs 7, 5, 3 and 6 change values, also with the edit closed (`0/0`). | Read bank 1 and the master line at the bottom. |
-| Effects: drive, reverb, delay | Screens P16 FX (`2/4`). P13 Prev slot or P14 Next slot (`1/3`). E2–E5 edit the slot. Edit P9 Pad FX opens sends (`1/3`). | Listen to each send. |
+| Effects: drive, reverb, delay | Screens P16 FX (`2/4`). P13 Prev slot or P14 Next slot (`1/3`), or turn E2. E7, E5, E3 and E6 change rows 1 to 4. Edit P9 Pad FX opens sends (`1/3`). | Listen to each send. |
 | Undo a change to the pads | Fixed Undo (`1/3`). The notice says what came back. | Undo is grey with nothing to undo, and a press says «nothing to undo». |
 | What is set on a pad | Screens P13 Pads (`2/4`). Select a pad. Pad P9 Play mode (`1/3`). | Read the mode and values. |
 | Waves on the pads | Edit P10 Source (`1/3`). Turn E5 and E3 for pad region start and end (`0/0`). | Wave drawing is an observation. |
@@ -291,7 +291,7 @@ and listening checks. The transport reference is `renders/92-command-panel.wav`.
 | --- | --- | --- |
 | Open shared FX from Pads | F4 (1) | From Pad: PAD BANK, P1 Screens, P16 FX (3) |
 | Select the other slot | Tab (1) | LEFT or RIGHT with the panel closed (1) |
-| Change Return from the first row | Down three times, then Left or Right (4) | E5 turn (0 presses) |
+| Change Return from the first row | Down three times, then Left or Right (4) | E6 turn (0 presses) |
 | Mute or unmute the selected return | M (1) | Hold PAD BANK and press P5 Mute return (2) |
 | Return to Pads | F2 (1) | Hold PAD BANK, LEFT, P13 Pads (3) |
 

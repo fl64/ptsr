@@ -342,9 +342,19 @@ pub fn seed_bindings(
         true,
     );
     if !had_fx {
+        let mut seeded = std::collections::HashSet::new();
         for (scope, key, action) in roles {
             if *scope == Group::Fx.scope() {
-                assign_binding(learned, profile, Group::Fx, *key, action.clone());
+                // bank 2 repeats bank 1 (221): a second key of a profile action keeps the first
+                let name = action.primary().to_string();
+                if seeded.insert(name) {
+                    assign_binding(learned, profile, Group::Fx, *key, action.clone());
+                } else if let Some(map) = learned
+                    .get_mut(profile)
+                    .and_then(|groups| groups.get_mut(Group::Fx.key()))
+                {
+                    map.insert(key.to_string(), action.clone().into());
+                }
             }
         }
     }
@@ -2508,7 +2518,23 @@ mod tests {
                     MidiBinding::Press("pattern.strength".into()),
                 ),
             ]
-            .into(),
+            .into_iter()
+            .chain(
+                // Bank 2 knobs 1 to 7 repeat bank 1 (221).
+                [
+                    "smc.position",
+                    "pattern.row",
+                    "pattern.bars",
+                    "transport.tempo",
+                    "pattern.view",
+                    "pattern.quantize",
+                    "pattern.strength",
+                ]
+                .iter()
+                .zip(38..)
+                .map(|(name, cc)| (format!("cc {cc}"), MidiBinding::Press((*name).into()))),
+            )
+            .collect(),
         );
         assert_eq!(app.learned, expected);
         let mut profile = app.profiles.remove(0);

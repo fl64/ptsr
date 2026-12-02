@@ -753,7 +753,6 @@ mod tests {
                 "chop.region_start_pos",
                 "chop.region_end_pos",
             ),
-            (Group::Fx.scope(), "edit.param_2", "edit.param_3"),
             (pattern, "smc.position", "pattern.row"),
             (pattern, "pattern.bars", "transport.tempo"),
             (pattern, "pattern.view", "pattern.quantize"),
@@ -772,7 +771,12 @@ mod tests {
             let control = |role| {
                 let (_, key, _) = roles
                     .iter()
-                    .find(|(found, _, action)| *found == scope && action == role)
+                    .find(|(found, key, action)| {
+                        // bank 2 repeats bank 1 (221): the pair is checked on bank 1
+                        *found == scope
+                            && action == role
+                            && profile.name_of(*key).is_some_and(|n| n.starts_with('e'))
+                    })
                     .unwrap();
                 profile.name_of(*key).unwrap()
             };
@@ -782,12 +786,13 @@ mod tests {
                 "{left}/{right} use {first}/{second}"
             );
         }
-        assert_eq!(pairs.len(), 6);
+        assert_eq!(pairs.len(), 5);
         // Knob 7 strength sits beside the master knob 8 on the top row.
         let strength = roles
             .iter()
-            .find(|(found, _, action)| *found == pattern && action == "pattern.strength")
+            .filter(|(found, _, action)| *found == pattern && action == "pattern.strength")
             .map(|(_, key, _)| profile.name_of(*key).unwrap())
+            .find(|name| name.starts_with('e'))
             .unwrap();
         assert!(adjacent(strength, "e8"), "strength uses {strength}");
     }
