@@ -2,7 +2,7 @@
 
 ### Requirement: A new chop of a trimmed pad covers the trim
 
-When the owner opens Chop from a pad that plays its own piece of a file, and no chop of that file exists, the new chop SHALL use that piece as the Chop region.
+The owner can open Chop from a pad that plays its own piece of a file when no chop of that file exists. Then the new chop SHALL use that piece as the Chop region.
 The chop SHALL add no cuts at the piece edges. Slice 1 SHALL start at the piece start.
 The pad SHALL keep its piece until the owner puts a slice on that pad.
 An existing chop of the file SHALL keep its region and its cuts.

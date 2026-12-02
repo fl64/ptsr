@@ -5,7 +5,7 @@ The owner trims a sample on its pad and chops it from that pad. The chop covers 
 ## What Changes
 
 - A new chop of a trimmed pad covers only the trim: the trim becomes the Chop region, without extra cuts.
-- Slice 1 starts at the trim start. The parts before and after the trim stay outside the region and are dimmed.
+- Slice 1 starts at the trim start. The parts before and after the trim stay outside the region. Chop shows them dim.
 - The pad that opened the chop keeps its trim until the owner puts a slice on it.
 - An existing chop of the same file stays as it is, so its linked pads keep their sound.
 
