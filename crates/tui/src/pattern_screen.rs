@@ -161,7 +161,13 @@ fn loop_map(view: &PatternOverview, page: usize, width: usize) -> Line<'static> 
     Line::from(spans)
 }
 
-pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view: &PatternOverview) {
+pub(super) fn pattern_overview(
+    frame: &mut Frame,
+    area: Rect,
+    pads: &Pads,
+    view: &PatternOverview,
+    s: &Status,
+) {
     if area.width < 40 || area.height == 0 {
         return;
     }
@@ -173,31 +179,24 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
     let first = view.first_cell;
     let line = |y: u16| Rect::new(area.x, y, area.width, 1);
 
-    // One header line: screen, transport, length, page and the mode badge.
+    // One header line: the common title, then length, page and the mode badge.
     let pages = view.total_cells.div_ceil(count.max(1)).max(1);
     let page = first / count.max(1) + 1;
     let bars = view.total_cells / bar_cells;
-    let mut title = format!(" F5 PATTERN  {}", view.status);
-    if let Some(step) = view.hit_destination
-        && !(first..first + count).contains(&step)
-    {
-        title.push_str(&format!(
-            "  ◆ {}.{}",
-            step / bar_cells + 1,
-            step % bar_cells + 1
-        ));
-    }
-    if !view.length.is_empty() {
-        title.push_str(&format!("  {}", view.length));
-    }
-    if view.total_cells > 0 {
-        let unit = if count >= bar_cells { "bar" } else { "page" };
-        let total = if count >= bar_cells { bars } else { pages };
-        title.push_str(&format!("  {unit} {page}/{total}"));
-    }
-    if let Some(state) = &view.state_label {
-        title.push_str(&format!("  {state}"));
-    }
+    // Status, hit destination, length, page, state: the first three yield room first.
+    let mut parts = [
+        Some(view.status.clone()),
+        view.hit_destination
+            .filter(|step| !(first..first + count).contains(step))
+            .map(|step| format!("◆ {}.{}", step / bar_cells + 1, step % bar_cells + 1)),
+        Some(view.length.clone()).filter(|length| !length.is_empty()),
+        (view.total_cells > 0).then(|| {
+            let unit = if count >= bar_cells { "bar" } else { "page" };
+            let total = if count >= bar_cells { bars } else { pages };
+            format!("{unit} {page}/{total}")
+        }),
+        view.state_label.clone(),
+    ];
     // The badge takes at most three fifths of the line, enough for a word of a long row
     // name: the name ends with `…` at a word boundary when one fits.
     let badge = view.mode.as_ref().map(|mode| {
@@ -206,13 +205,13 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
             .as_deref()
             .map_or_else(String::new, |name| format!(" {name}"));
         let room = width * 3 / 5;
-        if Span::raw(format!("[{mode}{name}]")).width() <= room {
-            format!("[{mode}{name}] ")
+        if Span::raw(format!(" {mode}{name} ")).width() <= room {
+            format!(" {mode}{name} ")
         } else if let Some(name) = view.mode_name.as_deref() {
-            let keep = room.saturating_sub(Span::raw(format!("[{mode} ]")).width());
-            format!("[{mode} {}] ", clip_name(name, keep))
+            let keep = room.saturating_sub(Span::raw(format!(" {mode}  ")).width());
+            format!(" {mode} {} ", clip_name(name, keep))
         } else {
-            format!("[{}] ", clip_name(mode, room.saturating_sub(2)))
+            format!(" {} ", clip_name(mode, room.saturating_sub(2)))
         }
     });
     let badge_width = badge.as_deref().map_or(0, |badge| Span::raw(badge).width());
@@ -228,9 +227,32 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
         && (view.empty.is_some() || rows.len() + bank_rules + 6 <= usize::from(area.height));
     let compact = has_map && !map_row;
     let reserve = if compact { 6 } else { 0 };
-    let title = clip_label(&title, width.saturating_sub(badge_width + reserve));
-    let gap = width.saturating_sub(Span::raw(&title).width() + badge_width);
-    let mut spans = vec![Span::styled(title, Style::new().fg(CYAN).bold())];
+    let joined = |parts: &[Option<String>]| {
+        parts
+            .iter()
+            .flatten()
+            .map(|part| format!("  {part}"))
+            .collect::<String>()
+    };
+    // The page and the state keep their room: lower badges yield to them.
+    let kept = Span::raw(joined(&parts[3..])).width();
+    let mut spans = widgets::title(
+        screen_head("F5 PATTERN", None),
+        &s.badges,
+        area.width,
+        badge_width + reserve + kept,
+    )
+    .spans;
+    let head = spans.iter().map(Span::width).sum::<usize>();
+    let room = width.saturating_sub(head + badge_width + reserve);
+    for lost in [0, 2, 1] {
+        if Span::raw(joined(&parts)).width() > room {
+            parts[lost] = None;
+        }
+    }
+    let title = clip_label(&joined(&parts), room);
+    let gap = width.saturating_sub(head + Span::raw(&title).width() + badge_width);
+    spans.push(Span::styled(title, Style::new().fg(DIM)));
     if compact {
         let map = loop_map(view, count, gap.saturating_sub(2));
         let padding = gap.saturating_sub(map.width() + 1);
@@ -241,7 +263,7 @@ pub(super) fn pattern_overview(frame: &mut Frame, area: Rect, pads: &Pads, view:
         spans.push(Span::raw(" ".repeat(gap)));
     }
     if let Some(badge) = badge {
-        spans.push(Span::styled(badge, Style::new().fg(MARK).bold()));
+        spans.push(Span::styled(badge, Style::new().fg(BG).bg(MARK).bold()));
     }
     frame.render_widget(Line::from(spans), line(area.y));
 

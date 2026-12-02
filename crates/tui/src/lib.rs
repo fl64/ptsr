@@ -1071,7 +1071,7 @@ fn draw_inner(
     match screen {
         Screen::ProjectPicker(p) => frame.render_widget(project_picker(p, s, body.width), body),
         Screen::Pads(p) => match &p.overview {
-            Some(overview) => pattern_overview(frame, body, p, overview),
+            Some(overview) => pattern_overview(frame, body, p, overview, s),
             None => pads(frame, body, p, s),
         },
         Screen::Fx(f) => fx(frame, body, f, s),
@@ -2930,16 +2930,17 @@ mod tests {
             ];
             let rows = draw_badge_rows(&Screen::Chop(Box::new(view)), w, h, badges);
             let text = row_text(&rows, 1);
-            for label in ["F3 CHOP", "LISTEN", "IN HAND", "COPY", "SWAP", "128 slices"] {
+            let (count, variant) = if w == 80 && which.0 == 128 {
+                ("128sl", format!("#{}/{}", which.0, which.1))
+            } else {
+                ("128 slices", format!("chop {} of {}", which.0, which.1))
+            };
+            for label in ["F3 CHOP", "LISTEN", "IN HAND", "COPY", "SWAP", count] {
                 assert!(text.contains(label), "{w}: {label}: {text}");
             }
-            assert!(
-                text.contains(&format!("chop {} of {}", which.0, which.1)),
-                "{text}"
-            );
+            assert!(text.contains(&variant), "{text}");
             let mut name_view = chop_demo(&wave);
             name_view.file = &file;
-            name_view.which = Some(which);
             let name_rows = draw_badge_rows(
                 &Screen::Chop(Box::new(name_view)),
                 w,
@@ -2960,10 +2961,7 @@ mod tests {
                 "wide glyphs keep their two-cell spacing"
             );
             assert_eq!(rows[1].len(), w as usize);
-            assert!(
-                !text.contains("EDIT"),
-                "the fourth optional badge cannot appear"
-            );
+            assert!(!text.contains("EDIT"), "the fourth badge cannot appear");
             if w == 80 {
                 assert!(text.contains("IN HAND/COPY/SWAP"), "{text}");
                 assert!(text.contains("ASK") && !text.contains("REC"));
@@ -3020,14 +3018,14 @@ mod tests {
                     let row = &term.backend().buffer().content()[w as usize..2 * w as usize];
                     let text: String = row.iter().map(|c| c.symbol()).collect();
                     assert_eq!(
-                        row[10..20].iter().map(|c| c.symbol()).collect::<String>(),
+                        row[14..24].iter().map(|c| c.symbol()).collect::<String>(),
                         if playing {
                             " LISTEN ▶ "
                         } else {
                             " LISTEN   "
                         }
                     );
-                    for cell in &row[10..20] {
+                    for cell in &row[14..24] {
                         assert_eq!(
                             (cell.fg, cell.bg),
                             if playing { (BG, CYAN) } else { (DIM, BG) }
@@ -3171,7 +3169,7 @@ mod tests {
                                             .unwrap();
                                         at - 1..at + 9
                                     } else {
-                                        10..20
+                                        14..24
                                     };
                                     // Assignment audition keeps the existing idle LISTEN slot.
                                     let active = playing && name != "ASSIGN";
@@ -3576,7 +3574,7 @@ mod tests {
                                 .find(|&y| row_text(&rows, y).contains("F2 PADS"))
                                 .unwrap();
                             let row = &rows[y];
-                            let slot = 10..20;
+                            let slot = 14..24;
                             let text: String = row[slot.clone()]
                                 .iter()
                                 .map(|cell| cell.0.as_str())
@@ -3653,7 +3651,7 @@ mod tests {
             .expect("the title line");
         let title = row_text(&rows, y);
         assert!(
-            title.contains("F2 PADS              MARK · hit pads · 3 marked "),
+            title.contains("F2 PADS                  MARK · hit pads · 3 marked "),
             "{title}"
         );
         assert!(

@@ -227,6 +227,16 @@ pub(super) fn pad_line(p: &Pads, mut spans: Vec<Span<'static>>, with_bank: bool)
     Line::from(spans)
 }
 
+/// The start of every screen title: the inverse name badge, 14 cells wide, then the
+/// 10-cell state slot. An idle slot is blank, so the badges after it keep their column.
+pub(super) fn screen_head(name: &str, slot: Option<(&str, Style)>) -> Vec<Span<'static>> {
+    let (text, style) = slot.unwrap_or(("", Style::new().fg(DIM).bg(BG)));
+    vec![
+        Span::styled(format!(" {name:<12} "), Style::new().fg(BG).bg(TEXT)),
+        Span::styled(format!("{text:<10}"), style),
+    ]
+}
+
 /// Keep fixed slots first. Compact labels before dropping lower-priority badges.
 pub(super) fn title<'a>(
     mut fixed: Vec<Span<'a>>,

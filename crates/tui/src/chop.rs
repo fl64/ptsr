@@ -100,11 +100,7 @@ pub(super) fn draw(
     let mut variant = c
         .which
         .map_or_else(String::new, |(i, n)| format!(" · chop {i} of {n}"));
-    let fixed = vec![
-        Span::styled(" F3 CHOP ", Style::new().fg(BG).bg(TEXT)),
-        " ".into(),
-        Span::styled(badge, badge_style),
-    ];
+    let fixed = screen_head("F3 CHOP", Some((badge, badge_style)));
     let fixed_width = fixed.iter().map(Span::width).sum::<usize>();
     let mode_width: usize = s
         .badges
@@ -125,11 +121,13 @@ pub(super) fn draw(
     let file_reserve = (header.width as usize)
         .saturating_sub(fixed_width + mode_width + suffix_width + 3)
         .min(12);
+    // No room for a file name: its spacer goes too, so the question badge stays.
+    let spacer = if file_reserve == 0 { 0 } else { 3 };
     let mut heading = title(
         fixed,
         &s.badges,
         header.width,
-        suffix_width + 3 + file_reserve,
+        suffix_width + spacer + file_reserve,
     );
     let details = Line::from(vec![
         format!("   cuts of {}", c.file).into(),
@@ -141,9 +139,11 @@ pub(super) fn draw(
         heading.spans.extend(details.spans);
     } else {
         let file_width = room.saturating_sub(suffix_width + 3);
-        heading
-            .spans
-            .push(format!("   {}", title_detail(c.file, file_width)).into());
+        if file_width > 0 {
+            heading
+                .spans
+                .push(format!("   {}", title_detail(c.file, file_width)).into());
+        }
         heading.spans.push(variant.into());
         heading.spans.push(slice_count.fg(DIM));
     }

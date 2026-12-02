@@ -511,11 +511,7 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, p: &Pads, s: &Status) {
     };
     frame.render_widget(
         title(
-            vec![
-                Span::styled(" F2 PADS ", Style::new().fg(BG).bg(TEXT)),
-                " ".into(),
-                Span::styled(badge, badge_style),
-            ],
+            screen_head("F2 PADS", Some((badge, badge_style))),
             &s.badges,
             f.title.width,
             0,

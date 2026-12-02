@@ -45,7 +45,7 @@ pub struct Settings<'a> {
 pub(super) fn draw(frame: &mut Frame, area: Rect, st: &Settings, s: &Status) {
     let [header, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
     let heading = title(
-        vec![Span::styled(" F12 SETTINGS ", Style::new().fg(BG).bg(TEXT))],
+        screen_head("F12 SETTINGS", None),
         &s.badges,
         header.width,
         0,

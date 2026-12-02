@@ -5,12 +5,7 @@ use super::*;
 /// The project picker of Ctrl+P (11), drawn over the whole body in place of the screen
 /// (as [`PathPickerView`] takes the rows of the Paths tab in place of theirs).
 pub(super) fn project_picker(p: &ProjectPickerView, s: &Status, width: u16) -> Paragraph<'static> {
-    let mut lines = vec![title(
-        vec![Span::styled(" PROJECTS ", Style::new().fg(BG).bg(TEXT))],
-        &s.badges,
-        width,
-        0,
-    )];
+    let mut lines = vec![title(screen_head("PROJECTS", None), &s.badges, width, 0)];
     if p.entries.is_empty() {
         lines.push("no projects yet — type a name".fg(DIM).into());
     }
@@ -84,7 +79,7 @@ pub(super) fn draw(frame: &mut Frame, area: Rect, f: &Files, s: &Status) {
     };
     let reserve = note.width().min(20);
     let mut heading = title(
-        vec![Span::styled(" F6 FILES ", Style::new().fg(BG).bg(TEXT))],
+        screen_head("F6 FILES", None),
         &s.badges,
         pf.title.width,
         reserve,

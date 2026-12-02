@@ -2040,10 +2040,10 @@ fn check_frame(case: Case, buffer: &Buffer) {
         | Mode::PatternStepCursor
         | Mode::PatternStepTarget
         | Mode::PatternStepAdd
-        | Mode::PatternStepSafety => require("[STEP · pads = sounds]"),
-        Mode::PatternStepSteps => require("[STEP · pads = steps of rec-20261031-200404"),
-        Mode::PatternStepSounds => require("[STEP · pads = sounds]"),
-        Mode::PatternStepFinePage => require("[STEP · pads = steps of kick]"),
+        | Mode::PatternStepSafety => require("STEP · pads = sounds"),
+        Mode::PatternStepSteps => require("STEP · pads = steps of rec-20261031-200404"),
+        Mode::PatternStepSounds => require("STEP · pads = sounds"),
+        Mode::PatternStepFinePage => require("STEP · pads = steps of kick"),
         Mode::Help
         | Mode::HelpKeys
         | Mode::PatternHelp
@@ -2118,7 +2118,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("metro");
         }
         Mode::PatternActionsStep => {
-            require("[STEP");
+            require("STEP");
             // Framed cells wrap a label by words: P1 reads "place off" over two lines.
             require("place");
             require("undo");
@@ -2309,7 +2309,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
         }
         Mode::PatternControls => {
             // The fields need a valid pattern; the frame test checks them.
-            require("[SETUP]");
+            require("SETUP");
         }
         Mode::Info => require("Offline fixture: the target is unchanged"),
         Mode::Done => require("Offline fixture: operation complete"),
@@ -2434,6 +2434,8 @@ fn check_frame(case: Case, buffer: &Buffer) {
 
 #[cfg(test)]
 mod tests {
+    mod one_look;
+
     use super::*;
 
     /// Scenario "Audio help names the click level controls".
@@ -2987,7 +2989,7 @@ L="none"
                             rows.join("\n")
                         );
                         if layer == "controls" {
-                            assert!(rows[1].contains("[SETUP]"));
+                            assert!(rows[1].contains("SETUP"));
                         }
                         if layer == "question" {
                             assert!(rows[1].contains("ASK"), "{}", rows[1]);
@@ -3054,7 +3056,7 @@ L="none"
                     let text = screen_text(shown, &keymap, app, now);
                     let rows = text.lines().collect::<Vec<_>>();
                     assert!(
-                        rows[1].contains("F5 PATTERN") && rows[1].contains("[SETUP]"),
+                        rows[1].contains("F5 PATTERN") && rows[1].contains("SETUP"),
                         "{text}"
                     );
                     assert!(text.contains("[bars "), "the focused field shows: {text}");
@@ -3069,7 +3071,7 @@ L="none"
                     closed.apply(Action::Back);
                     let text = screen_text(shown, &keymap, closed, now);
                     assert!(
-                        !text.contains("[SETUP]") && text.contains(" setup  bars"),
+                        !text.contains("SETUP") && text.contains(" setup  bars"),
                         "{text}"
                     );
                 }
@@ -3093,7 +3095,7 @@ L="none"
             app.apply(Action::PatternParamNext);
             let text = screen_text(case, &keymap, app, now);
             let rows = text.lines().collect::<Vec<_>>();
-            assert!(rows[1].contains("[SETUP]"), "{size:?}: {}", rows[1]);
+            assert!(rows[1].contains("SETUP"), "{size:?}: {}", rows[1]);
             assert!(text.contains("[record quantize"), "{size:?}: {text}");
             assert!(
                 rows.iter()
@@ -3672,10 +3674,7 @@ L="none"
                     .chunks(size.0 as usize)
                     .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
                     .collect::<Vec<_>>();
-                assert!(
-                    rows.iter()
-                        .any(|row| row.contains("[STEP · pads = sounds]"))
-                );
+                assert!(rows.iter().any(|row| row.contains("STEP · pads = sounds")));
                 assert!(rows.iter().any(|row| row.contains("F5 PATTERN")));
                 if mode == Mode::PatternStepSafety {
                     assert!(
@@ -3734,9 +3733,9 @@ L="none"
         };
         for size in SIZES {
             let long = if size.0 == 80 {
-                "[STEP · pads = steps of rec-20261031-200404 20…]"
+                "STEP · pads = steps of rec-20261031-200404 20…"
             } else {
-                "[STEP · pads = steps of rec-20261031-200404 20 minute take]"
+                "STEP · pads = steps of rec-20261031-200404 20 minute take"
             };
             let (title, over) = lines(Mode::PatternStepSteps, size);
             assert!(
@@ -3748,17 +3747,14 @@ L="none"
                 "{size:?}: {over}"
             );
             let (title, over) = lines(Mode::PatternStepSounds, size);
-            assert!(
-                title.contains("[STEP · pads = sounds]"),
-                "{size:?}: {title}"
-            );
+            assert!(title.contains("STEP · pads = sounds"), "{size:?}: {title}");
             assert!(
                 over.ends_with("1 · · · 2 · · · 3 · · · 4 · · ·"),
                 "{size:?}: {over}"
             );
             let (title, over) = lines(Mode::PatternStepFinePage, size);
             assert!(
-                title.contains("[STEP · pads = steps of kick]"),
+                title.contains("STEP · pads = steps of kick"),
                 "{size:?}: {title}"
             );
             let beyond = if size.0 == 80 {
@@ -4656,7 +4652,7 @@ L="none"
             assert!(!shown.contains("Bksp clear"), "{shown}");
             // Setup is a line on the Pattern screen; the command panel stays (175).
             assert!(
-                shown.contains("[SETUP]") && !shown.contains("BANKS · pads"),
+                shown.contains("SETUP") && !shown.contains("BANKS · pads"),
                 "{shown}"
             );
         }

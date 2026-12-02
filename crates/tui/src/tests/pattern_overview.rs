@@ -39,8 +39,25 @@ fn view(rows: Vec<Vec<PatternCell>>, beat_cells: usize, total: usize) -> Pattern
 
 fn draw(width: u16, height: u16, pads: &Pads, view: &PatternOverview) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(width, height)).unwrap();
-    term.draw(|frame| pattern_overview(frame, Rect::new(0, 0, width, height), pads, view))
-        .unwrap();
+    term.draw(|frame| {
+        let status = Status {
+            badges: Vec::new(),
+            save: SaveStatus::Clean,
+            backend: None,
+            recording: false,
+            buffer_size: 128,
+            sample_rate: 48_000,
+            load_peak: 0.0,
+            xruns: 0,
+            master_db: 0,
+            meters: ([-60.0, -60.0], [-60.0, -60.0], None, false),
+            no_releases: false,
+            notice: None,
+            project: None,
+        };
+        pattern_overview(frame, Rect::new(0, 0, width, height), pads, view, &status)
+    })
+    .unwrap();
     term.backend().buffer().clone()
 }
 
@@ -340,9 +357,9 @@ fn step_edit_badge_and_pad_keys_show_the_pads_mode() {
         let buffer = draw(width, height, &idle_pads(), &shown);
         let line = row(&buffer, 0);
         let kept = if width == 80 {
-            "[STEP · pads = steps of rec-20261031-200404 20…]"
+            "STEP · pads = steps of rec-20261031-200404 20…"
         } else {
-            "[STEP · pads = steps of rec-20261031-200404 20 minute take of the hats]"
+            "STEP · pads = steps of rec-20261031-200404 20 minute take of the hats"
         };
         assert!(
             line.contains(kept) && line.contains("F5 PATTERN"),
@@ -360,7 +377,7 @@ fn step_edit_badge_and_pad_keys_show_the_pads_mode() {
         shown.mode_name = Some("kick".into());
         let buffer = draw(width, height, &idle_pads(), &shown);
         assert!(
-            row(&buffer, 0).contains("[STEP · pads = steps of kick]"),
+            row(&buffer, 0).contains("STEP · pads = steps of kick"),
             "{width}x{height}"
         );
         // pads = sounds shows the beat numbers again
@@ -369,7 +386,7 @@ fn step_edit_badge_and_pad_keys_show_the_pads_mode() {
         shown.pads_steps = false;
         let buffer = draw(width, height, &idle_pads(), &shown);
         assert!(
-            row(&buffer, 0).contains("[STEP · pads = sounds]"),
+            row(&buffer, 0).contains("STEP · pads = sounds"),
             "{width}x{height}"
         );
         for (index, mark) in [(0, "1"), (1, "·"), (4, "2"), (5, "·"), (12, "4")] {
