@@ -24,9 +24,15 @@ fn recipe_titles(drive: &Drive) -> Vec<&'static str> {
         .collect()
 }
 
-/// The control column of the first step of a recipe.
+/// The control column of the steps of a recipe. Only the selected recipe shows its
+/// steps (220), so the helper reads them with that recipe selected.
 fn step_keys(drive: &Drive, title: &str) -> Vec<String> {
-    let rows = drive.app.task_rows(&drive.keymap);
+    let recipes = drive.app.recipes();
+    let index = recipes
+        .iter()
+        .position(|recipe| recipe.title == title)
+        .unwrap();
+    let rows = drive.app.task_rows_selected(&drive.keymap, index);
     let at = rows
         .iter()
         .position(|(key, text)| key.is_empty() && text.ends_with(title))
@@ -73,7 +79,7 @@ fn f1_opens_on_the_tasks_of_the_current_screen() {
             "Write steps",
             "Change one hit",
             "Erase a pad",
-            "Length, tempo and grid",
+            "Bars, tempo, grid",
             "Undo"
         ]
     );
@@ -115,7 +121,7 @@ fn recipes_name_smc_pad_controls_after_a_controller_input() {
     assert_eq!(drive.app.help_overlay.recipe, 1);
     let record = step_keys(&drive, "Record a beat");
     assert_eq!(record, ["RECORD", "pads", "RECORD"]);
-    let length = step_keys(&drive, "Length, tempo and grid");
+    let length = step_keys(&drive, "Bars, tempo, grid");
     assert!(length.iter().any(|key| key.contains("knob")), "{length:?}");
     // A key press makes the keyboard the last input again.
     drive.tap(KeyCode::Up, M::NONE);
@@ -139,7 +145,7 @@ fn pitch_gate_details_open_under_its_recipe() {
     assert!(!more(&drive), "closed when F1 opens");
     let index = recipe_titles(&drive)
         .iter()
-        .position(|title| *title == "Set up a pad")
+        .position(|title| *title == "Pad setup")
         .unwrap();
     for _ in 0..index {
         drive.tap(KeyCode::Down, M::NONE);

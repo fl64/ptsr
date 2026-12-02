@@ -671,11 +671,11 @@ fn settings_help_follows_the_current_controls() {
         drive.tap(KeyCode::Down, M::NONE);
     }
     for (tab, hint, description) in [
-        (0, "audio value", Some("Change and save the audio value.")),
-        (1, "latest MIDI input", None),
+        (0, "J L change", Some("Change and save the audio value.")),
+        (1, "next tab", None),
         (
             2,
-            "MIDI",
+            "J L change",
             Some("Open the row or save the pending MIDI binding."),
         ),
         (3, "folder picker", Some("Open the folder picker.")),
@@ -703,9 +703,9 @@ fn settings_help_follows_the_current_controls() {
     assert!(drive.app.path_picker.is_some());
     let hint = hint_for(&drive.app).unwrap();
     assert!(
-        hint.contains("Left/Right")
-            && hint.contains("Enter uses this folder")
-            && hint.contains("Esc")
+        hint.contains("Left Right browse")
+            && hint.contains("Enter use")
+            && hint.contains("Esc cancel")
     );
     drive.tap(KeyCode::Esc, M::NONE);
     assert!(drive.app.path_picker.is_none());

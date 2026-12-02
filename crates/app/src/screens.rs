@@ -1821,9 +1821,10 @@ fn render_app_layers(
         app.filter_help_groups(keymap, groups, kitty, None)
     };
     let history = app.message_history();
+    let hint = hint_for(&app);
     let help = tui::Help {
         groups: &groups,
-        hint: hint_for(&app),
+        hint: hint.as_deref(),
         full: app
             .help_open
             .then(|| app.full_help_view(&help_keys, &history))
@@ -2055,7 +2056,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
                 Mode::Help if case.screen == Screen::Pads => {
                     require("[THIS SCREEN]");
                     require("Play pads");
-                    require("Set up a pad");
+                    require("Pad setup");
                 }
                 Mode::HelpKeys => {
                     require("[KEYS]");
@@ -2063,7 +2064,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
                 }
                 Mode::PatternHelp => {
                     require("Record a beat");
-                    require("Length, tempo and grid");
+                    require("Bars, tempo, grid");
                 }
                 Mode::PatternHelpKeys => require("PATTERN · "),
                 _ => {}
@@ -2282,7 +2283,7 @@ fn check_frame(case: Case, buffer: &Buffer) {
         Mode::PatternStepEmpty => require("no hit"),
         Mode::PatternStepAdd => {
             require("vel 80");
-            require("added one hit");
+            require("hit added");
         }
         Mode::PatternStepTriplet => require("grid 1/16T"),
         Mode::PatternStepTarget => {
@@ -2530,11 +2531,7 @@ mod tests {
                 .iter()
                 .map(|cell| cell.symbol())
                 .collect::<String>();
-            assert!(
-                text.contains("J/L changes and saves"),
-                "{}\n{text}",
-                case.name()
-            );
+            assert!(text.contains("J L change"), "{}\n{text}", case.name());
         }
     }
 
@@ -2722,12 +2719,18 @@ mod tests {
                         // the newest notice: a pass that ended first has its own Done notice
                         let warning = app.notices.history().front().unwrap().clone();
                         assert_eq!(warning.level, Level::Warn, "{cause}: {warning:?}");
-                        assert!(warning.text.contains(match cause {
-                            "phase" => "Idle",
+                        let expected = match cause {
+                            "phase" => "idle",
                             "newer" => "newer",
                             "full" => "row-limit refusals",
                             _ => "omitted onsets",
-                        }));
+                        };
+                        // an interrupted take gives one count of lost hits (220)
+                        assert!(
+                            warning.text.contains(expected) || warning.text.contains("hits lost"),
+                            "{cause}: {}",
+                            warning.text
+                        );
                         if cause == "full" {
                             assert_eq!(app.pads.pattern.as_ref().unwrap().hits.len(), 4096);
                             assert_eq!(app.pattern_record_state().unwrap().captured_onsets, 0);
@@ -3876,7 +3879,7 @@ L="none"
                 assert!(help.contains(text), "{text}: {help}");
             }
             assert!(
-                rows[size.1 as usize - 4].contains("row toggle hides empty rows."),
+                rows[size.1 as usize - 4].contains("empty rows shown"),
                 "{}",
                 rows[size.1 as usize - 4]
             );
@@ -5330,11 +5333,7 @@ L="none"
                 } else {
                     "Shift: 1 ct"
                 };
-                let back = if smc {
-                    "PAD BANK + 1 close"
-                } else {
-                    "Esc back"
-                };
+                let back = if smc { "P1 close" } else { "Esc back" };
                 for expected in [
                     "SOUND",
                     "L 100 %",

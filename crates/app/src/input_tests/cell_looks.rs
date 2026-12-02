@@ -388,7 +388,7 @@ fn a1_keeps_the_chosen_step_through_edit_and_undo() {
         };
         assert_eq!(presses, [(0, velocity)], "keyboard {keyboard}");
         let notice = drive.last_notice();
-        assert!(notice.text.contains("step 17: added one hit"), "{notice:?}");
+        assert!(notice.text.contains("step 17: hit added"), "{notice:?}");
         assert!(notice.text.contains("Kick"), "{notice:?}");
         assert_eq!(drive.app.pads.pattern.as_ref().unwrap().hits[0][0], 3840);
 

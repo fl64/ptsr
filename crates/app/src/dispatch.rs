@@ -200,15 +200,18 @@ impl App {
             self.post_notice(
                 Level::Warn,
                 (
-                    "A1 recording owns the pads: finish the pass before placement or marking."
-                        .into(),
+                    "A1 recording owns the pads: finish the pass.".into(),
                     Instant::now(),
                 ),
             );
             return false;
         }
         if self.ask.is_none() && self.performance_active() && Self::starts_pad_mode(action) {
-            self.performance_notice("Roll is on: P7 roll or Esc ends it first.");
+            self.performance_notice(if self.input_sources.last_is_smc() {
+                "Roll is on: P7 ends it first."
+            } else {
+                "Roll is on: Esc ends it first."
+            });
             return false;
         }
         match action {
@@ -397,10 +400,13 @@ impl App {
                 && crate::chop::assign_deaf(&a) =>
             {
                 // The refusal names the controls of the last input device (134).
-                let text = if self.input_sources.last_is_smc() {
-                    "assigning: PAD BANK + 4 applies, PAD BANK + 1 leaves"
-                } else {
-                    "assigning: Enter applies, Esc leaves"
+                let smc = self.input_sources.last_is_smc();
+                let text = match (self.by_hand(), smc) {
+                    // by hand each hit is on its pad already: only the way out is left (222)
+                    (true, true) => "placing: P1 place off",
+                    (true, false) => "placing: Esc place off",
+                    (false, true) => "assigning: P4 applies, P1 leaves",
+                    (false, false) => "assigning: Enter applies, Esc leaves",
                 };
                 self.post_notice(Level::Info, (text.into(), Instant::now()));
             }
@@ -499,8 +505,7 @@ impl App {
                 self.post_notice(
                     Level::Info,
                     (
-                        "Learn works on the work screens. On Settings, the MIDI tab learns controls."
-                            .into(),
+                        "Learn works on work screens and Settings MIDI.".into(),
                         Instant::now(),
                     ),
                 );
@@ -530,7 +535,7 @@ impl App {
                 self.ui.hide_pads = !self.ui.hide_pads;
                 let result = match &self.user_path {
                     Some(p) => config::save_section(p, "ui", &self.ui),
-                    None => Err("the pads choice is not saved: fix the config file first".into()),
+                    None => Err("pads choice not saved: fix the config file".into()),
                 };
                 if let Err(e) = result {
                     log::error!("{e}");
@@ -646,11 +651,12 @@ impl App {
                     let snapped = (placed == chop::Cut::Snapped).then_some("marker snapped to hit");
                     let pads = match shorter.len() {
                         0 => None,
-                        1 => Some(format!("pad {} is shorter now; Ctrl+Z returns", shorter[0])),
-                        _ => Some(format!(
-                            "pads {} are shorter now; Ctrl+Z returns",
-                            shorter.join(", ")
+                        1 => Some(format!(
+                            "pad {} is shorter · {}",
+                            shorter[0],
+                            self.undo_words()
                         )),
+                        n => Some(format!("{n} pads are shorter · {}", self.undo_words())),
                     };
                     let text = match (snapped, pads) {
                         (Some(a), Some(b)) => Some(format!("{a}; {b}")),
@@ -942,12 +948,13 @@ impl App {
                         Action::ChopParts | Action::ChopEqualParts => {
                             c.next_parts();
                             if linked > 0 {
-                                self.post_notice(Level::Warn, (
-                                    format!(
-                                        "{linked} pads keep their old slices and no longer follow the cuts; {undo} links them again"
+                                self.post_notice(
+                                    Level::Warn,
+                                    (
+                                        format!("{linked} pads keep their old slices · {undo}"),
+                                        Instant::now(),
                                     ),
-                                    Instant::now(),
-                                ));
+                                );
                             }
                         }
                         Action::ChopHits => {
@@ -960,9 +967,7 @@ impl App {
                                 text.push_str(&format!(" (were {were}) · {undo} brings them back"));
                             }
                             if linked > 0 {
-                                text.push_str(&format!(
-                                    "; {linked} pads keep their old slices, {undo} links them again"
-                                ));
+                                text.push_str(&format!(" · {linked} pads kept · {undo}"));
                             }
                             self.post_notice(
                                 if linked > 0 { Level::Warn } else { Level::Done },
@@ -983,9 +988,7 @@ impl App {
                                         ));
                                     }
                                     if linked > 0 {
-                                        text.push_str(&format!(
-                                            "; {linked} pads keep their old slices, {undo} links them again"
-                                        ));
+                                        text.push_str(&format!(" · {linked} pads kept · {undo}"));
                                     }
                                     self.post_notice(
                                         if linked > 0 { Level::Warn } else { Level::Done },
@@ -1358,7 +1361,7 @@ impl App {
                     };
                     let result = match &self.user_path {
                         Some(p) => config::save_section(p, "browser", &section),
-                        None => Err("favorites are not saved: fix the config file first".into()),
+                        None => Err("favorites not saved: fix the config file".into()),
                     };
                     if let Err(e) = result {
                         log::error!("{e}");
@@ -2748,7 +2751,10 @@ impl App {
                             let cuts = if n == 1 { "cut" } else { "cuts" };
                             let mut text = format!("{n} {cuts} at {db:.0} dB");
                             if changed > 0 {
-                                text.push_str(&format!("; {changed} pads changed; Ctrl+Z returns"));
+                                text.push_str(&format!(
+                                    " · {changed} pads changed · {}",
+                                    self.undo_words()
+                                ));
                             }
                             self.post_notice(Level::Info, (text, now));
                         }
@@ -3554,6 +3560,11 @@ impl App {
         mods: &mut input::HeldModifiers,
     ) -> bool {
         let old = std::mem::replace(&mut self.notice_origin, Origin::Keyboard);
+        self.input_sources.undo_key = Some(
+            self.help_bindings(keymap, Action::Undo)
+                .into_iter()
+                .find(|key| key != "none"),
+        );
         self.note_backspace_key(k, kitty);
         let quit = self.keyboard_event_inner(keymap, k, kitty, keys_down, held, mods);
         self.notice_origin = old;

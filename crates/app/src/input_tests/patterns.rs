@@ -800,7 +800,11 @@ fn f1_pages_resize_content_and_tabs_clamp_without_editing_work() {
         drive.app.post_system_notice(
             Level::Info,
             (
-                format!("Result {index:02}: {}", "long result ".repeat(18)),
+                // a long cause after a file path, as a config error gives
+                format!(
+                    "Result {index:02}: /tmp/result.toml: {}",
+                    "long result ".repeat(17)
+                ),
                 Instant::now(),
             ),
         );
@@ -1050,7 +1054,7 @@ fn pattern_panel_creates_defaults_clamps_length_and_preserves_hidden_rows() {
             drive
                 .last_notice()
                 .text
-                .contains(if playing { "Idle" } else { "count-in" }),
+                .contains(if playing { "idle" } else { "count-in" }),
             "{}",
             drive.last_notice().text
         );
@@ -2779,7 +2783,7 @@ fn record_controls_pattern_phases_refuse_audio_capture_and_keep_the_pass() {
                     .all(|c| !matches!(c, Command::PatternRecordEnd { .. }))
             );
             assert!(
-                drive.last_notice().text.contains("finish the pattern pass"),
+                drive.last_notice().text.contains("finish it first"),
                 "{phase}"
             );
             drive.tap(KeyCode::Char('t'), M::CONTROL);
@@ -5140,7 +5144,7 @@ fn app_capture_interruption_freezes_the_last_accepted_gate_without_ack() {
             .notices
             .history()
             .iter()
-            .any(|n| n.text.contains("Pattern recording interrupted"))
+            .any(|n| n.text.contains("Pattern take interrupted"))
     );
     drive
         .app
@@ -5985,7 +5989,7 @@ fn pattern_autosave_saves_recovered_gates_without_a_stopped_callback_ack() {
                     .notices
                     .history()
                     .iter()
-                    .any(|n| n.text.contains("Pattern recording interrupted"))
+                    .any(|n| n.text.contains("Pattern take interrupted"))
             );
         }
     }
@@ -6788,7 +6792,7 @@ fn pattern_manual_save_lost_audio_recovers_before_or_after_the_request_without_a
                     .notices
                     .history()
                     .iter()
-                    .any(|n| n.text.contains("Pattern recording interrupted"))
+                    .any(|n| n.text.contains("Pattern take interrupted"))
             );
         }
     }
@@ -7047,7 +7051,7 @@ fn pattern_lifecycle_quit_completes_gate_without_a_final_callback() {
                         .notices
                         .history()
                         .iter()
-                        .any(|n| n.text.contains("Pattern recording interrupted")),
+                        .any(|n| n.text.contains("Pattern take interrupted")),
                     stage == "lost"
                 );
                 let take = drive.app.pads.pattern.clone();
@@ -7640,7 +7644,7 @@ fn global_pattern_undo_refuses_a_newer_swap_until_normal_undo_restores_addresses
                 .front()
                 .unwrap()
                 .text
-                .contains("the newer swap comes first")
+                .contains("undo the newer swap first")
         );
         completed_pass_undo(&mut drive, source);
         assert_eq!(drive.app.history.len(), 1);
@@ -10601,7 +10605,7 @@ fn pitch_gate_feedback_preserves_parameter_pages() {
                         assert!(
                             help.iter()
                                 .any(|(keys, text)| keys == "details"
-                                    && text.contains("Set up a pad"))
+                                    && text.contains("Pad setup"))
                         );
                         assert!(
                             pitch_gate_more(&mut drive)
@@ -12929,7 +12933,7 @@ fn the_erase_notice_names_the_smc_pad_undo() {
     drive.frame();
     let text = &drive.last_notice().text;
     assert!(
-        text.contains("erased") && text.contains("PAD BANK + 2 undo"),
+        text.contains("erased") && text.contains("P2 undo"),
         "{text}"
     );
     assert!(!text.contains("Ctrl+Z"), "{text}");
@@ -13044,7 +13048,7 @@ fn the_pad_edit_help_comes_first() {
     assert_eq!(groups[0].name, "PATTERN");
 }
 
-/// Opens F1 on Pads, selects "Set up a pad" and opens its `more` line, then closes F1.
+/// Opens F1 on Pads, selects "Pad setup" and opens its `more` line, then closes F1.
 fn pitch_gate_more(drive: &mut Drive) -> String {
     let was_open = drive.app.help_open;
     if !was_open {
@@ -13054,7 +13058,7 @@ fn pitch_gate_more(drive: &mut Drive) -> String {
         .app
         .recipes()
         .iter()
-        .position(|recipe| recipe.title == "Set up a pad")
+        .position(|recipe| recipe.title == "Pad setup")
         .unwrap();
     for _ in 0..index {
         drive.tap(KeyCode::Down, M::NONE);
@@ -13131,7 +13135,7 @@ fn one_undo_history_covers_passes_and_steps() {
         drive
             .last_notice()
             .text
-            .contains("the newer swap comes first"),
+            .contains("undo the newer swap first"),
         "{}",
         drive.last_notice().text
     );

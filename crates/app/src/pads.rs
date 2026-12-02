@@ -1967,7 +1967,7 @@ impl App {
         } else if self.pads.file[abs].is_none() {
             Some("Swap what? This pad holds nothing.")
         } else if self.pads.missing[abs] {
-            Some("Swap what? The file this pad plays is gone.")
+            Some("Swap what? This pad's file is gone.")
         } else {
             None
         }
@@ -1999,10 +1999,7 @@ impl App {
         if self.pads.missing[abs] {
             self.post_notice(
                 Level::Warn,
-                (
-                    "Copy what? The file this pad plays is gone.".into(),
-                    Instant::now(),
-                ),
+                ("Copy what? This pad's file is gone.".into(), Instant::now()),
             );
             return;
         }
@@ -2056,7 +2053,7 @@ impl App {
                 pad_name(&self.pads, abs),
                 self.copy_name(&snap)
             ));
-            lines.extend(overwrite_footer(self.undo_words()));
+            lines.extend(overwrite_footer(&self.undo_words()));
             // a changed target asks again: only the same question, still open, places
             if !matches!(&self.ask,
                 Some(Ask::CopyPad { source: s, lines: old })
@@ -2218,7 +2215,7 @@ impl App {
                     file_name(&path)
                 ),
             ];
-            lines.extend(overwrite_footer(self.undo_words()));
+            lines.extend(overwrite_footer(&self.undo_words()));
             let asked = matches!(
                 &self.ask,
                 Some(Ask::PutFile {
@@ -2792,7 +2789,10 @@ impl App {
             (
                 match was {
                     pads::Source::Slice(_) => {
-                        format!("pad {key} no longer follows the cuts; Ctrl+Z links it back")
+                        format!(
+                            "pad {key} no longer follows the cuts · {}",
+                            self.undo_words()
+                        )
                     }
                     _ => format!(
                         "{}: {:.3} s",

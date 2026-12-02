@@ -59,6 +59,9 @@ mod layout_216;
 #[path = "pad_performance.rs"]
 mod pad_performance;
 
+#[path = "short_words.rs"]
+mod short_words;
+
 #[path = "preset_walk.rs"]
 mod preset_walk;
 
@@ -4689,7 +4692,7 @@ fn learn_on_settings_explains_the_refusal() {
     assert_eq!(drive.app.screen, Screen::Settings);
     assert_eq!(drive.app.settings_tab, tab);
     assert!(
-        drive.last_notice().text.contains("MIDI tab"),
+        drive.last_notice().text.contains("Settings MIDI"),
         "{}",
         drive.last_notice().text
     );
@@ -4724,7 +4727,7 @@ fn the_mode_line_shows_an_item_in_hand() {
     let strip = drive.app.smc_knob_strip(now).unwrap();
     assert_eq!(
         strip.mode.as_deref(),
-        Some("IN HAND tone.wav · hit a pad · PAD BANK + 1 cancel")
+        Some("IN HAND tone.wav · hit a pad · PAD BANK: P1 cancel")
     );
     assert!(
         !drive.app.panel.visible(),
@@ -4772,10 +4775,7 @@ fn smc_pad_input_switches_hints_to_controller_words() {
     let (drive, _files) = file_in_hand_by_smc();
     assert!(drive.app.input_sources.last_is_smc());
     let line = drive.app.mode_line(Instant::now()).unwrap();
-    assert!(
-        line.contains("hit a pad") && line.contains("PAD BANK + 1"),
-        "{line}"
-    );
+    assert!(line.contains("hit a pad") && line.contains("P1"), "{line}");
     assert!(!line.contains("Enter") && !line.contains("Esc"), "{line}");
     drive.app.smc_knob_strip(Instant::now());
     assert!(tui::pads::smc_words(), "the Files text names the pads");
@@ -5942,7 +5942,7 @@ fn marking_after_smc_pad_input_names_pad_bank_and_pad_1() {
     assert!(drive.app.pads.marking, "the mark cell turns marking on");
     let line = drive.app.mode_line(Instant::now()).unwrap();
     assert!(
-        line.contains("PAD BANK + 1 mark off") && !line.contains("Esc"),
+        line.contains("P1 mark off") && !line.contains("Esc"),
         "{line}"
     );
     // a mark, marking off: the badge names the same drop control
@@ -5961,9 +5961,7 @@ fn marking_after_smc_pad_input_names_pad_bank_and_pad_1() {
         .map(|badge| badge.normal)
         .collect();
     assert!(
-        badges
-            .iter()
-            .any(|b| b.contains("MARKED · PAD BANK + 1 drops")),
+        badges.iter().any(|b| b.contains("MARKED · P1 drops")),
         "{badges:?}"
     );
     // after a key the words are the keys again
@@ -6459,9 +6457,7 @@ fn the_layout_review_offers_a_missing_shipped_role() {
         .map(|n| n.text.clone())
         .collect::<Vec<_>>();
     assert!(
-        notices
-            .iter()
-            .any(|text| text.contains("SMC-PAD layout review")),
+        notices.iter().any(|text| text.contains("layout review")),
         "{notices:?}"
     );
     open_layout_review(&mut drive);

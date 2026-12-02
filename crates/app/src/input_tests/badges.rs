@@ -653,12 +653,7 @@ fn a_refused_pickup_preserves_the_held_item() {
             drive.app.pads.loading[1] = None;
             drive.app.pads.missing[1] = true;
             drive.registry_command(source, KeyCode::Char(refused.0), M::CONTROL, refused.1);
-            assert!(
-                drive
-                    .last_notice()
-                    .text
-                    .contains("file this pad plays is gone")
-            );
+            assert!(drive.last_notice().text.contains("pad's file is gone"));
             assert_eq!(badge_labels(&drive), label);
         }
     }

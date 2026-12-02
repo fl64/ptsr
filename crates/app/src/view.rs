@@ -1,6 +1,8 @@
 //! Screen data prepared from application state.
 
 mod performance;
+#[cfg(test)]
+pub(crate) mod words;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -241,7 +243,7 @@ impl BadgeKey {
                 PadMode,
                 format!(
                     "{count} MARKED · {} drops",
-                    if self.smc { "PAD BANK + 1" } else { "Esc" }
+                    if self.smc { "P1" } else { "Esc" }
                 ),
                 format!("{count} MARKED"),
             ));
@@ -1122,7 +1124,7 @@ impl App {
                 pitch_gate(&self.pads, pad).description()
             ),
         ));
-        rows.push(("details".into(), "THIS SCREEN · Set up a pad · more".into()));
+        rows.push(("details".into(), "THIS SCREEN · Pad setup · more".into()));
         for profile in self.live_profiles() {
             let mut controls = std::collections::BTreeSet::new();
             for ch in 1..=16 {
@@ -1212,6 +1214,13 @@ impl App {
             "notice {:?} {:?}: {}",
             notice.level,
             notice.origin,
+            notice.text
+        );
+        // Notices are short (220): each test that makes one checks it.
+        #[cfg(test)]
+        assert!(
+            words::count(&notice.text) <= 8,
+            "a notice has at most 8 words: {}",
             notice.text
         );
         self.notices.push(notice, at);
@@ -2075,6 +2084,21 @@ impl App {
                 line != chop::hint_more_slices() && line != chop::hint_put_on_pads()
             });
             view.side.push("LEFT RIGHT: panel pages".into());
+        }
+        // The SMC-PAD words name the cell that does `to pads` on this panel (220).
+        if tui::pads::smc_words() {
+            let cell = self
+                .panel
+                .label_slot(super::panel::View::Chop, "to pads")
+                .map(|(_, slot)| {
+                    format!("P{}: put on pads", tui::device_number(usize::from(slot)))
+                });
+            view.side.retain_mut(|line| {
+                if line != chop::hint_put_on_pads() {
+                    return true;
+                }
+                cell.as_ref().map(|cell| line.clone_from(cell)).is_some()
+            });
         }
         // Only the line and badge use pad positions. Space and M still use the
         // preview position, so observing a pad cannot change transport or edits.

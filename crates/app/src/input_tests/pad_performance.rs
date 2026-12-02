@@ -333,7 +333,8 @@ fn pad_modes_wait_for_roll_off() {
         assert!(drive.last_notice().text.contains("P7"), "{label}");
     }
     drive.tap(KeyCode::Char('m'), M::NONE);
-    assert!(drive.last_notice().text.contains("P7"));
+    // after a key the notice names the key (220)
+    assert!(drive.last_notice().text.contains("Esc"));
     assert!(!drive.app.pads.marking);
     assert!(drive.app.copy_in_hand.is_none() && drive.app.pad_in_hand.is_none());
     screens_cell(&mut drive, "pattern");

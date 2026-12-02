@@ -157,7 +157,7 @@ impl App {
         state.accepted = false;
         state.refused = refused;
         self.takeover.reset_target(TARGET);
-        self.performance_notice("Roll on: hold pads. Knob 7 or Left/Right sets the rate.");
+        self.performance_notice("Roll on: hold pads, knob 7 sets the rate.");
     }
 
     pub(crate) fn end_performance(&mut self) {

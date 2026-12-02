@@ -1496,10 +1496,7 @@ impl App {
             let why = if self.pads.loading[abs].is_some() {
                 "pad is still loading".to_string()
             } else {
-                format!(
-                    "pad is empty: put a sample on {} first (F6)",
-                    pad_place(abs)
-                )
+                format!("{}: pad is empty, load a sample", pad_place(abs))
             };
             self.post_notice(Level::Warn, (why, Instant::now()));
             return;
@@ -1525,8 +1522,10 @@ impl App {
             self.post_notice(
                 Level::Info,
                 (
-                    "a new chop of this file; the older one keeps its pads, Ctrl+Z goes back to it"
-                        .into(),
+                    format!(
+                        "new chop · the old one keeps its pads · {}",
+                        self.undo_words()
+                    ),
                     Instant::now(),
                 ),
             );
@@ -2201,7 +2200,7 @@ impl App {
         let text = if undo {
             format!("{n} {pads} changed back")
         } else {
-            format!("{n} {pads} changed; Ctrl+Z returns")
+            format!("{n} {pads} changed · {}", self.undo_words())
         };
         self.post_notice(Level::Info, (text, Instant::now()));
     }
@@ -2563,7 +2562,7 @@ impl App {
                 if lost.len() == 1 { "" } else { "s" }
             )];
             lines.extend(lost);
-            lines.extend(overwrite_footer(self.undo_words()));
+            lines.extend(overwrite_footer(&self.undo_words()));
             // what lies there is read now: a changed list is asked about again
             if !matches!(&self.ask, Some(Ask::Plan { lines: old }) if *old == lines) {
                 self.ask = Some(Ask::Plan { lines });
@@ -2571,18 +2570,21 @@ impl App {
             }
         }
         self.ask = None;
-        // "1→1-Q": slice number, then bank and pad, so the result names every target.
-        let pads: Vec<String> = targets
-            .iter()
-            .map(|&(slice, abs)| {
-                format!(
-                    "{}→{}-{}",
-                    slice + 1,
-                    abs / PADS_PER_BANK + 1,
-                    tui::pads::pad_tag(abs)
-                )
-            })
-            .collect();
+        // "1→1-Q": slice number, then bank and pad. Above 4 targets the result gives the
+        // count with the first and the last target, not a list (220).
+        let count = targets.len();
+        let tag = |&(slice, abs): &(usize, usize)| {
+            format!(
+                "{}→{}-{}",
+                slice + 1,
+                abs / PADS_PER_BANK + 1,
+                tui::pads::pad_tag(abs)
+            )
+        };
+        let pads = match targets.as_slice() {
+            [first, .., last] if count > 4 => format!("{} … {}", tag(first), tag(last)),
+            all => all.iter().map(tag).collect::<Vec<_>>().join(" "),
+        };
         // the whole apply is one undo step: one Undo brings back every target (132)
         let before = self.before();
         for (slice, abs) in targets {
@@ -2592,7 +2594,10 @@ impl App {
         self.post_notice(
             Level::Done,
             (
-                format!("slices placed on {summary}: {}", pads.join(" ")),
+                format!(
+                    "{count} slices placed on {summary}: {pads} · {}",
+                    self.undo_words()
+                ),
                 Instant::now(),
             ),
         );
@@ -2760,7 +2765,7 @@ pub(super) fn hint_banks() -> &'static str {
 
 pub(super) fn hint_put_on_pads() -> &'static str {
     if tui::pads::smc_words() {
-        "PAD BANK + 9: put on pads"
+        "P8: put on pads"
     } else {
         "P: put them on pads"
     }

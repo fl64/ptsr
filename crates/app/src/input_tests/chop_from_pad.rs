@@ -56,7 +56,7 @@ fn the_chop_cell_on_an_empty_pad() {
         chop_from(&mut drive, source);
         assert_eq!(drive.app.screen, Screen::Pads, "{source:?}");
         let text = &drive.last_notice().text;
-        assert!(text.starts_with("pad is empty"), "{text}");
+        assert!(text.contains("pad is empty"), "{text}");
         assert!(
             text.contains("bank 3, pad"),
             "the notice names the pad: {text}"

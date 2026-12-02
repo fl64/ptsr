@@ -5,7 +5,8 @@ use super::{App, Keymap, Level, input_sources, midi};
 use input::Action;
 use input::midi::{ControlKind, Profile};
 
-pub(super) const SHIFT_NOTICE: &str = "SMC-PAD pads are shifted (SHIFT + PAD13–16 changes octave or transpose). Reset it on the device.";
+pub(super) const SHIFT_NOTICE: &str =
+    "SMC-PAD pads are shifted (SHIFT + PAD13–16 changes octave or transpose). Reset on the device.";
 
 #[derive(Default)]
 pub(super) struct State {

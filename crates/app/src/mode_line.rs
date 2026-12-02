@@ -90,7 +90,7 @@ impl App {
             let close = if !smc {
                 "Esc roll off"
             } else if self.smc_panel_hold_available() {
-                "PAD BANK + 7 roll off"
+                "PAD BANK: P7 roll off"
             } else if self.panel.visible() {
                 "PAD BANK: pads · P7 roll off"
             } else {
@@ -123,7 +123,7 @@ impl App {
                 if self.panel.visible() {
                     "P4 by hand · P1 cancel"
                 } else {
-                    "PAD BANK + 4 by hand · PAD BANK + 1 cancel"
+                    "PAD BANK: P4 by hand · P1 cancel"
                 }
             } else if !smc {
                 if self.panel.target_menu.is_some() {
@@ -138,7 +138,7 @@ impl App {
                     "P4 apply · P1 cancel"
                 }
             } else if self.smc_panel_hold_available() {
-                "PAD BANK + 4 apply · PAD BANK + 1 cancel"
+                "PAD BANK: P4 apply · P1 cancel"
             } else {
                 "Pad B2: P4×2 apply, P1×2 cancel"
             };
@@ -158,7 +158,7 @@ impl App {
                     "P1 cancel"
                 }
             } else if self.smc_panel_hold_available() {
-                "PAD BANK + 1 cancel"
+                "PAD BANK: P1 cancel"
             } else {
                 "Pad bank 2 · P1 twice cancels"
             };
@@ -255,7 +255,7 @@ impl App {
         }
         let label = self.panel_exit_label();
         if self.smc_panel_hold_available() {
-            format!("PAD BANK + 1 {label}")
+            format!("PAD BANK: P1 {label}")
         } else if self.panel.visible() && self.panel_work_mode().is_some() {
             // The framed cells cover the pads: name the way back to them.
             format!("PAD BANK: pads · P1 {label}")

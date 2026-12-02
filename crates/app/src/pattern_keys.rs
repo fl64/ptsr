@@ -429,7 +429,7 @@ impl App {
         if result == Ok(true) && self.pattern_view.pads_steps {
             self.play_step(abs, f32::from(velocity) / 127.0);
         }
-        self.step_result(abs, cell, result, "added one hit", "select the cell again.");
+        self.step_result(abs, cell, result, "hit added", "select the cell again.");
     }
 
     /// One hit of the cell goes, without sound.
@@ -439,13 +439,7 @@ impl App {
         };
         self.pattern_view.selected_event = None;
         let result = self.remove_step_event(event, &expected);
-        self.step_result(
-            abs,
-            cell,
-            result,
-            "removed one hit",
-            "select the hit again.",
-        );
+        self.step_result(abs, cell, result, "hit removed", "select the hit again.");
     }
 
     /// The result names the pad, the global step and what happened.
@@ -463,15 +457,11 @@ impl App {
                 let step = cell + 1;
                 let bank = abs / PADS_PER_BANK + 1;
                 let pad = super::pad_label(&self.pads, abs);
-                let undo = if done == "added one hit" {
-                    "Undo removes it."
-                } else {
-                    "Undo restores it."
-                };
+                let undo = self.undo_words();
                 self.post_notice(
                     Level::Done,
                     (
-                        format!("A1 step {step}: {done} · bank {bank} {pad}. {undo}"),
+                        format!("A1 step {step}: {done} · bank {bank} {pad} · {undo}"),
                         now(),
                     ),
                 );

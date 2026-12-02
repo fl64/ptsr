@@ -105,10 +105,7 @@ fn assign_ignores_preview_and_gain_changes() {
         for (key, mods, cc, _) in controls {
             let frame = drive.registry_command(source, KeyCode::Char(key), mods, cc);
             assert!(frame.commands().is_empty());
-            assert_eq!(
-                drive.last_notice().text,
-                "assigning: Enter applies, Esc leaves"
-            );
+            assert_eq!(drive.last_notice().text, "placing: Esc place off");
             let chop = drive.app.chop.as_ref().unwrap();
             assert_eq!((chop.looping, chop.as_pad), preview);
             assert_eq!(drive.app.pads.sound_gain_db[0], gain);
@@ -138,10 +135,7 @@ fn assign_loop_refusal_names_the_smc_controls() {
     let frame = drive.frame();
 
     assert!(frame.commands().is_empty());
-    assert_eq!(
-        drive.last_notice().text,
-        "assigning: PAD BANK + 4 applies, PAD BANK + 1 leaves"
-    );
+    assert_eq!(drive.last_notice().text, "placing: P1 place off");
     assert_eq!(drive.app.chop.as_ref().unwrap().looping, looping);
     assert_eq!(drive.app.plan.as_ref().unwrap().targets(2), targets);
     hold(&mut drive, false);

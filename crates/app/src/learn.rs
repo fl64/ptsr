@@ -1428,7 +1428,7 @@ impl App {
     pub(super) fn save_midi(&mut self) {
         let result = match &self.user_path {
             Some(p) => config::save_section(p, "midi", &self.learned),
-            None => Err("MIDI assignments are not saved: fix the config file first".into()),
+            None => Err("MIDI map not saved: fix the config file".into()),
         };
         if let Err(e) = result {
             log::error!("{e}");
@@ -1874,7 +1874,7 @@ impl App {
         };
         let result = match &self.user_path {
             Some(p) => config::save_section(p, "knobs", &section),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         self.result_notice(result, format!("knobs: {}", next.name()));
     }
@@ -1890,7 +1890,7 @@ impl App {
         }
         let result = match &self.user_path {
             Some(path) => config::save_section(path, "midi_gestures", &self.midi_gestures),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         self.result_notice(result, format!("MIDI hold time: {next} ms"));
     }
@@ -1905,7 +1905,7 @@ impl App {
         }
         let result = match &self.user_path {
             Some(path) => config::save_section(path, "midi_gestures", &self.midi_gestures),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         self.result_notice(
             result,

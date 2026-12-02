@@ -96,9 +96,10 @@ pub(super) fn image_frame_at(
     };
     let keys = full_help(&drive.keymap, app.screen, true);
     let messages = app.message_history();
+    let hint = hint_for(app);
     let help = tui::Help {
         groups: &[],
-        hint: hint_for(app),
+        hint: hint.as_deref(),
         full: app
             .help_open
             .then(|| app.full_help_view(&keys, &messages))

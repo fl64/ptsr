@@ -208,9 +208,7 @@ impl App {
             self.post_notice(
                 Level::Info,
                 (
-                    format!(
-                        "SMC-PAD: {count} new knob role{s}. Review them in F12 MIDI · SMC-PAD layout review."
-                    ),
+                    format!("SMC-PAD: {count} new knob role{s} · F12 MIDI · layout review"),
                     Instant::now(),
                 ),
             );

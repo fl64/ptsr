@@ -457,7 +457,7 @@ impl App {
     pub(super) fn save(&mut self) {
         let result = match &self.user_path {
             Some(p) => config::save_section(p, "audio", &self.cfg),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         if let Err(e) = result {
             log::error!("{e}");
@@ -475,7 +475,7 @@ impl App {
         };
         let result = match &self.user_path {
             Some(p) => config::save_section(p, "paths", &self.paths),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         let shown = tilde(&at.display().to_string());
         self.result_notice(result, format!("{what}: {shown}"));
@@ -486,7 +486,7 @@ impl App {
     pub(super) fn save_project_cfg(&mut self) {
         let result = match &self.user_path {
             Some(p) => config::save_section(p, "project", &self.project_cfg),
-            None => Err("settings are not saved: fix the config file first".into()),
+            None => Err("settings not saved: fix the config file".into()),
         };
         if let Err(e) = result {
             log::error!("{e}");
@@ -524,7 +524,7 @@ impl App {
             self.ui.graphics = !self.ui.graphics;
             let result = match &self.user_path {
                 Some(p) => config::save_section(p, "ui", &self.ui),
-                None => Err("settings are not saved: fix the config file first".into()),
+                None => Err("settings not saved: fix the config file".into()),
             };
             let what = if self.ui.graphics {
                 "picture"
