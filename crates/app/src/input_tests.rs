@@ -790,7 +790,8 @@ fn swap_cancellation_and_loading_refusal_parity_from_raw_midi() {
         let refused = drive.pad_press(source, 2);
         assert_silent_target(&refused);
         assert!(refused.commands().is_empty());
-        assert!(drive.app.pad_in_hand.is_none());
+        // the swap waits for the load with its source in hand (233)
+        assert_eq!(drive.app.pad_in_hand, Some(0));
         assert!(drive.app.history.is_empty());
         assert_eq!(
             drive.last_notice().text,

@@ -2131,10 +2131,11 @@ impl App {
     /// Swaps the pad in hand with `abs`.
     pub(super) fn swap_with(&mut self, abs: usize) {
         self.flush_audio();
-        let Some(from) = self.pad_in_hand.take() else {
+        let Some(from) = self.pad_in_hand else {
             return;
         };
         if from == abs {
+            self.pad_in_hand = None;
             return;
         }
         if self.pads.loading[from].is_some() || self.pads.loading[abs].is_some() {
@@ -2148,6 +2149,7 @@ impl App {
             );
             return;
         }
+        self.pad_in_hand = None;
         let before = vec![
             (from, self.pads.snapshot(from)),
             (abs, self.pads.snapshot(abs)),

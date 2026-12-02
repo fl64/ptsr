@@ -1764,7 +1764,9 @@ impl App {
                     && matches!(self.screen, Screen::Pads | Screen::Files | Screen::Fx))
                 .then(|| self.before());
                 self.swap_with(abs);
-                self.pads.selected = local;
+                if self.pad_in_hand.is_none() {
+                    self.pads.selected = local;
+                }
                 if let Some(before) = before {
                     self.note_step(before, "swap".into());
                 }

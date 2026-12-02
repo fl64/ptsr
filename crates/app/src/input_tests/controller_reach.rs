@@ -68,6 +68,9 @@ mod loop_during_play;
 #[path = "short_bounds.rs"]
 mod short_bounds;
 
+#[path = "swap_waiting.rs"]
+mod swap_waiting;
+
 #[path = "short_words.rs"]
 mod short_words;
 
