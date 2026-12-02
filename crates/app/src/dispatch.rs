@@ -3265,7 +3265,18 @@ impl App {
         fine: bool,
     ) {
         use input::midi::{ListTarget, StepTarget};
-        if steps == 0 || self.ask.is_some() {
+        if steps == 0 {
+            return;
+        }
+        // Knob 8 keeps the master volume over a question and a list (234).
+        if target == StepTarget::Param(Param::MasterVolume)
+            && (self.ask.is_some() || self.project_picker.is_some() || self.path_picker.is_some())
+        {
+            self.set_master(self.master_db + steps.signum() as i8);
+            self.dirty();
+            return;
+        }
+        if self.ask.is_some() {
             return;
         }
         if let StepTarget::Param(param @ Param::RepeatMethod) = target {
@@ -3273,9 +3284,10 @@ impl App {
             return;
         }
         // Under Help only knob 1 (recipes) and master act on the SMC-PAD (179).
+        // Bank 2 knob 1 selects the recipe as knob 1 does (234).
         if self.help_open
             && port.contains("SMC-PAD")
-            && !matches!(control, "e1" | "cc 30")
+            && !matches!(control, "e1" | "cc 30" | "f1" | "cc 38")
             && target != StepTarget::Param(Param::MasterVolume)
         {
             return;

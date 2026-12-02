@@ -499,7 +499,54 @@ impl App {
             }
     }
 
+    /// The name of a knob and whether a turn acts. A list keeps only knob 1 and knob 8; the
+    /// other knobs show no role, as a turn changes nothing (234).
     fn smc_knob_role(&self, name: &str, action: Option<&str>) -> (&'static str, bool) {
+        let master = action == Some("master.volume");
+        let selector = matches!(name, "e1" | "f1");
+        if (self.project_picker.is_some() || self.path_picker.is_some()) && !master && !selector {
+            return ("-", false);
+        }
+        let (label, available) = self.smc_screen_knob_role(name, action);
+        // Assign waits for its pads: the slice and trim knobs keep their names, grey (234).
+        let locked = self.plan.is_some()
+            && matches!(
+                action,
+                Some("slice.start" | "slice.end" | "chop.region_start_pos" | "chop.region_end_pos")
+            );
+        (label, available && !locked)
+    }
+
+    /// The strip shows what a turn does now. The binding editor takes every knob; a question
+    /// leaves only knob 8; under Help only knob 1 (a recipe on Tasks) and knob 8 act (179).
+    /// The F1 Controller tab keeps the roles of the screen behind these overlays (234).
+    fn smc_strip_knob_role(&self, name: &str, action: Option<&str>) -> (&'static str, bool) {
+        let master = action == Some("master.volume");
+        if self.help_overlay.controller.editor.is_some() {
+            return ("-", false);
+        }
+        if self.ask.is_some() {
+            return if master {
+                ("master", true)
+            } else {
+                ("-", false)
+            };
+        }
+        if !self.help_open {
+            return self.smc_knob_role(name, action);
+        }
+        match action {
+            _ if master => ("master", true),
+            _ if matches!(name, "e1" | "f1")
+                && self.help_overlay.page == super::help::Page::Tasks =>
+            {
+                ("recipe", true)
+            }
+            _ => ("-", false),
+        }
+    }
+
+    fn smc_screen_knob_role(&self, name: &str, action: Option<&str>) -> (&'static str, bool) {
         match action {
             Some("smc.position") => match self.smc_context().2 {
                 "" => ("-", false),
@@ -655,7 +702,7 @@ impl App {
         ];
         let roles = names.map(|bank| {
             bank.map(|name| {
-                let (label, available) = self.smc_knob_role(name, action(name));
+                let (label, available) = self.smc_strip_knob_role(name, action(name));
                 (label, available && ready)
             })
         });

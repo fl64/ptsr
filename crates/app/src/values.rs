@@ -118,6 +118,8 @@ pub(super) fn fx_row(slot: usize, row: usize) -> pads::Param {
 fn pad_knob_label(param: pads::Param) -> &'static str {
     match param {
         pads::Param::Group => "mute",
+        // the knob cell is too narrow for "fine tune" (234)
+        pads::Param::FineTune => "fine",
         param => pads::name_of(param),
     }
 }
