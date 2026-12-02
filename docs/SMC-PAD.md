@@ -13,10 +13,11 @@
 If a saved map has old assignments, select `SMC-PAD layout review` in F12 MIDI.
 Compare the current and proposed roles. Accept the roles to replace.
 Chop knob 7 offers Auto cut amount for the previous Threshold role. Other owner roles stay.
-The review also offers the knob roles of change 221. Bank 2 knobs 1 to 7 then do
+The review also offers the knob roles of changes 221 and 223. Bank 2 knobs 1 to 7 then do
 the same as bank 1, so the PAD BANK lamp does not change a knob. On FX, knobs 7, 5, 3
 and 6 change rows 1 to 4, and knob 6 changes the return. On Pads, knob 2 selects the
-page and knob 4 the bank. On Settings, knob 3 selects the tab.
+page and knob 4 the bank. On Settings, knob 3 selects the tab. On Files, knob 2
+jumps to the next first letter, knob 3 selects the target pad and knob 4 its bank.
 
 The device Note Repeat uses its own clock. Leave it off when you use ptsr.
 The supported repeat path is ptsr Note Repeat in change 100.
