@@ -30,11 +30,12 @@ A selected row of a list or an edit frame SHALL start with `▸` in cyan bold. O
 
 ### Requirement: Edit frames name EDIT and their pages
 
-The title of each edit frame SHALL start with `EDIT ·` and name its pages, with the open page lit. This SHALL apply to the pad edit, the CHOP slice edit, FX and SETTINGS. A narrow frame SHALL keep the rule of "Narrow pad panel labels".
+The title of each edit frame SHALL start with `EDIT ·` and name its pages, with the open page lit. This SHALL apply to the pad edit, the CHOP slice edit, FX and SETTINGS. A frame that is too narrow for `EDIT ·` and all pages SHALL drop `EDIT ·` first. Then the screen title badge SHALL show EDIT.
 
 #### Scenario: Edit frames name EDIT and their pages
 - **WHEN** the owner opens the pad edit, the CHOP slice edit, FX and SETTINGS at 120×40
-- **THEN** each frame title starts with «EDIT ·» and its open page is lit
+- **THEN** the CHOP slice edit, FX and SETTINGS frame titles start with «EDIT ·» and their open page is lit
+- **AND** the pad edit frame names its six pages with the open page lit, and the screen title shows «EDIT»
 
 ### Requirement: Keys are spelled one way
 

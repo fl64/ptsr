@@ -19,3 +19,4 @@ The audit compared `renders/screens/*.ansi` with docs/ui/STYLE.md and docs/plans
 ## Open questions
 
 - Must a list keep an inverse bar for the selected row on FILES? Default: no, `▸` and cyan as on every list.
+- The pad panel is 38 cells wide at 120×40. `EDIT ·` and the six pages need 40 cells. Default: the pad edit frame drops `EDIT ·`, and the screen title badge shows EDIT. Other option: shorter page names or a wider panel.
