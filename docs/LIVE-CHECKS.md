@@ -3373,3 +3373,31 @@ Use preset 3: PAD BANK opens and closes the panel.
 - [ ] Listen to `renders/227-normalize-slices-before.wav` and
   `renders/227-normalize-slices-after.wav`. After normalize, the low hit is louder, and
   the high hit stays about 12 dB quieter than the low hit.
+
+## 230 to 233: Lost fixes
+
+Folders: `changes/archive/2026-12-02-230-short-pad-bounds` to
+`changes/archive/2026-12-02-233-swap-waiting-target`
+
+Use preset 3: PAD BANK opens and closes the panel.
+
+- [ ] 230: Load a sound of 5 ms on a pad. Open the pad edit, select SOURCE and End, and
+  press Left. The program keeps working, and End stays at the sample end.
+- [ ] 230: Repeat on the SMC-PAD: PAD BANK, the Edit page, P10 Source, PAD BANK, turn E3
+  left.
+- [ ] 231: Open CHOP with cuts. Press Space, then Alt+O while it plays. The slice
+  repeats. Press Alt+O again. The current turn ends.
+- [ ] 231: On the SMC-PAD, press PLAY, then PAD BANK, «loop», PAD BANK. The slice repeats.
+  Press STOP. The sound stops.
+- [ ] 232: On FILES, press Enter on a sound, then Down and Right. The target pad moves
+  one row down and the bank changes. The file list stays. Hit a pad. The sound lies on it.
+- [ ] 232: On the SMC-PAD, take a file with «take file» and turn E1. The target pad
+  changes, and no other file plays. The knob strip says «1 pad» and «Bank».
+- [ ] 232: Put the file back with Esc. Down selects the next file, and Left opens the
+  parent folder.
+- [ ] 233: Start a long load on pad W. Select Q, press Ctrl+X and hit W while it loads.
+  The notice says to wait, and SWAP stays. After the load, hit W. The sounds change places.
+- [ ] 233: Repeat on the SMC-PAD with «swap pads». After the refusal, PAD BANK, P1 cancel.
+  Both sounds stay in place.
+- [ ] Listen to `renders/231-loop-during-playback.wav`: one turn, the loop, the end of the
+  turn, a silent pause, the loop again and the stop.
