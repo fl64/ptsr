@@ -9,6 +9,7 @@ The owner opens the project list from the SMC-PAD. The knob strip shows `volume`
 - Under a question and in the binding editor, the strip shows a grey `-` for each knob that does nothing.
 - Under Help, the strip names only knob 1 `recipe` on Tasks and knob 8 `master`. Bank 2 knob 1 selects the recipe as knob 1 does.
 - During Assign, the slice and trim knobs keep their names in grey.
+- In the Paths list, bank 2 knob 2 changes nothing, as bank 1 knob 2 does.
 - The strip shows `fine` for the fine tune knob, so the name fits.
 - A test turns each knob in each screen, list, overlay and mode, and compares the result with the strip.
 
