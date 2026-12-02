@@ -59,7 +59,7 @@ The knob strip and one-row help name the list that the buttons move.
 | Screen or mode | LEFT and RIGHT | Bank 1 knob 1 |
 |---|---|---|
 | Pads | Pad banks | Neighboring pad without sound |
-| Pad edit | TONE, ENV, FILTER, SOURCE, FX and SOUND pages | Neighboring pad without sound |
+| Pad edit | TONE, ENV, FILTER, SOURCE, FX and HIT pages | Neighboring pad without sound |
 | Pattern | Previous and next bar page | Step in the selected row |
 | Chop and Chop edit | Pad banks | Cursor and the slice under it |
 | Files | Parent folder and enter the selected folder | File or folder in the list |

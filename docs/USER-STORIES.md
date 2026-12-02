@@ -93,7 +93,7 @@ parameter. Use `J` and `L` to change its value. Hold Shift for a fine step. Pres
 `Enter` or `Esc` to close the edit.
 
 **SMC-PAD:** Select a pad on the playing layer. Open the panel and press RIGHT for Edit.
-P13 Tone, P14 Sound, P15 Envelope, P16 Filter, P9 Pad FX and P10 Source select the knob page.
+P13 Tone, P14 Hit, P15 Envelope, P16 Filter, P9 Pad FX and P10 Source select the knob page.
 The selected cell is white. The line under the bank row names the page.
 These cells keep keyboard pad edit closed. Turn the shown knobs to change values.
 P1 opens Screens when no mode owns the input.

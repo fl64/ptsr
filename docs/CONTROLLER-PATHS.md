@@ -63,7 +63,7 @@ step and its cancel control. It stays after the PAD BANK release.
 | Two hands | Playing pads trigger sound. LEFT and RIGHT select banks (`1/1`). Knob 8 controls master in both banks (`0/0`). | Pad hits are separate. |
 | SMC-PAD command panel | Enter with PAD BANK. Use an action of the current view (`1/3`). LEFT and a screens view cell (`2/4`). RIGHT returns to the actions. | The USB shortcut can omit the reveal hit. |
 | Chop the sound of a pad | Select a pad. Pad P13 Chop pad (`1/3`). E1 moves the cursor. Chop P5 Cut here (`1/3`). PLAY previews (`1/1`). | Count targets and answers separately. |
-| Edit a pad | On Edit, use P13 Tone, P14 Sound, P15 Envelope, P16 Filter, P9 Pad FX or P10 Source (`1/3`). Turn knobs 7, 5, 3 and 6 (`0/0`). | A page cell changes the knob page without opening keyboard pad edit. |
+| Edit a pad | On Edit, use P13 Tone, P14 Hit, P15 Envelope, P16 Filter, P9 Pad FX or P10 Source (`1/3`). Turn knobs 7, 5, 3 and 6 (`0/0`). | A page cell changes the knob page without opening keyboard pad edit. |
 | Read modes and operation results | Pad P11 Copy (`1/3`). P1 names the top exit. Screens P6 Help (`2/4`). Help uses LEFT/RIGHT for tabs and P5/P6 for rows. | Read badges, results and knob roles. |
 | Read pad playback | Hit a playing pad. Read PLAY (`0/0`). | Pad hits and releases are separate. |
 | Your own keys | Edit `~/.config/ptsr/keymap.toml`. | Keyboard-only document edit. |
@@ -299,10 +299,11 @@ and listening checks. The transport reference is `renders/92-command-panel.wav`.
 
 | Action | Keyboard | SMC-PAD |
 | --- | --- | --- |
-| Open SOUND from TONE | Enter, Shift+Tab (2) | From Pad: PAD BANK, RIGHT, P14 Sound (3). Release. |
-| Set Pan, Fine tune, Velocity or Curve | Up or Down selects a row. Left or Right changes its value (1 per step). | Turn E7, E5, E3 or E6 (0 presses). |
-| Tune one cent | Shift+Left or Shift+Right (1 per step) | Hold PAD BANK and turn E5 (1). With the hold shortcut off, turn E5 (0 presses). |
-| Set Hold from SOUND | Tab twice to ENV, Down three times, Left or Right (6 for the first step). | On Edit: PAD BANK, P15 Envelope (2). Release. Turn E6. |
+| Set Pan or Fine tune | Enter, Down to the row. Left or Right changes its value (1 per step). | On TONE, turn E3 or E6 (0 presses). |
+| Open HIT from TONE | Enter, Shift+Tab (2) | From Pad: PAD BANK, RIGHT, P14 Hit (3). Release. |
+| Set Velocity, Curve or Mute group | Up or Down selects a row. Left or Right changes its value (1 per step). | Turn E7, E5 or E3 (0 presses). |
+| Tune one cent | Shift+Left or Shift+Right (1 per step) | Hold PAD BANK and turn E6 (1). With the hold shortcut off, turn E6 (0 presses). |
+| Set Hold from HIT | Tab twice to ENV, Down three times, Left or Right (6 for the first step). | On Edit: PAD BANK, P15 Envelope (2). Release. Turn E6. |
 | Keep the pad values | Esc closes keyboard edit (1) | The page cells keep keyboard edit closed. P1 opens Screens from an idle action page (1). |
 
 

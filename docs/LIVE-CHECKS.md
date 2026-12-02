@@ -3084,9 +3084,10 @@ The monitor has the click on each beat. Both files have the pad and the outside 
 ### SMC-PAD
 
 - [ ] Hold PAD BANK and press P5 Edit pad. Release PAD BANK.
-- [ ] Hold PAD BANK and press P14 Sound page. Release PAD BANK.
-- [ ] Turn E7, E5, E3 and E6. Check Pan, Fine tune, Velocity and Curve.
-- [ ] Hold PAD BANK while you turn E5. Check a one-cent step. Release PAD BANK.
+- [ ] Turn E3 and E6 on TONE. Check Pan and Fine tune.
+- [ ] Hold PAD BANK and press P14 Hit page. Release PAD BANK.
+- [ ] Turn E7, E5 and E3. Check Velocity, Curve and Mute group.
+- [ ] Hold PAD BANK while you turn E6 on TONE. Check a one-cent step. Release PAD BANK.
 - [ ] Hold PAD BANK and press P10 ENV page. Release PAD BANK and turn E6 for Hold.
 - [ ] Hold PAD BANK and press P1 Back. Release PAD BANK and play the pad.
 

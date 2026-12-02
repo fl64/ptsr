@@ -58,7 +58,7 @@ Use preset 3 unless the step names Hold panel.
 5. Press P8 To pads. The target pads appear. Press P14 to place the slices from that pad.
 6. Repeat To pads. Press P4 By hand. Hit target pads 13 and 10. Check that each hit puts its slice on the pad at once and plays it. Press P2 Undo once. Check that pad 10 gets its old sound back. Press P1 Place off.
 7. On an action page, press P1 Screens, then P6 Help. Check the current controller roles. Press P1 Close.
-8. Open Pads. Press RIGHT for Edit. Press P13 Tone, P14 Sound, P15 Envelope, P16 Filter, P9 Pad FX or P10 Source.
+8. Open Pads. Press RIGHT for Edit. Press P13 Tone, P14 Hit, P15 Envelope, P16 Filter, P9 Pad FX or P10 Source.
    Check the selected parameter page and knob strip. The cells must not open keyboard pad edit.
 9. Return to the Pad page. Press P6 Mark all 16. Change Play mode with P9. Press P1 Mark off.
    Check that the marks clear and the changed play mode stays. Undo must restore the old values.
