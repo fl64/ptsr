@@ -1,30 +1,16 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: Files screen
-Files (F6) SHALL show the current bank's pad grid left, with sounds, missing files and loading progress, and current-folder audio files and folders right.
-Keys and controllers SHALL navigate into folders and up.
-Held up/down SHALL repeat selection.
-`Enter` on a file SHALL take it in hand, then a pad hit SHALL place it.
-Another `Enter` SHALL use the selected pad.
-`Ctrl+Enter` SHALL load that pad immediately and close Files. With a file in hand, it SHALL load that file.
-While a file is in hand, Up and Down SHALL select a target pad row, and LEFT and RIGHT SHALL select the target bank. The file list, its selection and its filter SHALL stay until the owner places the file or puts it back.
+### Requirement: A file in hand keeps the list
 
-#### Scenario: Enter takes the file, a hit places it
-- **WHEN** the owner presses `Enter` on a file and then hits pad W
-- **THEN** the file is in hand after `Enter` and lies on pad W after the hit
-
-#### Scenario: Ctrl+Enter puts the file on the selected pad
-- **WHEN** a pad is selected and the owner presses `Ctrl+Enter` on a file
-- **THEN** the file loads onto that pad, the files screen closes, and the pads screen shows the file on the pad
-
-#### Scenario: See where the file goes
-- **WHEN** the owner takes a file in hand with `Enter` on the files screen
-- **THEN** the file line is highlighted as "in hand", the pad grid next to it is highlighted, and the help line says to hit a pad or press Esc
+While a file is in hand on Files, Up and Down SHALL select a target pad row, and LEFT and RIGHT SHALL select the target bank. The file list, its selection and its filter SHALL stay until the owner places the file or puts it back.
+With a file in hand, `Ctrl+Enter` SHALL load that file.
 
 #### Scenario: A file in hand gives the arrows to the target pad
 - **WHEN** the owner takes a file in hand and presses Down, then RIGHT
 - **THEN** the target pad moves one row down, the bank changes, and the folder and the file selection stay
 - **AND** after the owner puts the file back, Down selects the next file and LEFT opens the parent folder
+
+## MODIFIED Requirements
 
 ### Requirement: A relative knob selects files
 
