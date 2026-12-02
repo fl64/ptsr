@@ -966,7 +966,7 @@ mod tests {
             "roll",
             "clear pad",
             "tone",
-            "sound",
+            "hit",
             "envelope",
             "filter",
             "pad fx",

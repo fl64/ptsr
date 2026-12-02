@@ -393,7 +393,7 @@ fn page_cells_show_the_knob_page_without_keyboard_edit() {
         hold(&mut drive, true);
         for (label, page) in [
             ("tone", "TONE"),
-            ("sound", "SOUND"),
+            ("hit", "HIT"),
             ("envelope", "ENV"),
             ("filter", "FILTER"),
             ("pad fx", "FX"),

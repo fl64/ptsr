@@ -259,7 +259,11 @@ const ENV_FINE_MS: i32 = 1;
 
 /// The pages of the pad edit mode: knob k turns the k-th parameter of the page.
 const PAGES: [(&str, &[Param]); 6] = [
-    ("TONE", &[Param::Volume, Param::Pitch, Param::Group]),
+    // the sound of the pad, then how it answers a hit (226)
+    (
+        "TONE",
+        &[Param::Volume, Param::Pitch, Param::Pan, Param::FineTune],
+    ),
     (
         "ENV",
         &[Param::Attack, Param::Decay, Param::Release, Param::Hold],
@@ -268,10 +272,7 @@ const PAGES: [(&str, &[Param]); 6] = [
     // the pad's own bounds after the sound: where it plays from (48)
     ("SOURCE", &[Param::Source, Param::Start, Param::End]),
     ("FX", &[Param::Drive, Param::Send1, Param::Send2]),
-    (
-        "SOUND",
-        &[Param::Pan, Param::FineTune, Param::Velocity, Param::Curve],
-    ),
+    ("HIT", &[Param::Velocity, Param::Curve, Param::Group]),
 ];
 
 /// The name of a pad parameter in the panel and the help line.
@@ -317,7 +318,8 @@ pub const ORDER_ALL: [Param; 20] = ORDER;
 const ORDER: [Param; 20] = [
     Param::Volume,
     Param::Pitch,
-    Param::Group,
+    Param::Pan,
+    Param::FineTune,
     Param::Attack,
     Param::Decay,
     Param::Release,
@@ -331,10 +333,9 @@ const ORDER: [Param; 20] = [
     Param::Drive,
     Param::Send1,
     Param::Send2,
-    Param::Pan,
-    Param::FineTune,
     Param::Velocity,
     Param::Curve,
+    Param::Group,
 ];
 
 /// Mute groups 1…`GROUPS` (70); 0 is off.
@@ -3375,10 +3376,10 @@ mod tests {
                 semitones: 0
             }]
         ));
-        // the pick walks all parameters, the mute group (70), FILTER (44), SOURCE (48),
-        // the effects (56), and comes back to volume
+        // the pick walks TONE, ENV, FILTER, SOURCE, FX and HIT (226), and comes back to volume
         for want in [
-            Param::Group,
+            Param::Pan,
+            Param::FineTune,
             Param::Attack,
             Param::Decay,
             Param::Release,
@@ -3392,10 +3393,9 @@ mod tests {
             Param::Drive,
             Param::Send1,
             Param::Send2,
-            Param::Pan,
-            Param::FineTune,
             Param::Velocity,
             Param::Curve,
+            Param::Group,
             Param::Volume,
         ] {
             assert!(p.apply(Action::PadParamNext).is_empty());
@@ -3927,7 +3927,7 @@ mod tests {
     fn shift_tab_turns_back() {
         let mut p = Pads::default();
         p.apply(Action::PagePrev);
-        assert_eq!(p.page().0, "SOUND");
-        assert_eq!(p.param, Param::Pan);
+        assert_eq!(p.page().0, "HIT");
+        assert_eq!(p.param, Param::Velocity);
     }
 }

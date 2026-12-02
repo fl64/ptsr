@@ -3513,6 +3513,13 @@ fn pad_edit_knobs_follow_the_screen_rows() {
                 params
                     .iter()
                     .filter(|other| **other != param)
+                    // The pitch text shows the fine tune cents.
+                    .filter(|other| {
+                        !matches!(
+                            (param, **other),
+                            (pads::Param::FineTune, pads::Param::Pitch)
+                        )
+                    })
                     .map(|other| pad_value(drive, *other))
                     .collect::<Vec<_>>()
             };
@@ -3542,7 +3549,7 @@ fn pad_edit_knobs_follow_the_screen_rows() {
         assert!(drive.app.pads.snapshot(abs) == pad, "{name}");
         list_button(&mut drive, true);
     }
-    assert_eq!(names, ["TONE", "ENV", "FILTER", "SOURCE", "FX", "SOUND"]);
+    assert_eq!(names, ["TONE", "ENV", "FILTER", "SOURCE", "FX", "HIT"]);
 }
 
 #[test]
@@ -3608,7 +3615,7 @@ fn the_fx_page_cell_opens_fx_in_one_press() {
         ("envelope", "ENV"),
         ("filter", "FILTER"),
         ("source", "SOURCE"),
-        ("sound", "SOUND"),
+        ("hit", "HIT"),
     ] {
         cell(&mut drive, panel_note(slot_of(panel::View::PadEdit, label)));
         assert_eq!(drive.app.pads.page().0, page);
@@ -3617,13 +3624,13 @@ fn the_fx_page_cell_opens_fx_in_one_press() {
 
 /// Scenario "LEFT on TONE opens FX" (pad-playback).
 #[test]
-fn left_on_tone_opens_sound() {
+fn left_on_tone_opens_hit() {
     let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut drive = reach_drive(panel::View::PadEdit, sound);
     assert!(!drive.app.panel.visible());
     assert_eq!(drive.app.pads.page().0, "TONE");
     list_button(&mut drive, false);
-    assert_eq!(drive.app.pads.page().0, "SOUND");
+    assert_eq!(drive.app.pads.page().0, "HIT");
     list_button(&mut drive, true);
     assert_eq!(drive.app.pads.page().0, "TONE");
 }
@@ -4672,10 +4679,10 @@ fn pad_edit_rows_show_knobs_7_5_and_3() {
     }
     let rows = shared_feedback_rows(&mut drive, 120, 40, Instant::now());
     let text = rows.join("\n");
-    for row in ["7 volume", "5 pitch", "3 mute"] {
+    for row in ["7 volume", "5 pitch", "3 pan"] {
         assert!(text.contains(row), "{row}: {text}");
     }
-    for (knob, word) in [(7, "volume"), (5, "pitch"), (3, "mute")] {
+    for (knob, word) in [(7, "volume"), (5, "pitch"), (3, "pan")] {
         assert_eq!(
             drive.app.smc_page_role(knob).unwrap().0,
             word,
@@ -6206,27 +6213,41 @@ fn keyboard_and_raw_controller_events_change_the_same_sound_shape() {
     panel_page(&mut m, 2);
     cell(
         &mut m,
-        panel_note(slot_of(panel::View::PadEdit, "sound")) - 16,
+        panel_note(slot_of(panel::View::PadEdit, "hit")) - 16,
     );
     hold(&mut m, false);
-    assert_eq!(k.app.pads.page().0, "SOUND");
-    assert_eq!(m.app.pads.page().0, "SOUND");
+    assert_eq!(k.app.pads.page().0, "HIT");
+    assert_eq!(m.app.pads.page().0, "HIT");
 
-    for cc in [36, 34, 32, 35] {
+    for cc in [36, 34] {
         k.tap(KeyCode::Right, M::NONE);
         turn(&mut m, cc, 65);
-        if cc != 35 {
+        k.tap(KeyCode::Down, M::NONE);
+    }
+    assert_eq!(k.app.pads.play_shape(0), m.app.pads.play_shape(0));
+    let shape = m.app.pads.play_shape(0);
+    assert_eq!((shape.velocity_db, shape.exponential), (Some(0), true));
+
+    k.tap(KeyCode::Tab, M::NONE);
+    hold(&mut m, true);
+    panel_page(&mut m, 2);
+    cell(
+        &mut m,
+        panel_note(slot_of(panel::View::PadEdit, "tone")) - 16,
+    );
+    hold(&mut m, false);
+    assert_eq!(k.app.pads.page().0, "TONE");
+    assert_eq!(m.app.pads.page().0, "TONE");
+    for cc in [36, 34, 32] {
+        k.tap(KeyCode::Right, M::NONE);
+        turn(&mut m, cc, 65);
+        if cc != 32 {
             k.tap(KeyCode::Down, M::NONE);
         }
     }
     assert_eq!(k.app.pads.play_shape(0), m.app.pads.play_shape(0));
-    let shape = m.app.pads.play_shape(0);
-    assert_eq!(
-        (shape.pan, shape.cents, shape.velocity_db, shape.exponential),
-        (1, 5, Some(0), true)
-    );
+    assert_eq!(m.app.pads.play_shape(0).pan, 1);
 
-    k.tap(KeyCode::Tab, M::NONE);
     k.tap(KeyCode::Tab, M::NONE);
     for _ in 0..3 {
         k.tap(KeyCode::Down, M::NONE);
@@ -6259,21 +6280,24 @@ fn keyboard_and_raw_controller_events_change_the_same_sound_shape() {
 fn the_controller_can_tune_one_cent_with_or_without_a_hold_shortcut() {
     let mut drive = hold_drive();
     drive.tap(KeyCode::Enter, M::NONE);
-    drive.tap(KeyCode::BackTab, M::SHIFT);
+    // volume, pitch, pan, fine tune on TONE (226)
+    for _ in 0..3 {
+        drive.tap(KeyCode::Char('k'), M::NONE);
+    }
+    assert_eq!(drive.app.pads.param, pads::Param::FineTune);
     hold(&mut drive, true);
-    turn(&mut drive, 34, 65);
+    turn(&mut drive, 35, 65);
     assert_eq!(drive.app.pads.play_shape(0).cents, 1);
     hold(&mut drive, false);
     assert!(!drive.app.panel.visible());
-    assert_eq!(drive.app.pads.page().0, "SOUND");
-    turn(&mut drive, 34, 65);
+    assert_eq!(drive.app.pads.page().0, "TONE");
+    turn(&mut drive, 35, 65);
     assert_eq!(drive.app.pads.play_shape(0).cents, 6);
 
     drive.app.set_smc_pad_bank(false);
     drive.frame();
-    turn(&mut drive, 34, 63);
+    turn(&mut drive, 35, 63);
     assert_eq!(drive.app.pads.play_shape(0).cents, 5);
-    drive.tap(KeyCode::Down, M::NONE);
     drive.tap(KeyCode::Left, M::SHIFT);
     assert_eq!(drive.app.pads.play_shape(0).cents, 4);
 }

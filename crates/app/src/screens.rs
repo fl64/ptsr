@@ -23,7 +23,7 @@ enum Mode {
     Filter,
     Source,
     Sends,
-    SoundEdit,
+    HitEdit,
     Bounds,
     Fx2,
     Mark,
@@ -183,7 +183,7 @@ impl Mode {
         Self::Filter,
         Self::Source,
         Self::Sends,
-        Self::SoundEdit,
+        Self::HitEdit,
         Self::Bounds,
         Self::Fx2,
         Self::Mark,
@@ -374,7 +374,7 @@ impl Mode {
             Self::Filter => "edit-filter",
             Self::Source => "edit-source",
             Self::Sends => "edit-fx",
-            Self::SoundEdit => "edit-sound",
+            Self::HitEdit => "edit-hit",
             Self::Bounds => "edit-bounds",
             Self::Fx2 => "fx-2",
             Self::Mark => "mark",
@@ -576,7 +576,7 @@ impl Mode {
             | Self::Filter
             | Self::Source
             | Self::Sends
-            | Self::SoundEdit
+            | Self::HitEdit
             | Self::PitchGateOff
             | Self::PitchGateA1
             | Self::PitchGateSource
@@ -1079,9 +1079,9 @@ fn fixture(case: Case, now: Instant) -> App {
                 _ => pads::Param::Volume,
             };
         }
-        Mode::SoundEdit => {
+        Mode::HitEdit => {
             app.edit = true;
-            app.pads.param = pads::Param::FineTune;
+            app.pads.param = pads::Param::Velocity;
             let abs = app.pads.selected_abs();
             app.pads.shape[abs] = session::PadShape {
                 pan: -25,
@@ -2167,9 +2167,8 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("Save failed");
         }
         Mode::Tone | Mode::Envelope | Mode::Filter | Mode::Source | Mode::Sends => require("EDIT"),
-        Mode::SoundEdit => {
-            require("SOUND");
-            require("-12 ct");
+        Mode::HitEdit => {
+            require("HIT");
             require("30 dB");
         }
         Mode::Bounds => {
@@ -5292,62 +5291,69 @@ L="none"
                     mode: Mode::Normal,
                     size,
                 };
-                let mut app = fixture(case, at);
-                if smc {
-                    fixture_smc_knob_strip(&mut app, at);
-                    let port = "SMC-PAD-Master offline";
-                    let (producer, _consumer) = rtrb::RingBuffer::new(4);
-                    let project = Arc::new(engine::rt::ProjectState::default());
-                    let shared = Arc::new(midi::Shared::default());
-                    app.publish_midi(&shared);
-                    let (midi, worker) = midi::Midi::recorded(
-                        app.profiles.clone(),
-                        producer,
-                        project.clone(),
-                        shared,
-                    );
-                    midi.recorded_connect(port);
-                    midi.recorded_smc_setup();
-                    midi.recorded_bytes_at(port, &[0x99, 48, 100], &project, at);
-                    midi.recorded_fence();
-                    for event in midi.events.try_iter() {
-                        app.input_sources.observe(&event, at);
-                    }
-                    assert!(app.input_sources.last_is_smc());
-                    drop(midi);
-                    worker.join().unwrap();
-                }
-                app.edit = true;
-                app.pads.param = pads::Param::FineTune;
-                let abs = app.pads.selected_abs();
-                app.pads.shape[abs] = session::PadShape {
-                    pan: -100,
-                    cents: -12,
-                    hold_ms: 2000,
-                    exponential: true,
-                    velocity_db: Some(30),
-                };
-                let rows = drawn_rows(case, app, at);
-                let fine = if smc {
-                    "PAD BANK+E5: 1 ct"
-                } else {
-                    "Shift: 1 ct"
-                };
-                let back = if smc { "P1 close" } else { "Esc back" };
-                for expected in [
-                    "SOUND",
-                    "L 100 %",
-                    "fine tune",
-                    "-12 ct",
-                    "velocity  30 dB",
-                    "exponential",
-                    fine,
-                    back,
+                for (param, expected) in [
+                    (
+                        pads::Param::FineTune,
+                        vec!["TONE", "L 100 %", "fine", "-12 ct"],
+                    ),
+                    (
+                        pads::Param::Velocity,
+                        vec!["HIT", "velocity  30 dB", "exponential"],
+                    ),
                 ] {
-                    assert!(
-                        rows.iter().any(|row| row.contains(expected)),
-                        "{size:?} {smc} {expected}: {rows:?}"
-                    );
+                    let mut app = fixture(case, at);
+                    if smc {
+                        fixture_smc_knob_strip(&mut app, at);
+                        let port = "SMC-PAD-Master offline";
+                        let (producer, _consumer) = rtrb::RingBuffer::new(4);
+                        let project = Arc::new(engine::rt::ProjectState::default());
+                        let shared = Arc::new(midi::Shared::default());
+                        app.publish_midi(&shared);
+                        let (midi, worker) = midi::Midi::recorded(
+                            app.profiles.clone(),
+                            producer,
+                            project.clone(),
+                            shared,
+                        );
+                        midi.recorded_connect(port);
+                        midi.recorded_smc_setup();
+                        midi.recorded_bytes_at(port, &[0x99, 48, 100], &project, at);
+                        midi.recorded_fence();
+                        for event in midi.events.try_iter() {
+                            app.input_sources.observe(&event, at);
+                        }
+                        assert!(app.input_sources.last_is_smc());
+                        drop(midi);
+                        worker.join().unwrap();
+                    }
+                    app.edit = true;
+                    app.pads.param = param;
+                    let abs = app.pads.selected_abs();
+                    app.pads.shape[abs] = session::PadShape {
+                        pan: -100,
+                        cents: -12,
+                        hold_ms: 2000,
+                        exponential: true,
+                        velocity_db: Some(30),
+                    };
+                    let rows = drawn_rows(case, app, at);
+                    let fine = if smc {
+                        "PAD BANK+E6: 1 ct"
+                    } else {
+                        "Shift: 1 ct"
+                    };
+                    let back = if smc { "P1 close" } else { "Esc back" };
+                    let mut expected = expected;
+                    // the fine-step row of TONE names the step and the way back
+                    if param == pads::Param::FineTune {
+                        expected.extend([fine, back]);
+                    }
+                    for expected in expected {
+                        assert!(
+                            rows.iter().any(|row| row.contains(expected)),
+                            "{size:?} {smc} {expected}: {rows:?}"
+                        );
+                    }
                 }
 
                 let mut app = fixture(case, at);

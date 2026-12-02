@@ -47,3 +47,41 @@ Frame colour SHALL still identify edit mode.
 - **WHEN** the pad edit is open on TONE and the owner presses `Tab` until HIT
 - **THEN** the lit page in the title moves through every page in order, the other pages
   stay named in it
+
+### Requirement: Parameter selection follows the page
+
+In edit, and on Pads with edit closed, `I` `K` (`↑` `↓`) SHALL select each object parameter in sequence.
+The page SHALL follow the selected parameter.
+Shared effects SHALL use the FX screen.
+The pad panel SHALL show the FX block, with each send naming its slot's effect kind.
+
+#### Scenario: Up down walks the parameters
+- **WHEN** the edit mode is open and the owner presses `K` and then `I`
+- **THEN** the next parameter is picked and then the previous one, and the page follows
+  each pick
+
+#### Scenario: The filter page
+- **WHEN** the owner presses `K` past the end of the ENV page
+- **THEN** the page is FILTER and the knobs turn the filter type, the cutoff and the
+  resonance, in this order
+
+#### Scenario: The FX page
+- **WHEN** the pad edit is on the FX page
+- **THEN** knob 1 turns the drive, knob 2 send 1, knob 3 send 2, and each send line names
+  the effect of its slot
+
+#### Scenario: A slot page
+- **WHEN** the owner opens the shared FX screen and selects FX 2 with a delay
+- **THEN** the controls change the shared slot type, time and feedback rather than the pad
+
+#### Scenario: Up down with the edit closed
+- **WHEN** the pads screen is open, the pad edit is closed, the pick is on the volume and
+  the owner presses `K` twice, `↓` once and then `I`
+- **THEN** the pick goes to the pitch, the pan, the fine tune and back to the pan, and the
+  edit stays closed
+
+#### Scenario: Tab with the edit closed
+- **WHEN** the pads screen is open, the pad edit is closed, the pick is on the volume and
+  the owner presses `Tab` twice and then `Shift+Tab`
+- **THEN** the pick goes to the attack of ENV, the filter type of FILTER, and back to the
+  attack of ENV

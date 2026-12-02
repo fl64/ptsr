@@ -3735,7 +3735,7 @@ mod tests {
                 .join("\n")
         };
         let f2 = side_text(&Screen::Pads(hidden_pads()));
-        for want in [" L ", " R ", "pad W", "volume", "release"] {
+        for want in [" L ", " R ", "pad W", "volume", "pitch"] {
             assert!(f2.contains(want), "F2 {want}: {f2}");
         }
         assert!(!f2.contains("clip"));
@@ -4309,48 +4309,17 @@ mod tests {
         }
     }
 
-    /// 43 "Every row in sight" and "The title shows where Tab leads": on every page the
-    /// panel shows all rows; only the knob numbers and the lit page in the title move.
-    /// The window is tall enough for every row: a shorter one folds (70).
+    /// 43 "The title shows where Tab leads": on every page the title lights that page
+    /// and names the other pages.
     #[test]
-    fn every_row_in_sight() {
-        let pages = [
-            (
-                "TONE",
-                vec![PadParam::Volume, PadParam::Pitch, PadParam::Group],
-            ),
-            (
-                "ENV",
-                vec![PadParam::Attack, PadParam::Decay, PadParam::Release],
-            ),
-            (
-                "SOURCE",
-                vec![PadParam::Source, PadParam::Start, PadParam::End],
-            ),
-            (
-                "FILTER",
-                vec![PadParam::Filter, PadParam::Cutoff, PadParam::Reso],
-            ),
-        ];
-        for (page, knobs) in pages {
+    fn the_title_shows_where_tab_leads() {
+        let pages = ["TONE", "ENV", "FILTER", "SOURCE", "FX", "HIT"];
+        for page in pages {
             let mut p = idle_pads();
             p.edit = Some(page);
-            p.pages = vec!["TONE", "ENV", "SOURCE", "FILTER"];
-            p.param = knobs[0];
-            p.knobs = knobs.clone();
-            // a window tall enough for every row; a 40-row one folds a block (70)
+            p.pages = pages.to_vec();
+            p.param = PadParam::Volume;
             let rows = render_pads_at(p, 100, TALL);
-            let text: String = rows
-                .iter()
-                .map(|row| row.iter().map(|c| c.0.as_str()).collect::<String>() + "\n")
-                .collect();
-            for row in [
-                "volume", "pitch", "attack", "decay", "release", "source", "start", "end",
-                "filter", "cutoff", "reso", "scope",
-            ] {
-                assert!(text.contains(row), "{page}: {row} missing\n{text}");
-            }
-            // the lit page: the title cells of its name stand on the magenta background
             let lit: String = rows
                 .iter()
                 .flatten()
@@ -4358,7 +4327,14 @@ mod tests {
                 .map(|(c, _, _)| c.as_str())
                 .collect();
             assert_eq!(lit, page, "the title lights {page}");
-            assert!(text.contains("1 "), "{page}: knob numbers");
+            let text: String = rows
+                .iter()
+                .map(|row| row.iter().map(|c| c.0.as_str()).collect::<String>() + "\n")
+                .collect();
+            assert!(
+                text.contains("TONE ENV FILTER SOURCE FX HIT"),
+                "{page}\n{text}"
+            );
         }
     }
 
@@ -4434,13 +4410,13 @@ mod tests {
         assert!(text.contains("───"), "the other pads keep their lines");
     }
 
-    /// 48 "Blocks": the panel's rows stand in blocks under the lines TONE, ENV, FILTER,
-    /// SOURCE in this order; the line of the edit's page is lit.
+    /// 48 "Blocks": the panel's blocks stand under the lines TONE, ENV, FILTER, SOURCE,
+    /// FX, HIT in this order; only the block of the knob page shows rows, its line is lit.
     #[test]
     fn the_panel_in_blocks() {
         let mut p = idle_pads();
         p.edit = Some("FILTER");
-        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE"];
+        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE", "HIT"];
         p.param = PadParam::Filter;
         let rows = render_pads_at(p, 100, TALL);
         let text: Vec<String> = rows
@@ -4449,17 +4425,21 @@ mod tests {
             .collect();
         let at = |name: &str| {
             text.iter()
-                .position(|r| r.contains(&format!("─ {name} ─")))
+                .position(|r| r.contains(&format!("─ {name} ")))
                 .unwrap_or_else(|| panic!("no {name} line:\n{}", text.join("\n")))
         };
         let (tone, env, filter, source) = (at("TONE"), at("ENV"), at("FILTER"), at("SOURCE"));
-        assert!(tone < env && env < filter && filter < source);
-        let row = |name: &str| text.iter().position(|r| r.contains(name)).unwrap();
+        let hit = at("HIT");
+        assert!(tone < env && env < filter && filter < source && source < hit);
+        let row = |name: &str| text.iter().position(|r| r.contains(name));
         assert!(
-            tone < row("volume") && row("volume") < env,
-            "volume under TONE"
+            filter < row("reso").unwrap() && row("reso").unwrap() < source,
+            "reso under FILTER"
         );
-        assert!(source < row("start "), "start under SOURCE");
+        for folded in ["volume", "attack", "start ", "drive", "velocity"] {
+            assert!(row(folded).is_none(), "{folded} stays folded");
+        }
+        assert!(text[tone].contains('▸') && !text[filter].contains('▸'));
         // the FILTER line is lit, the others dim
         let color = |line: usize, name: &str| {
             let x = text[line].find(name).unwrap();
@@ -4485,9 +4465,9 @@ mod tests {
             .collect();
         let has = |want: &str| text.iter().any(|r| r.contains(want));
         assert!(has("─ TONE ● ─"), "{}", text.join("\n"));
-        assert!(has("─ FILTER ● ─"));
-        assert!(has("─ ENV ─") && !has("ENV ●"));
-        assert!(has("─ SOURCE ─") && !has("SOURCE ●"));
+        assert!(has("─ FILTER ● ▸ ─"));
+        assert!(has("─ ENV ▸ ─") && !has("ENV ●"));
+        assert!(has("─ SOURCE ▸ ─") && !has("SOURCE ●"));
         assert!(has("│ ✱"), "the mark on the mode line");
         let color = |name: &str, value: &str| {
             let line = text.iter().position(|r| r.contains(name)).unwrap();
@@ -4496,7 +4476,7 @@ mod tests {
             rows[line][x].1
         };
         assert_eq!(color("pitch", "+0 st"), WHITE, "changed: bright");
-        assert_eq!(color("attack", "0 ms"), DIM, "default: dim");
+        assert_eq!(color("pan", "center"), DIM, "default: dim");
     }
 
     /// A window tall enough for every row of the panel but its FX block (70).
@@ -4507,7 +4487,7 @@ mod tests {
         let mut p = idle_pads();
         p.edit = Some(page);
         p.param = param;
-        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE", "FX", "FX1*", "FX2*"];
+        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE", "FX", "HIT", "FX2*"];
         p.fx = vec![
             (PadParam::Drive, "drive   ", "0 %".into()),
             (PadParam::Send1, "send 1  ", "0 %".into()),
@@ -4577,47 +4557,57 @@ mod tests {
         assert!(!rows.iter().any(|r| r.contains("change ")), "no change row");
     }
 
-    /// 70: the mute group has its own row under the pitch, `off` or its number.
+    /// 70: the mute group has its own row of the HIT block under the curve, `off` or its
+    /// number.
     #[test]
     fn the_group_under_the_pitch() {
         let text = |group| {
             let mut p = idle_pads();
             let sel = p.selected;
             p.pads[sel].group = group;
+            p.param = PadParam::Group;
             render_pads_at(p, 170, 52)
                 .iter()
                 .map(|r| r.iter().map(|c| c.0.as_str()).collect::<String>() + "\n")
                 .collect::<String>()
         };
         let t = text(1);
-        assert!(t.contains("  mute    1"), "{t}");
-        let pitch = t.find("pitch ").unwrap();
-        let mute = t.find("mute    1").unwrap();
-        let mode = t.find("mode    one-shot").unwrap();
-        assert!(mode < pitch && pitch < mute, "under the pitch");
-        assert!(text(0).contains("  mute    off"));
+        assert!(t.contains("  mute      1"), "{t}");
+        let hit = t.find("─ HIT").unwrap();
+        let velocity = t.find("velocity").unwrap();
+        let curve = t.find("curve ").unwrap();
+        let mute = t.find("mute      1").unwrap();
+        assert!(
+            hit < velocity && velocity < curve && curve < mute,
+            "under the curve"
+        );
+        assert!(text(0).contains("  mute      off"));
     }
 
-    /// 70 pad-playback "A shorter window folds the blocks": at 100×40 on TONE the TONE,
-    /// ENV and FILTER rows are seen, SOURCE and FX fold to `▸`, the scope row stays; on
-    /// SOURCE its rows are seen and FILTER folds.
+    /// 70 pad-playback "A shorter window folds the blocks": at 100×40 on TONE the TONE
+    /// rows are seen, ENV, FILTER, SOURCE, FX and HIT fold to `▸`, the scope row stays; on
+    /// SOURCE its rows are seen and TONE folds.
     #[test]
     fn a_shorter_window_folds_the_blocks() {
         let t = panel_text(100, 40, "TONE", PadParam::Volume);
-        for row in [
-            "volume", "pitch", "mute", "attack", "release", "filter", "reso", "scope",
-        ] {
+        for row in ["volume", "pitch", "pan", "fine", "scope"] {
             assert!(t.contains(row), "{row}:\n{t}");
         }
-        assert!(t.contains("─ SOURCE ▸") && t.contains("─ FX ▸"), "{t}");
-        assert!(!t.contains("start ") && !t.contains("drive"), "{t}");
+        for title in ["ENV", "FILTER", "SOURCE", "FX", "HIT"] {
+            assert!(t.contains(&format!("─ {title} ▸")), "{title}:\n{t}");
+        }
+        for row in ["attack", "start ", "drive", "velocity", "mute"] {
+            assert!(!t.contains(row), "{row} stays folded:\n{t}");
+        }
         let t = panel_text(100, 40, "SOURCE", PadParam::Start);
-        assert!(t.contains("start ") && t.contains("─ FILTER ▸"), "{t}");
+        assert!(t.contains("start ") && t.contains("─ TONE ▸"), "{t}");
         assert!(t.contains("scope"));
-        // a taller window unfolds them; the panel stops growing with the pad grid, so
-        // the FX block may stay folded
+        // a taller window does not unfold the other blocks
         let t = panel_text(100, TALL, "TONE", PadParam::Volume);
-        assert!(t.contains("start ") && !t.contains("SOURCE ▸"), "{t}");
+        assert!(
+            t.contains("volume") && !t.contains("start ") && t.contains("─ SOURCE ▸"),
+            "{t}"
+        );
     }
 
     /// 70 pad-playback "A very short window scrolls": at 100×30, walking every parameter,
@@ -4629,7 +4619,8 @@ mod tests {
         let walk = [
             ("TONE", W::Volume, "volume "),
             ("TONE", W::Pitch, "pitch "),
-            ("TONE", W::Group, "mute "),
+            ("TONE", W::Pan, "pan "),
+            ("TONE", W::FineTune, "fine "),
             ("ENV", W::Attack, "attack "),
             ("ENV", W::Decay, "decay "),
             ("ENV", W::Release, "release "),
@@ -4642,6 +4633,9 @@ mod tests {
             ("FX", W::Drive, "drive "),
             ("FX", W::Send1, "send 1 "),
             ("FX", W::Send2, "send 2 "),
+            ("HIT", W::Velocity, "velocity "),
+            ("HIT", W::Curve, "curve "),
+            ("HIT", W::Group, "mute "),
         ];
         for (page, param, label) in walk {
             let t = panel_text(100, 30, page, param);
@@ -4658,7 +4652,13 @@ mod tests {
     #[test]
     fn a_narrow_window() {
         let t = panel_text(70, 40, "TONE", W_PITCH);
-        for row in ["vol  +0 dB", "pit  +0 st", "mute off", "TONE 1/7"] {
+        for row in [
+            "vol  +0 dB",
+            "pit  +0 st",
+            "pan  center",
+            "fine +0 ct",
+            "TONE 1/7",
+        ] {
             assert!(t.contains(row), "{row}:\n{t}");
         }
         assert!(!t.contains("FILTER SOURCE"), "not every page in the title");

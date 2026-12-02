@@ -10350,7 +10350,8 @@ Enter = "browser.hold"
             pages,
             [
                 (Param::Pitch, "TONE"),
-                (Param::Group, "TONE"),
+                (Param::Pan, "TONE"),
+                (Param::FineTune, "TONE"),
                 (Param::Attack, "ENV"),
                 (Param::Decay, "ENV"),
                 (Param::Release, "ENV"),
@@ -10364,16 +10365,15 @@ Enter = "browser.hold"
                 (Param::Drive, "FX"),
                 (Param::Send1, "FX"),
                 (Param::Send2, "FX"),
-                (Param::Pan, "SOUND"),
-                (Param::FineTune, "SOUND"),
-                (Param::Velocity, "SOUND"),
-                (Param::Curve, "SOUND"),
+                (Param::Velocity, "HIT"),
+                (Param::Curve, "HIT"),
+                (Param::Group, "HIT"),
                 (Param::Volume, "TONE"),
             ]
         );
         assert_eq!(
             app.pads.page().1,
-            [Param::Volume, Param::Pitch, Param::Group]
+            [Param::Volume, Param::Pitch, Param::Pan, Param::FineTune]
         );
     }
 
@@ -10557,7 +10557,7 @@ Enter = "browser.hold"
     }
 
     /// 56 "SOURCE last" (as 56 has it): K from the reso of FILTER picks the source; K past
-    /// SOURCE picks the drive on FX. SOUND comes after FX and before TONE.
+    /// SOURCE picks the drive on FX. HIT comes after FX and before TONE.
     #[test]
     fn source_last() {
         use super::pads::Param;
@@ -10580,15 +10580,18 @@ Enter = "browser.hold"
             app.apply(input::Action::ParamNext);
         }
         app.apply(input::Action::ParamNext);
-        assert_eq!(app.pads.param, Param::Pan);
-        while app.pads.param != Param::Curve {
+        assert_eq!(
+            (app.pads.param, app.pads.page().0),
+            (Param::Velocity, "HIT")
+        );
+        while app.pads.param != Param::Group {
             app.apply(input::Action::ParamNext);
         }
         app.apply(input::Action::ParamNext);
         assert_eq!(app.pads.param, Param::Volume);
         assert_eq!(
             super::pads::page_names(),
-            ["TONE", "ENV", "FILTER", "SOURCE", "FX", "SOUND"]
+            ["TONE", "ENV", "FILTER", "SOURCE", "FX", "HIT"]
         );
     }
 
@@ -10625,8 +10628,8 @@ Enter = "browser.hold"
     fn arrows_change_the_picked_value() {
         let mut app = test_app();
         app.apply(input::Action::PadEdit);
-        // volume, pitch, mute group (70), attack
-        for _ in 0..3 {
+        // volume, pitch, pan, fine tune, attack (226)
+        for _ in 0..4 {
             app.apply(input::Action::ParamNext);
         }
         let (abs, selected) = (app.pads.selected_abs(), app.pads.selected);
@@ -10722,8 +10725,8 @@ Enter = "browser.hold"
         assert_eq!(v.edit, None, "no frame while the mode is closed");
         // the edit mode on the ENV page: the frame names it, the knobs carry numbers
         app.apply(input::Action::PadEdit);
-        // volume, pitch, mute group (70), attack
-        for _ in 0..3 {
+        // volume, pitch, pan, fine tune, attack (226)
+        for _ in 0..4 {
             app.apply(input::Action::ParamNext);
         }
         app.apply(input::Action::EditValue {
@@ -11862,7 +11865,7 @@ Enter = "browser.hold"
         page(&mut app, 0.47);
         assert_eq!(app.pads.param, P::Cutoff);
         page(&mut app, 1.0);
-        assert_eq!(app.pads.page().0, "SOUND");
+        assert_eq!(app.pads.page().0, "HIT");
         // a slice has one page: the knob keeps it
         app.apply(input::Action::Back);
         app.screen = input::Screen::Chop;
@@ -13355,7 +13358,7 @@ Enter = "browser.hold"
         );
     }
 
-    /// 70 editing "Up down with the edit closed": K K ↓ I walk pitch, mute group, attack
+    /// 70 editing "Up down with the edit closed": K K ↓ I walk pitch, pan, fine tune
     /// and back, the edit stays closed.
     #[test]
     fn up_down_with_the_edit_closed() {
@@ -13374,7 +13377,7 @@ Enter = "browser.hold"
         }
         assert_eq!(
             seen,
-            [Param::Pitch, Param::Group, Param::Attack, Param::Group]
+            [Param::Pitch, Param::Pan, Param::FineTune, Param::Pan]
         );
         assert!(!app.edit);
     }
@@ -13404,7 +13407,7 @@ Enter = "browser.hold"
         while app.pads.param != super::pads::Param::Group {
             app.apply(Action::ParamNext);
         }
-        assert_eq!(app.pads.page().0, "TONE");
+        assert_eq!(app.pads.page().0, "HIT");
     }
 
     fn tap_up(app: &mut super::App) {
@@ -17601,7 +17604,7 @@ Enter = "browser.hold"
         assert!(panel_now(&mut app).slot.is_none());
         recorded_workflow_key(&mut app, K::Enter, M::NONE);
         recorded_workflow_key(&mut app, K::Tab, M::NONE);
-        assert_eq!(app.pads.page().0, "SOUND");
+        assert_eq!(app.pads.page().0, "HIT");
         recorded_workflow_key(&mut app, K::Tab, M::NONE);
         assert_eq!(app.pads.page().0, "TONE");
         recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
@@ -17721,8 +17724,9 @@ Enter = "browser.hold"
         assert_eq!(panel_now(&mut app).scope, "2 marked");
         assert_eq!(app.pads.selected_abs(), 5);
         recorded_workflow_key(&mut app, K::Enter, M::NONE);
-        recorded_workflow_key(&mut app, K::Char('k'), M::NONE);
-        recorded_workflow_key(&mut app, K::Char('k'), M::NONE);
+        while app.pads.param != super::pads::Param::Group {
+            recorded_workflow_key(&mut app, K::Char('k'), M::NONE);
+        }
         recorded_workflow_key(&mut app, K::Char('l'), M::NONE);
         assert_eq!(app.pads.group[4..7], [1, 1, 0]);
         recorded_workflow_key(&mut app, K::Char('z'), M::CONTROL);
@@ -17730,8 +17734,6 @@ Enter = "browser.hold"
         assert_eq!(flash(&app), "undo: mute group on 2 pads");
         page_knob(&mut app, 2, 0.25);
         assert_eq!(app.pads.group[4..7], [2, 2, 0]);
-        recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
-        assert_eq!(app.pads.page().0, "SOUND");
         recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
         assert_eq!(app.pads.page().0, "FX");
         page_knob(&mut app, 0, 0.4);
