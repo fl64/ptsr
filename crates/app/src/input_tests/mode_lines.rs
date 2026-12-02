@@ -1302,6 +1302,9 @@ fn assign_hints_name_the_active_panel_route() {
         drive.prepare_chop(tone(), 4);
         drive.tap(KeyCode::Char('p'), M::NONE);
         assert!(!drive.app.panel.visible());
+        // by hand has nothing to apply (222)
+        assert_mode_controls(&mut drive, &["ASSIGN", "Esc place off"]);
+        drive.tap(KeyCode::Tab, M::NONE);
         assert_mode_controls(&mut drive, &["ASSIGN", "Enter apply", "Esc cancel"]);
 
         button(&mut drive, RIGHT);
@@ -1339,8 +1342,8 @@ fn assign_menu_names_the_way_back_to_targets() {
     assert!(drive.app.panel.target_menu.is_none());
     assert_eq!(drive.app.pads.bank, 0);
     assert_eq!(drive.app.plan.as_ref().unwrap().targets(4), targets);
-    assert_mode_controls(&mut drive, &["ASSIGN", "P4 apply", "P1 cancel"]);
-    cell(&mut drive, panel_note(16));
+    assert_mode_controls(&mut drive, &["ASSIGN", "P1 place off"]);
+    cell(&mut drive, panel_note(13));
     assert!(drive.app.plan.is_none());
     assert_eq!(drive.app.pads.link.iter().flatten().count(), 1);
 }

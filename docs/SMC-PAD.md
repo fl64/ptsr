@@ -51,7 +51,7 @@ Use preset 3 unless the step names Hold panel.
 3. Press P9 Cursor step. Turn knob 1 or press P10 Next slice to select a slice.
 4. Press P13 Auto cut to select By hits or Equal. Turn knob 7 to change the amount. Hand cuts must ask before replacement.
 5. Press P8 To pads. The target pads appear. Press P14 to place the slices from that pad.
-6. Repeat To pads. Press P4 By hand. Hit target pads 13 and 10. Press P4 Apply. Check that only those targets change.
+6. Repeat To pads. Press P4 By hand. Hit target pads 13 and 10. Check that each hit puts its slice on the pad at once and plays it. Press P2 Undo once. Check that pad 10 gets its old sound back. Press P1 Place off.
 7. On an action page, press P1 Screens, then P6 Help. Check the current controller roles. Press P1 Close.
 8. Open Pads. Press RIGHT for Edit. Press P13 Tone, P14 Sound, P15 Envelope, P16 Filter, P9 Pad FX or P10 Source.
    Check the selected parameter page and knob strip. The cells must not open keyboard pad edit.

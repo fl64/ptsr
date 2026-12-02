@@ -79,7 +79,7 @@ Knob 1 moves the cursor. Knob 2 zooms. Knobs 3 and 4 move slice bounds.
 Knobs 5 and 6 trim the sample. P9 changes Cursor step. P10 selects the next slice.
 P13 Auto cut selects By hits or Equal. Knob 7 sets the amount for that method.
 Press P5 Cut here for a hand cut. Press P8 To pads, then hit a target to place the slices in order.
-For a manual plan, press P4 By hand before a target hit. Hit targets, then press P4 Apply.
+By hand, press P4 By hand before a target hit. Each target hit places one slice at once, and P2 Undo takes back one hit.
 P1 cancels a pending plan. A replacement question uses P1 No and P4 Yes.
 PLAY starts a stopped preview. STOP ends it.
 

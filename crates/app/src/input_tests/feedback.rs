@@ -287,6 +287,7 @@ fn resize_and_questions_keep_overlays_readable() {
                 drive.load_pad(18, Arc::new(Sample::mono(vec![0.25; 48_000])), "old target");
                 drive.tap(KeyCode::PageDown, M::NONE);
                 drive.tap(KeyCode::Char('p'), M::NONE);
+                drive.tap(KeyCode::Tab, M::NONE);
                 drive.pad_press(Source::Keyboard, 2);
                 drive.pad_release(Source::Keyboard, 2);
             }
@@ -402,6 +403,7 @@ fn working_question_drive(kind: &str) -> Drive {
             drive.prepare_chop(sound.clone(), 4);
             drive.load_pad(18, sound, "old target");
             drive.tap(KeyCode::Char('p'), M::NONE);
+            drive.tap(KeyCode::Tab, M::NONE);
             drive.tap(KeyCode::PageDown, M::NONE);
             drive.pad_press(Source::Keyboard, 2);
             drive.pad_release(Source::Keyboard, 2);

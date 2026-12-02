@@ -956,6 +956,25 @@ fn assert_slice_preview(frame: &Frame, sound: &Arc<Sample>, expected: Region) {
     );
 }
 
+/// A by-hand hit (222): one slice preview, and the slice goes on `pad` at once.
+fn assert_slice_placed(frame: &Frame, sound: &Arc<Sample>, expected: Region, pad: usize) {
+    assert!(frame.direct.is_empty(), "Chop must stay on the UI route");
+    let previews = frame
+        .ui
+        .iter()
+        .filter(|c| {
+            matches!(c, Command::Preview { sound: Some(actual), region }
+            if Arc::ptr_eq(actual, sound) && *region == expected)
+        })
+        .count();
+    assert_eq!(previews, 1, "one slice preview: {:?}", frame.ui);
+    assert!(
+        frame.ui.iter().any(|c| matches!(c, Command::SetPadRegion { pad: p, region } if *p == pad && *region == expected)),
+        "the slice lies on pad {pad}: {:?}",
+        frame.ui
+    );
+}
+
 /// Scenario "Chop parity before pad assignment".
 #[test]
 fn chop_parity_before_pad_assignment() {
@@ -1053,8 +1072,9 @@ fn chop_parity_in_by_hand_assignment() {
         for (slice, (bank, local)) in [(0, 5), (1, 2), (1, 4), (0, 6)].into_iter().enumerate() {
             drive.tap(KeyCode::Char(char::from(b'1' + bank)), M::CONTROL);
             let hit = drive.pad_press(source, local);
-            assert_slice_preview(&hit, &sound, slices[slice]);
-            targets.push((slice, usize::from(bank) * PADS_PER_BANK + local));
+            let abs = usize::from(bank) * PADS_PER_BANK + local;
+            assert_slice_placed(&hit, &sound, slices[slice], abs);
+            targets.push((slice, abs));
             let mut expected = targets.clone();
             expected.sort_by_key(|target| target.1);
             assert_eq!(
@@ -1066,23 +1086,11 @@ fn chop_parity_in_by_hand_assignment() {
                 drive.app.chop.as_ref().unwrap().selected,
                 (slice + 1).min(3)
             );
-            assert!(drive.app.ask.is_none());
-            assert_eq!(
-                drive.seen().pads,
-                original,
-                "a hit plans; it does not apply"
-            );
+            assert!(drive.app.ask.is_none(), "undo restores, so no question");
+            assert_ne!(drive.seen().pads, original, "each hit places at once");
             states.push(drive.seen());
             drive.pad_release(source, local);
         }
-        drive.tap(KeyCode::Enter, M::NONE);
-        assert!(matches!(&drive.app.ask, Some(Ask::Plan { .. })));
-        assert_eq!(
-            drive.seen().pads,
-            original,
-            "only confirmation may replace the occupied target"
-        );
-        states.push(drive.seen());
         states
     });
 }
@@ -1095,6 +1103,7 @@ fn chop_parity_while_a_question_is_open() {
         drive.prepare_chop(sound.clone(), 4);
         drive.load_pad(18, sound.clone(), "occupied");
         drive.tap(KeyCode::Char('p'), M::NONE);
+        drive.tap(KeyCode::Tab, M::NONE);
         drive.tap(KeyCode::PageDown, M::NONE);
         drive.pad_press(Source::Keyboard, 2);
         drive.pad_release(Source::Keyboard, 2);
@@ -1292,6 +1301,7 @@ fn chop_silent_hits_have_no_pad_release() {
                 "question" => {
                     drive.load_pad(16, sound.clone(), "occupied");
                     drive.tap(KeyCode::Char('p'), M::NONE);
+                    drive.tap(KeyCode::Tab, M::NONE);
                     drive.pad_press(Source::Keyboard, 0);
                     drive.pad_release(Source::Keyboard, 0);
                     drive.tap(KeyCode::Enter, M::NONE);
@@ -1434,6 +1444,7 @@ fn chop_blocked_button_does_not_steal_a_note_hold() {
         } else {
             drive.load_pad(16, sound, "occupied");
             drive.tap(KeyCode::Char('p'), M::NONE);
+            drive.tap(KeyCode::Tab, M::NONE);
             drive.pad_press(Source::Keyboard, 0);
             drive.pad_release(Source::Keyboard, 0);
             drive.tap(KeyCode::Enter, M::NONE);
@@ -4801,6 +4812,7 @@ fn offline_preview_assignment_and_guards_match_through_all_inputs() {
                 "question" => {
                     drive.load_pad(18, sound.clone(), "occupied");
                     drive.tap(KeyCode::Char('p'), M::NONE);
+                    drive.tap(KeyCode::Tab, M::NONE);
                     drive.tap(KeyCode::PageDown, M::NONE);
                     drive.pad_press(Source::Keyboard, 2);
                     drive.pad_release(Source::Keyboard, 2);

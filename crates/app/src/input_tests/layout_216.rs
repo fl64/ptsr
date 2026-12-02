@@ -54,9 +54,8 @@ fn command_layer_copy_targets_are_silent_in_both_profiles() {
 }
 
 /// Scenario "To pads places the slices from the hit pad".
-/// Scenario "P4 opens the plan by hand".
-/// Scenario "By hand applies only the planned slices".
-/// Scenario "Apply by hand waits for the first target".
+/// Scenario "P4 opens the placement by hand".
+/// Scenario "Place off keeps the slices".
 #[test]
 fn to_pads_places_once_or_waits_for_manual_apply() {
     for manual in [false, true] {
@@ -77,22 +76,28 @@ fn to_pads_places_once_or_waits_for_manual_apply() {
                 );
                 cell(&mut drive, panel_note(16));
                 let panel = drive.app.panel_snapshot().unwrap();
-                assert_eq!(panel.labels[15].as_deref(), Some("apply"));
-                assert!(panel.dim[15]);
-                cell(&mut drive, panel_note(16));
+                assert!(panel.view.contains("by hand"), "{}", panel.view);
+                assert_eq!(panel.labels[12].as_deref(), Some("place off"));
+                assert_eq!(panel.labels[15], None);
                 assert!(matches!(drive.app.plan, Some(chop::Plan::ByHand(_))));
             }
-            silent(&cell(&mut drive, panel_note(2)));
+            let first = cell(&mut drive, panel_note(2));
             if manual {
-                silent(&cell(&mut drive, panel_note(4)));
-                assert_eq!(drive.app.placed_slices(), 2);
-                assert!(drive.app.pads.link.iter().all(Option::is_none));
-                assert!(!drive.app.panel_snapshot().unwrap().dim[15]);
-                silent(&cell(&mut drive, panel_note(16)));
+                // by hand, the hit plays the slice it puts on the pad (222)
+                assert!(
+                    first
+                        .commands()
+                        .iter()
+                        .any(|c| matches!(c, Command::Preview { sound: Some(_), .. }))
+                );
+                assert!(drive.app.pads.link[1].is_some(), "on the pad at once");
+                cell(&mut drive, panel_note(4));
+                silent(&cell(&mut drive, panel_note(13)));
                 assert!(drive.app.pads.link[1].is_some());
                 assert!(drive.app.pads.link[3].is_some());
                 assert_eq!(drive.app.pads.link.iter().flatten().count(), 2);
             } else {
+                silent(&first);
                 assert_eq!(drive.app.pads.link.iter().flatten().count(), 4);
                 assert!((1..=4).all(|pad| drive.app.pads.link[pad].is_some()));
             }

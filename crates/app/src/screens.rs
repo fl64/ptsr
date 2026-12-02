@@ -2101,9 +2101,10 @@ fn check_frame(case: Case, buffer: &Buffer) {
             require("cancel");
         }
         Mode::PanelManualOn | Mode::PanelManualOff => {
+            // by hand has nothing to apply; P1 reads "place off" (222)
             require("TO PADS");
-            require("apply");
-            require("cancel");
+            require("by hand");
+            require("place");
         }
 
         Mode::PanelMain | Mode::PanelImageOn | Mode::PanelImageOff => {
@@ -2135,13 +2136,13 @@ fn check_frame(case: Case, buffer: &Buffer) {
         }
         Mode::PanelTargets => {
             require("pads 1-4: playing layer");
-            require("cancel");
-            if case.screen == Screen::Chop {
-                require("redo");
-                require("apply");
+            require("redo");
+            // Chop opens the placement by hand: P1 ends it, and nothing waits for apply (222)
+            require(if case.screen == Screen::Chop {
+                "place"
             } else {
-                require("redo");
-            }
+                "cancel"
+            });
         }
         Mode::PanelQuestion => {
             require("ASK");
@@ -5567,7 +5568,10 @@ L="none"
             .map(|row| row.iter().map(|cell| cell.symbol()).collect())
             .collect();
         let all = rows.join("\n");
-        let (apply, cancel) = if line.contains("Pad B2") {
+        // by hand has nothing to apply: the line keeps its exit (222)
+        let (apply, cancel) = if line.contains("place off") {
+            ("ASSIGN", "place off")
+        } else if line.contains("Pad B2") {
             ("P4×2 apply", "P1×2 cancel")
         } else if line.contains("P4 apply") {
             ("P4 apply", "P1 cancel")

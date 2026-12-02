@@ -1800,9 +1800,8 @@ fn hint_for(app: &App) -> Option<&'static str> {
             Some("Enter takes a file, a pad hit puts it there; Ctrl+Enter: the selected pad.")
         }
         Screen::Settings => Some(app.settings_hint()),
-        Screen::Chop if app.plan.is_some() => Some(
-            "Hit pads to plan where the slices go; J L pick the slice, PgUp/PgDn the bank; Enter applies.",
-        ),
+        Screen::Chop if app.by_hand() => Some("Hit a pad: the slice goes there · Esc done"),
+        Screen::Chop if app.plan.is_some() => Some("Hit the start pad · Enter applies"),
         // the next step of the chop (35): start it, lay it out, then fine-tune the bounds
         Screen::Chop if app.edit => None,
         Screen::Chop if app.chop.as_ref().is_some_and(|c| c.slices().len() > 1) => {
@@ -9872,6 +9871,7 @@ Enter = "browser.hold"
         // over an occupied pad the question comes first; the same key applies after it
         app.screen = input::Screen::Chop;
         app.apply(input::Action::ChopAssign);
+        app.apply(input::Action::ChopAssignOrder);
         app.apply(input::Action::PadPress {
             pad: 2,
             velocity: 1.0,
@@ -15838,8 +15838,8 @@ Enter = "browser.hold"
         );
     }
 
-    /// 04e chopping "All placed": with every slice planned, a hit plans nothing new and
-    /// plays what is planned for that pad, if anything.
+    /// chopping "All placed": with every slice on a pad, a hit puts the selected slice on one
+    /// more pad and plays it (222).
     #[test]
     fn all_placed() {
         let mut app = chop_open();
@@ -15852,16 +15852,13 @@ Enter = "browser.hold"
         assert_eq!(before.len(), 8);
         app.sent.clear();
         hit(&mut app, 9);
-        assert_eq!(targets(&app), before, "nothing planned on pad 10");
-        assert_eq!(flash(&app), "all 8 slices placed: Enter applies");
+        assert_eq!(targets(&app).len(), 9, "slice 8 also lies on pad 10");
         assert_eq!(
             last_played(&app),
-            None,
-            "nothing is planned for pad 10: silence"
+            Some(app.chop.as_ref().unwrap().slices()[7])
         );
         hit(&mut app, 2);
-        let slice3 = app.chop.as_ref().unwrap().slices()[2];
-        assert_eq!(last_played(&app), Some(slice3), "pad 3 plays its slice");
+        assert_eq!(app.pads.slice[2], Some(8), "the selection stays on slice 8");
     }
 
     /// 04e chopping "Undo a tap": the last tap is undone and its slice selected again.
@@ -15915,15 +15912,15 @@ Enter = "browser.hold"
         assert_eq!(v.pads.selected, 5, "pad W is the selected cell");
     }
 
-    /// chopping "Plain overwrite question": slice 3 planned on pad 3 of bank 1 that holds
+    /// chopping "Plain overwrite question": in order from pad 1, slice 3 on pad 3 that holds
     /// "kick" asks "bank 1, pad 3: kick → slice 3".
     #[test]
     fn plain_overwrite_question() {
         let mut app = chop_open();
         app.pads.file[2] = Some("kick.wav".into());
         app.apply(Action::ChopAssign);
-        app.chop.as_mut().unwrap().select_slice(2);
-        hit(&mut app, 2);
+        app.apply(Action::ChopAssignOrder);
+        hit(&mut app, 0);
         app.apply(Action::ChopCommit);
         let Some(super::Ask::Plan { lines }) = &app.ask else {
             panic!("a question");
@@ -16424,8 +16421,8 @@ Enter = "browser.hold"
         app.pads.file[4] = Some("kick.wav".into());
         app.pads.file[7] = Some("snare.wav".into());
         app.apply(Action::ChopAssign);
-        hit(&mut app, 4); // slice 1 over "kick"
-        hit(&mut app, 5); // slice 2 on an empty pad
+        app.apply(Action::ChopAssignOrder);
+        hit(&mut app, 4); // in order: slice 1 over "kick", slice 4 over "snare"
         let c = app.chop.as_ref().unwrap();
         let v = super::chop_view(c, app.plan.as_ref(), None, 48_000, &app.pads);
         let p = &v.pads.pads;
@@ -16439,10 +16436,10 @@ Enter = "browser.hold"
             ("—", Some("→ 2"))
         );
         assert!(!p[5].in_hand);
-        assert_eq!((p[7].name.as_str(), p[7].note.as_deref()), ("snare", None));
-        assert!(!p[7].in_hand, "not planned: not replaced");
+        assert_eq!(p[7].note.as_deref(), Some("→ 4"), "snare");
+        assert!(p[7].in_hand, "snare would be replaced");
         assert_eq!(p[0].name, "—");
-        assert_eq!(v.side[0], "2 slices → bank 1 · replaces 1 · 6 left out");
+        assert_eq!(v.side[0], "8 slices → bank 1 · replaces 2");
     }
 
     /// Scenario "Start the chain on another pad" (chopping): in order, nothing is planned
@@ -16517,15 +16514,15 @@ Enter = "browser.hold"
         assert!(flash(&app).starts_with("slices placed on banks 1–2: "));
     }
 
-    /// Slices 1 and 2 planned on pads Q and W of bank 2, which hold "kick" and "amen 3".
+    /// In order from pad Q of bank 2, where pads Q and W hold "kick" and "amen 3".
     fn plan_over_kick_and_amen() -> super::App {
         let mut app = chop_open();
         app.pads.file[20] = Some("kick.wav".into());
         app.pads.file[21] = Some("amen 3.wav".into());
         app.apply(Action::ChopAssign);
+        app.apply(Action::ChopAssignOrder);
         app.pads.bank = 1;
         hit(&mut app, 4);
-        hit(&mut app, 5);
         app
     }
 
@@ -16678,7 +16675,7 @@ Enter = "browser.hold"
     }
 
     /// Scenario "Tap pads in turn" (chopping): 4 slices, P and hits on Q 1 W E place
-    /// slices 1–4 there in turn; the status says all 4 are placed and Enter applies.
+    /// slices 1–4 there at once; the status says all 4 are on pads (222).
     #[test]
     fn tap_pads_in_turn() {
         use ratatui::crossterm::event::{KeyCode, KeyModifiers as M};
@@ -16693,7 +16690,8 @@ Enter = "browser.hold"
         let mut t = app.plan.as_ref().unwrap().targets(4);
         t.sort();
         assert_eq!(t, [(0, 4), (1, 0), (2, 5), (3, 6)]);
-        assert_eq!(flash(&app), "all 4 slices placed: Enter applies");
+        assert_eq!(app.pads.slice[4], Some(1), "on the pad at once");
+        assert_eq!(flash(&app), "all 4 slices on pads · Ctrl+Z");
     }
 
     /// Scenario "Put a file on a taken pad" (chopping): a hit with a file in hand on a pad
@@ -17678,7 +17676,7 @@ Enter = "browser.hold"
         recorded_workflow_key(&mut app, K::Char('p'), M::NONE);
         recorded_workflow_hit(&mut app, 'e');
         recorded_workflow_hit(&mut app, 'r');
-        assert!(app.pads.file[6].is_none());
+        assert!(app.pads.file[6].is_some(), "by hand places at once");
         recorded_workflow_key(&mut app, K::Enter, M::NONE);
         assert!(app.plan.is_none());
         for (abs, region) in [(6, slices[0]), (7, slices[1])] {

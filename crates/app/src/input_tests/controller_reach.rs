@@ -4760,10 +4760,7 @@ fn the_mode_line_shows_the_next_assign_slice() {
     }
     let line = drive.app.mode_line(Instant::now()).unwrap();
     assert!(line.starts_with("ASSIGN 2/9 · slice 3 next"), "{line}");
-    assert!(
-        line.contains("PAD BANK + 4 apply") && line.contains("PAD BANK + 1 cancel"),
-        "{line}"
-    );
+    assert!(line.ends_with("P1 place off"), "{line}");
 }
 
 /// Scenario "SMC-PAD input switches hints to controller words" (screen-help).

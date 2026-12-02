@@ -212,10 +212,11 @@ fn undo_brings_back_the_replaced_pads() {
         drive.prepare_chop(break_sound(), 8);
         let kick = Arc::new(Sample::mono(vec![0.5; 4_800]));
         let snare = Arc::new(Sample::mono(vec![0.3; 4_800]));
-        drive.load_pad(0, kick.clone(), "kick");
+        drive.load_pad(15, kick.clone(), "kick");
         drive.load_pad(16, snare.clone(), "snare");
-        let before = [0, 1, 16, 17].map(|abs| drive.app.pads.snapshot(abs));
-        drive.app.plan = Some(chop::Plan::ByHand(vec![(0, 0), (1, 1), (2, 16), (3, 17)]));
+        let before = [14, 15, 16, 17].map(|abs| drive.app.pads.snapshot(abs));
+        // an apply over used pads; by hand writes each hit at once (222)
+        drive.app.plan = Some(chop::Plan::InOrder(Some(14)));
         drive.frame();
         // Apply, then yes to the question about the two used pads
         for _ in 0..2 {
@@ -230,7 +231,7 @@ fn undo_brings_back_the_replaced_pads() {
         }
         assert_eq!(drive.app.screen, Screen::Pads, "{source:?}");
         assert_eq!(drive.app.pads.slice[17], Some(4), "applied, {source:?}");
-        let applied = [0, 1, 16, 17].map(|abs| drive.app.pads.snapshot(abs));
+        let applied = [14, 15, 16, 17].map(|abs| drive.app.pads.snapshot(abs));
         match source {
             Source::Keyboard => {
                 drive.tap(KeyCode::Char('z'), M::CONTROL);
@@ -239,20 +240,20 @@ fn undo_brings_back_the_replaced_pads() {
                 press_cell(&mut drive, 14);
             }
         }
-        let after = [0, 1, 16, 17].map(|abs| drive.app.pads.snapshot(abs));
+        let after = [14, 15, 16, 17].map(|abs| drive.app.pads.snapshot(abs));
         assert!(
             before == after,
             "one Undo restores all four pads, {source:?}"
         );
         assert!(Arc::ptr_eq(
-            drive.app.pads.sound[0].as_ref().unwrap(),
+            drive.app.pads.sound[15].as_ref().unwrap(),
             &kick
         ));
         assert!(Arc::ptr_eq(
             drive.app.pads.sound[16].as_ref().unwrap(),
             &snare
         ));
-        assert!(drive.app.pads.file[1].is_none() && drive.app.pads.file[17].is_none());
+        assert!(drive.app.pads.file[14].is_none() && drive.app.pads.file[17].is_none());
         assert_eq!(
             drive.app.chop.as_ref().unwrap().slices().len(),
             8,
@@ -260,9 +261,9 @@ fn undo_brings_back_the_replaced_pads() {
         );
         press_cell(&mut drive, 15);
         assert!(drive.last_notice().text.starts_with("redo:"));
-        assert!(applied == [0, 1, 16, 17].map(|abs| drive.app.pads.snapshot(abs)));
+        assert!(applied == [14, 15, 16, 17].map(|abs| drive.app.pads.snapshot(abs)));
         press_cell(&mut drive, 14);
-        assert!(before == [0, 1, 16, 17].map(|abs| drive.app.pads.snapshot(abs)));
+        assert!(before == [14, 15, 16, 17].map(|abs| drive.app.pads.snapshot(abs)));
     }
 }
 

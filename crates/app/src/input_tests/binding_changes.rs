@@ -156,9 +156,10 @@ fn other_modes_keep_the_meaning_of_p4() {
     cell(&mut drive, 49);
     assert!(drive.app.plan.is_some());
     hold(&mut drive, true);
+    // by hand P4 has no action: it opens nothing and the placement stays (222)
     cell(&mut drive, 55);
     assert!(drive.app.ask.is_none());
-    assert!(drive.app.plan.is_none());
+    assert!(drive.app.plan.is_some());
     assert!(drive.app.pads.link[1].is_some());
 }
 

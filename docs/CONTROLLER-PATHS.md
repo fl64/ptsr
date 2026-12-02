@@ -88,7 +88,7 @@ step and its cancel control. It stays after the PAD BANK release.
 | Select what plays | Chop P11 Play range, P12 Loop or P15 Hear as pad (`1/3` each). PLAY and STOP control preview (`1/1`). | The cells show their states. |
 | Move the bounds of a slice | Turn knobs 3 and 4 for slice start and end (`0/0`). | Steps follow the wave view. |
 | Bounds in edit mode | Chop E3/E4 keep slice bounds and E5/E6 keep trim. Edit P11 Peak -1 dB adjusts the selected slice pads (`1/3`). | Ctrl+G keeps the Chop action. Marks do not expand its target scope. |
-| Assign the slices to the pads | Chop P8 To pads (`1/3`), then one target hit. For a manual plan, press P4 By hand before targets, then P4 Apply. | Count target hits, layer switches and replacement answers separately. |
+| Assign the slices to the pads | Chop P8 To pads (`1/3`), then one target hit. By hand, press P4 By hand before targets. Each target hit places one slice at once. P1 Place off ends. | Count target hits, layer switches and replacement answers separately. |
 | Assign mode ignores the rest | To pads shows only targets and controls. LEFT/RIGHT change the target bank (`1/1`). P1 cancels (`1/3`). | Keyboard Alt+O, Alt+P and Ctrl+G retain a keyboard Assign plan. |
 | Swap pads | Pad P12 Swap (`1/3`), then a target. Command pads 5 to 16 work without a layer change. | Playing-layer pads 1 to 4 remain targets. |
 | Select file, copy and swap targets without a hit sound | Files P6 Take file, Pad P11 Copy or P12 Swap (`1/3`), then a target. P1/P4 answer (`1/2`). | The target hit stays silent on either route. |
@@ -118,7 +118,7 @@ A reveal fallback adds the first hit that only shows the panel. Count replacemen
 | Copy, swap or file, target 5 to 16 | PAD BANK, pickup cell, target (3) | PAD BANK, pickup cell, target (3) | PAD BANK, reveal, pickup cell, target (4) |
 | Copy, swap or file, target 1 to 4 | PAD BANK, pickup cell, PAD BANK, target (4) | PAD BANK, pickup cell, release, target (3) | PAD BANK, reveal, pickup cell, release, target (4) |
 | To pads from target 5 to 16 | PAD BANK, P8, target (3) | PAD BANK, P8, target (3) | PAD BANK, reveal, P8, target (4) |
-| Plan two targets by hand, then apply | PAD BANK, P8, P4, two targets, P4 (6) | PAD BANK, P8, P4, two targets, P4 (6) | PAD BANK, reveal, P8, P4, two targets, P4 (7) |
+| Place two slices by hand | PAD BANK, P8, P4, two targets (5) | PAD BANK, P8, P4, two targets (5) | PAD BANK, reveal, P8, P4, two targets (6) |
 
 P1 cancels the operation. P2 and P3 keep Undo and Redo. P4 reads By hand for a new To pads operation.
 In a manual or keyboard Assign plan, P4 reads Apply. It stays grey until a target is selected.

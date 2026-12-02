@@ -109,7 +109,17 @@ impl App {
         if self.screen == input::Screen::Chop
             && let (Some(plan), Some(chop)) = (&self.plan, &self.chop)
         {
-            let controls = if self.panel.to_pads && smc {
+            let by_hand = matches!(plan, chop::Plan::ByHand(_));
+            let controls = if by_hand && self.panel.target_menu.is_some() {
+                if smc {
+                    menu_back()
+                } else {
+                    "Esc back to targets"
+                }
+            } else if by_hand {
+                // each hit is already on its pad: there is nothing to apply (222)
+                if smc { "P1 place off" } else { "Esc place off" }
+            } else if self.panel.to_pads && smc {
                 if self.panel.visible() {
                     "P4 by hand · P1 cancel"
                 } else {

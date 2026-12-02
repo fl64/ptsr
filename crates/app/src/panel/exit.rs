@@ -88,6 +88,7 @@ impl App {
             Exit::Panel => "screens",
             Exit::Map if self.learning.is_some() || self.midi_run.is_some() => "cancel",
             Exit::Map => "close",
+            Exit::Cancel if self.by_hand() => "place off",
             Exit::PadName | Exit::Filter | Exit::Cancel => "cancel",
             Exit::ScreenLearn
                 if self

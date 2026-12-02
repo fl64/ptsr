@@ -610,9 +610,11 @@ impl App {
             }
             Some(
                 match index {
+                    12 if target == Target::Assign && self.by_hand() => "place off",
                     12 => "cancel",
                     13 => "undo",
                     14 => "redo",
+                    15 if target == Target::Assign && self.by_hand() => return None,
                     15 if target == Target::Assign && self.panel.to_pads => "by hand",
                     15 if target == Target::Assign => "apply",
                     _ => return None,

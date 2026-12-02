@@ -337,20 +337,17 @@ fn assignment_numbers_appear_on_target_pads() {
         let slices = chop.slices();
         drive.registry_command(controls, KeyCode::Char('p'), M::NONE, 102);
         assert!(pad_feedback(&drive).outline);
-        assert_slice_preview(&drive.pad_press(source, 5), &sound, slices[0]);
+        assert_slice_placed(&drive.pad_press(source, 5), &sound, slices[0], 5);
         drive.pad_release(source, 5);
         assert_eq!(pad_feedback(&drive).corners[5], Some(Slice(1)));
-        assert_slice_preview(&drive.pad_press(source, 6), &sound, slices[1]);
+        assert_slice_placed(&drive.pad_press(source, 6), &sound, slices[1], 6);
         drive.pad_release(source, 6);
         assert_eq!(pad_feedback(&drive).corners[6], Some(Slice(2)));
-        assert_eq!(drive.seen().pads, before, "a plan has not applied anything");
         drive.registry_command(controls, KeyCode::PageDown, M::NONE, 104);
         assert!(pad_feedback(&drive).corners.iter().all(Option::is_none));
         drive.registry_command(controls, KeyCode::Tab, M::NONE, 103);
-        // two placed slices go with the method change: it asks first (138)
-        assert!(drive.app.ask.is_some(), "the method change asks");
-        drive.registry_command(controls, KeyCode::Enter, M::NONE, 106);
-        assert!(drive.app.ask.is_none());
+        // slices placed by hand are already on their pads: nothing to lose (222)
+        assert!(drive.app.ask.is_none(), "the method change asks nothing");
         assert_slice_preview(&drive.pad_press(source, 14), &sound, slices[0]);
         drive.pad_release(source, 14);
         assert_eq!(
@@ -364,7 +361,8 @@ fn assignment_numbers_appear_on_target_pads() {
         );
         drive.registry_command(controls, KeyCode::Esc, M::NONE, 105);
         assert_eq!(pad_feedback(&drive), tui::PadFeedback::default());
-        assert_eq!(drive.seen().pads, before);
+        assert_ne!(drive.seen().pads, before, "the hits by hand stay");
+        assert_eq!(drive.app.pads.slice[5..7], [Some(1), Some(2)]);
     }
 }
 

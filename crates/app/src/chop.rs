@@ -1411,6 +1411,7 @@ impl Plan {
         done
     }
 
+    #[cfg(test)]
     pub fn all_planned(&self, count: usize) -> bool {
         self.planned(count).iter().all(|&d| d)
     }
@@ -1420,6 +1421,14 @@ impl Plan {
         let done = self.planned(count);
         (after + 1..count).chain(0..count).find(|&i| !done[i])
     }
+}
+
+/// The slice of a by-hand undo step: "slice 3" is slice index 2.
+pub(super) fn by_hand_slice(what: &str) -> Option<usize> {
+    what.strip_prefix("slice ")?
+        .parse::<usize>()
+        .ok()?
+        .checked_sub(1)
 }
 
 /// Where the plan goes, for the summary ("9 slices → …") and the status after applying it
@@ -2340,28 +2349,121 @@ impl App {
         let abs = self.pads.bank * PADS_PER_BANK + pad;
         self.pads.selected = pad;
         let (count, before) = (c.slices().len(), c.selected);
-        let by_hand = matches!(plan, chop::Plan::ByHand(_));
-        let all_placed = format!("all {count} slices placed: Enter applies");
-        if by_hand && plan.all_planned(count) {
-            self.post_notice(Level::Info, (all_placed, Instant::now()));
-        } else {
-            plan.hit(abs, before);
-            if by_hand {
-                match plan.next_unplanned(count, before) {
-                    Some(next) => {
-                        c.select_slice(next);
-                    }
-                    None => self.post_notice(Level::Info, (all_placed, Instant::now())),
-                }
-            }
-            self.change_plan(plan.clone(), before);
+        if matches!(plan, chop::Plan::ByHand(_)) {
+            self.place_by_hand(abs, before);
+            return None;
         }
+        plan.hit(abs, before);
+        self.change_plan(plan.clone(), before);
         if !(matches!(source, pads::HitSource::Midi) && self.panel.visible())
             && let Some(&(slice, _)) = plan.targets(count).iter().find(|t| t.1 == abs)
         {
             self.play_slice(slice);
         }
         None
+    }
+
+    /// By hand (222): the hit puts `slice` on the pad at once as one undo step, plays it and
+    /// selects the next slice that lies on no pad; after the last one the selection stays.
+    fn place_by_hand(&mut self, abs: usize, slice: usize) {
+        let before = self.before();
+        self.place_slice(slice, abs);
+        self.note_step(before, format!("slice {}", slice + 1));
+        self.by_hand_from_links();
+        self.play_slice(slice);
+        let (Some(c), Some(plan)) = (self.chop.as_mut(), self.plan.as_ref()) else {
+            return;
+        };
+        let count = c.slices().len();
+        let text = match plan.next_unplanned(count, slice) {
+            Some(next) => {
+                c.select_slice(next);
+                format!("slice {} → {}", slice + 1, tui::pads::pad_tag(abs))
+            }
+            None => format!("all {count} slices on pads"),
+        };
+        let text = format!("{text} · {}", self.undo_words());
+        self.post_notice(Level::Done, (text, Instant::now()));
+    }
+
+    /// The placement by hand is open (222).
+    pub(crate) fn by_hand(&self) -> bool {
+        matches!(self.plan, Some(chop::Plan::ByHand(_)))
+    }
+
+    /// By hand, the last undo step is a hit of this placement.
+    pub(super) fn by_hand_step_is_next(&self) -> bool {
+        matches!(self.plan, Some(chop::Plan::ByHand(_)))
+            && self
+                .history
+                .last()
+                .is_some_and(|step| by_hand_slice(&step.what).is_some())
+    }
+
+    /// Undo of one hit by hand: the pad gets back what lay on it, and the slice of the hit is
+    /// selected again.
+    pub(super) fn undo_by_hand(&mut self) {
+        let slice = self
+            .history
+            .last()
+            .and_then(|step| by_hand_slice(&step.what));
+        self.undo_pads();
+        self.by_hand_from_links();
+        if let (Some(slice), Some(c)) = (slice, self.chop.as_mut()) {
+            c.select_slice(slice);
+        }
+    }
+
+    /// By hand, the placed slices are the pads that play a slice of this chop now, so an undo
+    /// or a redo of a hit shows at once.
+    pub(super) fn by_hand_from_links(&mut self) {
+        let Some(c) = &self.chop else {
+            return;
+        };
+        if !matches!(self.plan, Some(chop::Plan::ByHand(_))) {
+            return;
+        }
+        let pairs = (0..PADS)
+            .filter(|&a| {
+                self.pads.file[a].as_ref() == Some(&c.file)
+                    && self.pads.link[a].is_some_and(|l| l.1 == c.epoch)
+            })
+            .filter_map(|a| Some((usize::from(self.pads.slice[a]?) - 1, a)))
+            .collect();
+        self.plan = Some(chop::Plan::ByHand(pairs));
+    }
+
+    /// Writes slice `slice` of the open chop to pad `abs`, linked to the chop.
+    fn place_slice(&mut self, slice: usize, abs: usize) {
+        let Some(c) = &self.chop else {
+            return;
+        };
+        let (sound, file) = (c.sound.clone(), c.file.clone());
+        let Some(&region) = c.slices().get(slice) else {
+            return;
+        };
+        let link = (c.start_id(slice), c.epoch);
+        // a load still on its way to this pad would replace the slice
+        self.load_gen[abs] += 1;
+        self.pads.loading[abs] = None;
+        self.pads.missing[abs] = false;
+        self.pads.custom_name[abs] = None;
+        self.pads.sound_gain_db[abs] = 0.0;
+        self.send(self.pads.sound_gain_command(abs));
+        if let Some(command) = self.pads.first_assignment_shape(abs) {
+            self.send(command);
+        }
+        self.pads.file[abs] = Some(file);
+        self.pads.set_sound(abs, sound.clone());
+        self.pads.region[abs] = region;
+        self.pads.slice[abs] = Some(slice as u16 + 1);
+        self.pads.link[abs] = Some(link);
+        self.send(Command::SetPadSound {
+            pad: abs,
+            sound: Some(sound),
+        });
+        self.send(Command::SetPadRegion { pad: abs, region });
+        self.send(self.pads.pitch_gate_command(abs));
     }
 
     /// A new plan; the old one and the slice selected before go to undo.
@@ -2389,6 +2491,8 @@ impl App {
     /// The slices that the open Assign plan places now.
     pub(super) fn placed_slices(&self) -> usize {
         match (&self.plan, &self.chop) {
+            // by hand nothing waits: each hit is already on its pad (222)
+            (Some(chop::Plan::ByHand(_)), _) => 0,
             (Some(plan), Some(c)) => plan.targets(c.slices().len()).len(),
             _ => 0,
         }
@@ -2430,9 +2534,7 @@ impl App {
         let (Some(c), Some(plan)) = (&self.chop, &self.plan) else {
             return;
         };
-        let (sound, file, slices) = (c.sound.clone(), c.file.clone(), c.slices());
-        let link_ids: Vec<u32> = (0..slices.len()).map(|i| c.start_id(i)).collect();
-        let epoch = c.epoch;
+        let slices = c.slices();
         let targets = plan.targets(slices.len());
         let taken = |p: usize| self.pads.file[p].is_some();
         let Some(summary) = chop::summary(&targets, slices.len(), taken) else {
@@ -2484,28 +2586,7 @@ impl App {
         // the whole apply is one undo step: one Undo brings back every target (132)
         let before = self.before();
         for (slice, abs) in targets {
-            let region = slices[slice];
-            // a load still on its way to this pad would replace the slice
-            self.load_gen[abs] += 1;
-            self.pads.loading[abs] = None;
-            self.pads.missing[abs] = false;
-            self.pads.custom_name[abs] = None;
-            self.pads.sound_gain_db[abs] = 0.0;
-            self.send(self.pads.sound_gain_command(abs));
-            if let Some(command) = self.pads.first_assignment_shape(abs) {
-                self.send(command);
-            }
-            self.pads.file[abs] = Some(file.clone());
-            self.pads.set_sound(abs, sound.clone());
-            self.pads.region[abs] = region;
-            self.pads.slice[abs] = Some(slice as u16 + 1);
-            self.pads.link[abs] = Some((link_ids[slice], epoch));
-            self.send(Command::SetPadSound {
-                pad: abs,
-                sound: Some(sound.clone()),
-            });
-            self.send(Command::SetPadRegion { pad: abs, region });
-            self.send(self.pads.pitch_gate_command(abs));
+            self.place_slice(slice, abs);
         }
         self.note_step(before, "slices".into());
         self.post_notice(

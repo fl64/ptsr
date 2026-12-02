@@ -755,7 +755,10 @@ impl App {
                 self.normalize_pad()
             }
             Action::ChopCommit | Action::ChopEdit if self.screen == Screen::Chop => {
-                if self.plan.is_some() {
+                if matches!(self.plan, Some(chop::Plan::ByHand(_))) {
+                    // by hand has nothing to apply: Enter ends the placement
+                    self.plan = None;
+                } else if self.plan.is_some() {
                     self.apply_plan();
                 } else if action == Action::ChopEdit {
                     // listen: Enter opens the slice edit; the commit stays the device key
@@ -862,6 +865,9 @@ impl App {
                 if self.screen == Screen::Chop && self.plan.is_none() && self.norm_is_next() =>
             {
                 self.undo_norm()
+            }
+            Action::Undo if self.screen == Screen::Chop && self.by_hand_step_is_next() => {
+                self.undo_by_hand()
             }
             Action::Undo if self.screen == Screen::Chop && self.plan.is_some() => {
                 match self.plan_undo.pop() {
@@ -1863,6 +1869,7 @@ impl App {
                     chop.select_slice(0);
                 }
             }
+            16 if target == Target::Assign && matches!(self.plan, Some(chop::Plan::ByHand(_))) => {}
             16 if target == Target::Assign => {
                 if self.placed_slices() == 0 {
                     let text = if matches!(self.plan, Some(chop::Plan::InOrder(_))) {
