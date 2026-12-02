@@ -2,6 +2,7 @@
 
 mod performance;
 
+use super::input_tests::controller_reach::smc_frames::Kind;
 use super::*;
 use ratatui::{
     Terminal, TerminalOptions, Viewport, backend::CrosstermBackend, buffer::Buffer, layout::Rect,
@@ -142,6 +143,32 @@ enum Mode {
     RepeatPanel,
     RepeatPattern,
     RepeatFallback,
+    SmcPadEditOn,
+    SmcPadEditOff,
+    SmcFileInHandOn,
+    SmcFileInHandOff,
+    SmcCopyOn,
+    SmcCopyOff,
+    SmcSwapOn,
+    SmcSwapOff,
+    SmcMarkOn,
+    SmcMarkOff,
+    SmcRecordingOn,
+    SmcRecordingOff,
+    SmcProjectOn,
+    SmcProjectOff,
+    SmcLearnOn,
+    SmcLearnOff,
+    SmcPatternRecordOn,
+    SmcPatternRecordOff,
+    SmcCountInOn,
+    SmcCountInOff,
+    SmcEraseOn,
+    SmcEraseOff,
+    SmcFinishingOn,
+    SmcFinishingOff,
+    SmcStepEditOn,
+    SmcStepEditOff,
 }
 
 impl Mode {
@@ -276,6 +303,32 @@ impl Mode {
         Self::RepeatPanel,
         Self::RepeatPattern,
         Self::RepeatFallback,
+        Self::SmcPadEditOn,
+        Self::SmcPadEditOff,
+        Self::SmcFileInHandOn,
+        Self::SmcFileInHandOff,
+        Self::SmcCopyOn,
+        Self::SmcCopyOff,
+        Self::SmcSwapOn,
+        Self::SmcSwapOff,
+        Self::SmcMarkOn,
+        Self::SmcMarkOff,
+        Self::SmcRecordingOn,
+        Self::SmcRecordingOff,
+        Self::SmcProjectOn,
+        Self::SmcProjectOff,
+        Self::SmcLearnOn,
+        Self::SmcLearnOff,
+        Self::SmcPatternRecordOn,
+        Self::SmcPatternRecordOff,
+        Self::SmcCountInOn,
+        Self::SmcCountInOff,
+        Self::SmcEraseOn,
+        Self::SmcEraseOff,
+        Self::SmcFinishingOn,
+        Self::SmcFinishingOff,
+        Self::SmcStepEditOn,
+        Self::SmcStepEditOff,
     ];
 
     fn name(self) -> &'static str {
@@ -285,6 +338,32 @@ impl Mode {
             Self::RepeatPanel => "repeat-panel",
             Self::RepeatPattern => "repeat-pattern",
             Self::RepeatFallback => "repeat-fallback",
+            Self::SmcPadEditOn => "smc-edit-on",
+            Self::SmcPadEditOff => "smc-edit-off",
+            Self::SmcFileInHandOn => "smc-file-on",
+            Self::SmcFileInHandOff => "smc-file-off",
+            Self::SmcCopyOn => "smc-copy-on",
+            Self::SmcCopyOff => "smc-copy-off",
+            Self::SmcSwapOn => "smc-swap-on",
+            Self::SmcSwapOff => "smc-swap-off",
+            Self::SmcMarkOn => "smc-mark-on",
+            Self::SmcMarkOff => "smc-mark-off",
+            Self::SmcRecordingOn => "smc-recording-on",
+            Self::SmcRecordingOff => "smc-recording-off",
+            Self::SmcProjectOn => "smc-project-on",
+            Self::SmcProjectOff => "smc-project-off",
+            Self::SmcLearnOn => "smc-learn-on",
+            Self::SmcLearnOff => "smc-learn-off",
+            Self::SmcPatternRecordOn => "smc-pattern-record-on",
+            Self::SmcPatternRecordOff => "smc-pattern-record-off",
+            Self::SmcCountInOn => "smc-count-in-on",
+            Self::SmcCountInOff => "smc-count-in-off",
+            Self::SmcEraseOn => "smc-erase-on",
+            Self::SmcEraseOff => "smc-erase-off",
+            Self::SmcFinishingOn => "smc-finishing-on",
+            Self::SmcFinishingOff => "smc-finishing-off",
+            Self::SmcStepEditOn => "smc-step-edit-on",
+            Self::SmcStepEditOff => "smc-step-edit-off",
             Self::Normal => "normal",
             Self::FilesLegacy => "legacy-help",
             Self::QuietEmpty => "quiet-empty",
@@ -413,6 +492,39 @@ impl Mode {
         }
     }
 
+    /// The raw SMC-PAD route of this mode and whether the preset-3 panel is latched (219).
+    fn smc(self) -> Option<(Kind, bool)> {
+        Some(match self {
+            Self::SmcPadEditOn => (Kind::PadEdit, true),
+            Self::SmcPadEditOff => (Kind::PadEdit, false),
+            Self::SmcFileInHandOn => (Kind::FileInHand, true),
+            Self::SmcFileInHandOff => (Kind::FileInHand, false),
+            Self::SmcCopyOn => (Kind::Copy, true),
+            Self::SmcCopyOff => (Kind::Copy, false),
+            Self::SmcSwapOn => (Kind::Swap, true),
+            Self::SmcSwapOff => (Kind::Swap, false),
+            Self::SmcMarkOn => (Kind::Mark, true),
+            Self::SmcMarkOff => (Kind::Mark, false),
+            Self::SmcRecordingOn => (Kind::Recording, true),
+            Self::SmcRecordingOff => (Kind::Recording, false),
+            Self::SmcProjectOn => (Kind::Project, true),
+            Self::SmcProjectOff => (Kind::Project, false),
+            Self::SmcLearnOn => (Kind::Learn, true),
+            Self::SmcLearnOff => (Kind::Learn, false),
+            Self::SmcPatternRecordOn => (Kind::PatternRecord, true),
+            Self::SmcPatternRecordOff => (Kind::PatternRecord, false),
+            Self::SmcCountInOn => (Kind::CountIn, true),
+            Self::SmcCountInOff => (Kind::CountIn, false),
+            Self::SmcEraseOn => (Kind::Erase, true),
+            Self::SmcEraseOff => (Kind::Erase, false),
+            Self::SmcFinishingOn => (Kind::Finishing, true),
+            Self::SmcFinishingOff => (Kind::Finishing, false),
+            Self::SmcStepEditOn => (Kind::StepEdit, true),
+            Self::SmcStepEditOff => (Kind::StepEdit, false),
+            _ => return None,
+        })
+    }
+
     fn applies(self, screen: Screen) -> bool {
         match self {
             Self::RepeatGrid
@@ -491,6 +603,31 @@ impl Mode {
             | Self::Loop
             | Self::AsPad
             | Self::QuestionPlan => screen == Screen::Chop,
+            Self::SmcPadEditOn
+            | Self::SmcPadEditOff
+            | Self::SmcCopyOn
+            | Self::SmcCopyOff
+            | Self::SmcSwapOn
+            | Self::SmcSwapOff
+            | Self::SmcMarkOn
+            | Self::SmcMarkOff
+            | Self::SmcRecordingOn
+            | Self::SmcRecordingOff
+            | Self::SmcProjectOn
+            | Self::SmcProjectOff
+            | Self::SmcLearnOn
+            | Self::SmcLearnOff
+            | Self::SmcPatternRecordOn
+            | Self::SmcPatternRecordOff
+            | Self::SmcCountInOn
+            | Self::SmcCountInOff
+            | Self::SmcEraseOn
+            | Self::SmcEraseOff
+            | Self::SmcFinishingOn
+            | Self::SmcFinishingOff
+            | Self::SmcStepEditOn
+            | Self::SmcStepEditOff => screen == Screen::Pads,
+            Self::SmcFileInHandOn | Self::SmcFileInHandOff => screen == Screen::Files,
             Self::Fx2 => screen == Screen::Fx,
             Self::FilesLegacy => screen == Screen::Files,
             Self::Learn => screen.rules().screen_learn,
@@ -664,6 +801,30 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                         "pitch-gate-a1",
                         "pitch-gate-source",
                         "pitch-gate-pitch",
+                        "smc-edit-on",
+                        "smc-edit-off",
+                        "smc-copy-on",
+                        "smc-copy-off",
+                        "smc-swap-on",
+                        "smc-swap-off",
+                        "smc-mark-on",
+                        "smc-mark-off",
+                        "smc-recording-on",
+                        "smc-recording-off",
+                        "smc-project-on",
+                        "smc-project-off",
+                        "smc-learn-on",
+                        "smc-learn-off",
+                        "smc-pattern-record-on",
+                        "smc-pattern-record-off",
+                        "smc-count-in-on",
+                        "smc-count-in-off",
+                        "smc-erase-on",
+                        "smc-erase-off",
+                        "smc-finishing-on",
+                        "smc-finishing-off",
+                        "smc-step-edit-on",
+                        "smc-step-edit-off",
                     ]
                     .map(str::to_owned),
                 );
@@ -696,7 +857,9 @@ fn validate(cases: &[Case]) -> Result<(), String> {
                 ]
                 .map(str::to_owned),
             ),
-            Screen::Files => modes.push("legacy-help".into()),
+            Screen::Files => {
+                modes.extend(["legacy-help", "smc-file-on", "smc-file-off"].map(str::to_owned))
+            }
         }
         if matches!(screen, Screen::Pads | Screen::Files | Screen::Chop) {
             modes.push("hidden-grid".into());
@@ -1156,6 +1319,36 @@ fn fixture(case: Case, now: Instant) -> App {
             app.session_write_error = Some("Save refused.".into());
         }
         Mode::Normal | Mode::FilesLegacy | Mode::Value | Mode::Device => {}
+        // The recorded raw input builds the SMC-PAD apps (219).
+        Mode::SmcPadEditOn
+        | Mode::SmcPadEditOff
+        | Mode::SmcFileInHandOn
+        | Mode::SmcFileInHandOff
+        | Mode::SmcCopyOn
+        | Mode::SmcCopyOff
+        | Mode::SmcSwapOn
+        | Mode::SmcSwapOff
+        | Mode::SmcMarkOn
+        | Mode::SmcMarkOff
+        | Mode::SmcRecordingOn
+        | Mode::SmcRecordingOff
+        | Mode::SmcProjectOn
+        | Mode::SmcProjectOff
+        | Mode::SmcLearnOn
+        | Mode::SmcLearnOff
+        | Mode::SmcPatternRecordOn
+        | Mode::SmcPatternRecordOff
+        | Mode::SmcCountInOn
+        | Mode::SmcCountInOff
+        | Mode::SmcEraseOn
+        | Mode::SmcEraseOff
+        | Mode::SmcFinishingOn
+        | Mode::SmcFinishingOff
+        | Mode::SmcStepEditOn
+        | Mode::SmcStepEditOff => {
+            let (kind, latched) = case.mode.smc().unwrap();
+            app = super::input_tests::controller_reach::smc_frames::app(kind, latched).0;
+        }
         Mode::SourceLive
         | Mode::SourceOverflow
         | Mode::SourceSilent
@@ -1494,6 +1687,11 @@ fn render(case: Case, keymap: &Keymap) -> (Vec<u8>, Buffer) {
 }
 
 fn render_at(case: Case, keymap: &Keymap, now: Instant) -> (Vec<u8>, Buffer) {
+    // An SMC-PAD frame is the app after recorded raw input; it brings its own time (219).
+    if let Some((kind, latched)) = case.mode.smc() {
+        let (app, now) = super::input_tests::controller_reach::smc_frames::app(kind, latched);
+        return render_app(case, keymap, app, now);
+    }
     render_app(case, keymap, fixture(case, now), now)
 }
 
@@ -1510,8 +1708,10 @@ fn render_app_layers(
 ) -> (Vec<u8>, Buffer) {
     let panel_view = app.panel_view();
     app.panel.sync_view(panel_view);
-    let feedback = tui::Feedback {
-        inputs: vec![
+    let inputs = if case.mode.smc().is_some() {
+        app.input_sources.snapshot(now).into()
+    } else {
+        vec![
             tui::InputSource {
                 normal: "KB".into(),
                 compact: "KB".into(),
@@ -1528,7 +1728,10 @@ fn render_app_layers(
                 active: case.mode == Mode::Device,
             },
         ]
-        .into(),
+        .into()
+    };
+    let feedback = tui::Feedback {
+        inputs,
         recording_seconds: app.recording.map(|_| 12),
         knob_strip: app.smc_knob_strip(now),
     };
@@ -1809,7 +2012,9 @@ fn check_frame(case: Case, buffer: &Buffer) {
                 require("1 bar");
             }
         }
-        Mode::Picker | Mode::PickerName => require("PROJECT"),
+        Mode::Picker | Mode::PickerName | Mode::SmcProjectOn | Mode::SmcProjectOff => {
+            require("PROJECT")
+        }
         Mode::PanelMain
         | Mode::PanelContext
         | Mode::PanelQuestion
@@ -5439,6 +5644,45 @@ L="none"
             "Catalogue: {} ANSI files at 120x40 and 80x26 in renders/screens/",
             cases.len()
         );
+    }
+
+    /// Scenario "Controller frames show the controller input" (controller-reach).
+    #[test]
+    fn controller_frames_show_the_controller_input() {
+        let (keymap, _) = Keymap::from_toml(DEFAULT_KEYMAP).unwrap();
+        let mut frames = 0;
+        for case in matrix()
+            .into_iter()
+            .filter(|case| case.mode.smc().is_some())
+        {
+            let (kind, latched) = case.mode.smc().unwrap();
+            let (app, now) = super::input_tests::controller_reach::smc_frames::app(kind, latched);
+            let inputs = app.status_feedback_at(now).inputs;
+            assert!(
+                !inputs[0].active,
+                "{}: the keyboard is inactive",
+                case.name()
+            );
+            assert!(
+                inputs[1].active,
+                "{}: the controller is active",
+                case.name()
+            );
+            assert_eq!(
+                app.panel.visible(),
+                latched,
+                "{}: the panel follows PAD BANK",
+                case.name()
+            );
+            assert!(
+                inputs[1].normal.trim().starts_with('M'),
+                "{}: the status line names the device",
+                case.name()
+            );
+            render(case, &keymap);
+            frames += 1;
+        }
+        assert_eq!(frames, 52);
     }
 
     #[test]

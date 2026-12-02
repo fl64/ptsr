@@ -3,7 +3,7 @@
 mod badges;
 mod bank_scenarios;
 mod controller_map;
-mod controller_reach;
+pub(crate) mod controller_reach;
 mod copy;
 mod feedback;
 mod gestures;
