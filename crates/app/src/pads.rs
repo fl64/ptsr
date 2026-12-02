@@ -2757,11 +2757,13 @@ impl App {
         let Some((start, stop, len)) = self.pad_bounds(abs) else {
             return;
         };
-        let gap = (self.rate as usize / 100).max(1); // 10 ms, as the chop region
+        let gap = (self.rate as usize / 100)
+            .max(1)
+            .min(stop.saturating_sub(start).max(1));
         let region = if end {
             Region {
                 start,
-                end: to.clamp(start + gap, len),
+                end: to.clamp(start.saturating_add(gap).min(len), len),
             }
         } else {
             Region {

@@ -59,6 +59,9 @@ mod layout_216;
 #[path = "pad_performance.rs"]
 mod pad_performance;
 
+#[path = "short_bounds.rs"]
+mod short_bounds;
+
 #[path = "short_words.rs"]
 mod short_words;
 
