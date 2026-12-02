@@ -62,6 +62,9 @@ mod pad_performance;
 #[path = "preset_walk.rs"]
 mod preset_walk;
 
+#[path = "smc_holds.rs"]
+mod smc_holds;
+
 const SMC: &str = "SINCO SMC-PAD-Master 28:1";
 
 /// A verified SMC-PAD with the PAD BANK shortcut off: second-bank hits reach the panel.
