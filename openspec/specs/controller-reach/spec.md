@@ -284,39 +284,27 @@ The keyboard and learned tempo actions SHALL retain their routes.
 The device layout SHALL mark its symmetric knob pairs.
 Each pair SHALL use adjacent knobs in one physical row.
 The lower, earlier or first role SHALL be on the left.
-Pad edit values SHALL follow the screen column, not pairs.
+Pad edit values and FX rows SHALL follow the screen column, not pairs.
 
 #### Scenario: Layout rejects a split or reversed knob pair
 - **WHEN** a shipped pair moves apart or reverses its roles
 - **THEN** the layout check reports the pair and its positions
 
-### Requirement: Bank 2 has only the master role
-
-The shipped bank 2 knobs 1–7 SHALL have no role.
-Bank 2 knob 8 SHALL change master volume.
-An owner binding on bank 2 SHALL keep its action.
-
-#### Scenario: Bank 2 turns change no pad value
-- **WHEN** the owner selects a pad and turns bank 2 knobs 1–7 on each screen
-- **THEN** no pad value, page, bank or selection changes
-- **AND** bank 2 knob 8 changes master volume
-
 ### Requirement: Pad edit knobs follow the screen rows
 
-Outside Roll mode, the following knob roles SHALL apply.
-On Pads and in pad edit, bank 1 knob 1 SHALL select the next or previous pad of the open bank without sound. It SHALL stop at the first and the last pad.
-A pad edit page SHALL have at most four values. On Pads and in pad edit, bank 1 knobs 7, 5, 3 and 6 SHALL change the first to fourth value of the current page.
-Knobs 2 and 4 and a knob without a value SHALL have no role. LEFT and RIGHT SHALL select the page in pad edit.
+Outside Roll mode, on Pads and in pad edit, bank 1 knob 1 SHALL select a pad of the open bank without sound. It SHALL stop at the ends.
+A pad edit page SHALL have at most four values. Bank 1 knobs 7, 5, 3 and 6 SHALL change the first to fourth value of the current page.
+Knob 2 SHALL select the page that the page line names. Knob 4 SHALL select the shown bank. A knob without a value on the page SHALL have no role. LEFT and RIGHT SHALL select the page in pad edit.
 
 #### Scenario: Pad knobs act only in pad edit
 - **WHEN** the owner turns bank 1 knobs 7, 5, 3 and 6 on Pads without pad edit
 - **THEN** the knobs change the values of the current page of the selected pad
-- **AND** knobs 2 and 4 change nothing
+- **AND** knob 2 selects the next page and knob 4 selects the next bank
 
 #### Scenario: Pad edit knobs follow the screen rows
 - **WHEN** the owner opens pad edit, selects each page with LEFT or RIGHT and turns knobs 7, 5, 3 and 6
 - **THEN** the knobs change the page values in screen order from top to bottom
-- **AND** knobs 2 and 4 and a knob without a value change nothing
+- **AND** a knob without a value on the page changes nothing
 
 #### Scenario: Knob 1 selects a pad without sound
 - **WHEN** the owner turns bank 1 knob 1 on Pads and in pad edit
@@ -429,8 +417,8 @@ A panel cell that cannot act in the current state SHALL show a notice with the r
 A placement of files, recordings, copies, swaps or Assign slices SHALL show a result notice. The notice SHALL name the source and the target pads by the numbers on the grid.
 
 #### Scenario: Assign apply names the pads
-- **WHEN** the owner applies an Assign plan with three slices on device pads 5, 6 and 9
-- **THEN** the notice names slices 1 to 3 and pads 5, 6 and 9
+- **WHEN** the owner places slices 1 to 3 by hand on device pads 5, 6 and 9
+- **THEN** each hit shows a notice that names its slice and its pad
 
 ### Requirement: Learn warns before it replaces a panel cell
 
@@ -741,3 +729,89 @@ Questions, text, pickers and Learn SHALL block turns without losing held release
 - **WHEN** raw MIDI holds two pads, changes bank and releases one source beneath Help
 - **THEN** the original absolute pad ends while the other held source continues
 - **AND** Help remains open and no newly shown pad starts
+
+### Requirement: Preset 3 modes have a checked way back
+
+On preset 3, each mode SHALL have a way back that a test walks with recorded raw MIDI through the shipped profile. The walk SHALL tap PAD BANK, read the label of P1, press P1 and tap PAD BANK again. A mode that ends by another control SHALL name that control in its mode line.
+
+#### Scenario: Every mode on preset 3 has a way back on the latched panel
+
+- **WHEN** the owner enters each mode in separate runs on preset 3 and taps PAD BANK
+- **THEN** the panel shows P1 with a label
+- **AND** P1 leaves the mode or closes its question or Help
+- **AND** the next tap of PAD BANK returns to play
+
+#### Scenario: A recorded pass has a way back on the latched panel
+
+- **WHEN** the owner starts an A1 pass on preset 3
+- **THEN** P1 cancels the count-in
+- **AND** P1 closes erase and the pass goes on
+- **AND** RECORD stops the pass that the mode line names
+
+#### Scenario: A microphone take has a way back on the latched panel
+
+- **WHEN** the owner records the microphone on preset 3 and taps PAD BANK
+- **THEN** P1 shows `screens` and the take goes on
+- **AND** the `rec mic` cell stops the take
+
+### Requirement: PLAY and RECORD holds follow the shipped profile
+
+A hold of PLAY SHALL toggle the metronome and a hold of RECORD SHALL record the microphone. A tap of PLAY SHALL run the play action only. A press of RECORD SHALL record nothing until the hold time passes. A test SHALL send these buttons as raw MIDI through the shipped SMC-PAD profile.
+
+#### Scenario: PLAY hold toggles the metronome through the shipped profile
+
+- **WHEN** the owner holds PLAY for the hold time and lets go
+- **THEN** the metronome turns on and the transport does not start
+- **AND** a tap of PLAY starts the transport and leaves the metronome alone
+
+#### Scenario: RECORD hold records the microphone through the shipped profile
+
+- **WHEN** the owner holds RECORD for the hold time
+- **THEN** a microphone take starts
+- **AND** the release of RECORD ends the take
+
+### Requirement: Controller frames show the controller input
+
+The screen catalogue SHALL hold frames that follow raw SMC-PAD input, with the preset-3 panel shown and released. In each frame the status line SHALL show the controller as the active input and the keyboard as inactive.
+
+#### Scenario: Controller frames show the controller input
+
+- **WHEN** the catalogue draws a mode after raw SMC-PAD input
+- **THEN** the controller is the active input and the keyboard is inactive
+
+### Requirement: The second knob bank repeats the first
+
+On each screen and in each mode, SMC-PAD bank 2 knobs 1 to 7 SHALL do the same as bank 1 knobs 1 to 7. Bank 2 knob 8 SHALL keep the master volume. The knob strip SHALL show the same names for both banks.
+
+#### Scenario: A knob does the same with the panel open
+- **WHEN** the owner turns knob 1 with the PAD BANK lamp off and then on
+- **AND** does this on Pads, Chop, Pattern, FX, Settings and Files
+- **THEN** both turns do the same on each screen, and the strip shows the same name
+
+#### Scenario: Knob 1 selects the slice in hand with the panel open
+- **WHEN** a placement by hand is on, the panel is open and the owner turns bank 2 knob 1
+- **THEN** the selection moves to the next slice and it plays, as with bank 1 knob 1
+
+### Requirement: Every bound knob changes a visible item
+
+On each screen and in each mode, each knob with a role SHALL change an item that the screen shows. The strip name SHALL name that item. A turn SHALL change the value or the selection that the screen shows. A knob SHALL have no role only when the screen has no other item for a knob.
+
+#### Scenario: Every bound knob changes a visible item
+- **WHEN** the owner turns each knob with a role on each screen and mode at 80x26 and 120x40
+- **THEN** the strip names an item that the screen shows, and the shown value or selection changes
+
+### Requirement: FX knobs follow the screen rows
+
+On FX, knobs 7, 5, 3 and 6 SHALL change rows 1 to 4 of the selected slot from top to bottom. This is the same order as in pad edit. Knob 2 SHALL select the slot. Knob 1 SHALL keep its role.
+
+#### Scenario: FX knobs follow the screen rows
+- **WHEN** the owner turns knobs 7, 5, 3 and 6 on FX and then turns knob 2
+- **THEN** the knobs change rows 1 to 4 from top to bottom, and knob 2 selects the other slot
+
+### Requirement: Settings knob 3 selects the tab
+
+On Settings, knob 3 SHALL select the next or the previous tab, as LEFT and RIGHT do.
+
+#### Scenario: Settings knob 3 selects the tab
+- **WHEN** the owner turns knob 3 on Settings
+- **THEN** the next tab opens, and the strip names `tab`

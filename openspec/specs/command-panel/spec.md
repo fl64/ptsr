@@ -198,7 +198,7 @@ Device P1 cancels and P4 confirms a visible question, except for normal MIDI bin
 
 ### Requirement: Placement targets use the playing layer
 
-A one-hit operation is a copy, a swap, a file or a recorded take in hand, or `to pads`. During it, a first-layer pad hit SHALL place the item, and all 16 pads of the bank SHALL be targets. With the panel open, device pads 5 to 16 SHALL also place the item without sound. The panel SHALL then show the action page again. The existing results, questions, connection ownership and held releases SHALL apply.
+A one-hit operation is a copy, a swap, a file or a recorded take in hand, or `to pads`. During it, a first-layer pad hit SHALL place the item, and all 16 pads of the bank SHALL be targets. With the panel open, device pads 5 to 16 SHALL also place the item without sound. The panel SHALL then show the action page again. The existing results, questions, connection ownership and held releases SHALL apply. A placement by hand SHALL accept the same targets, and each hit SHALL place one slice.
 
 #### Scenario: All sixteen pads take an item in hand
 - **WHEN** the owner takes a file and hits playing-layer device pad 1
@@ -216,10 +216,10 @@ A one-hit operation is a copy, a swap, a file or a recorded take in hand, or `to
 - **AND** in a separate run, PAD BANK and device pad 1 place the copy on pad 1
 
 #### Scenario: Assign places slices on the playing layer and applies on a hold
-- **WHEN** the owner opens a keyboard Assign plan by hand
-- **AND** hits playing-layer device pads 1 and 16, opens the panel and presses pad 4
-- **THEN** the plan places the next two slices on those pads and applies once
-- **AND** pad 1 on the open panel cancels the plan instead in a separate run
+- **WHEN** the owner opens a keyboard placement by hand
+- **AND** hits playing-layer device pads 1 and 16
+- **THEN** the next two slices are on those pads at once, and the panel shows no apply cell
+- **AND** pad 1 on the open panel reads `place off` and ends the placement
 
 #### Scenario: LEFT and RIGHT change the Assign bank
 - **WHEN** the owner presses `to pads` and then RIGHT
@@ -599,7 +599,7 @@ Mark mode SHALL be on while marking is on or a pad is marked. `mark pads` SHALL 
 #### Scenario: To pads places the slices from the hit pad
 - **WHEN** the chop has 9 slices, the bank is empty and the owner presses `to pads` and then device pad 13 on the open panel
 - **THEN** slices 1 to 9 are on pads 13 to 16, 9 to 12 and 5 without a further press
-- **AND** the panel shows the Chop page again and a notice names the pads and the undo
+- **AND** the panel shows the Chop page again and a notice names the count, the first and the last pad and the undo
 
 #### Scenario: To pads asks before it replaces sounds
 - **WHEN** three target pads hold sounds and the owner presses `to pads` and a pad
@@ -609,24 +609,6 @@ Mark mode SHALL be on while marking is on or a pad is marked. `mark pads` SHALL 
 #### Scenario: A keyboard plan keeps apply on pad 4
 - **WHEN** the owner opens an Assign plan in order from the keyboard and opens the panel before a start pad hit
 - **THEN** P4 reads `apply` in grey and a press says «hit the start pad first»
-
-### Requirement: By hand keeps a plan until apply
-
-In a manual plan, a pad hit SHALL plan the next slice on that pad. All playing pads and command pads 5 to 16 SHALL accept targets. P4 SHALL read `apply`, grey until the plan has one target. P1 SHALL read `cancel` and SHALL discard the plan. The plan SHALL use the rules of the keyboard Assign plan by hand. The view SHALL have no cell that returns to the placement in order.
-
-#### Scenario: P4 opens the plan by hand
-- **WHEN** the owner presses `to pads` and then P4 `by hand` before a pad hit
-- **THEN** the header says «by hand», P4 reads `apply` in grey and no pad changes
-- **AND** hits on device pads 13 and 10 plan slices 1 and 2 on those pads without a layer change
-
-#### Scenario: By hand applies only the planned slices
-- **WHEN** the plan by hand has slices 1 and 2 on pads 13 and 10 and the owner presses P4 `apply`
-- **THEN** only pads 13 and 10 get their slices, one Undo restores them and the panel shows the Chop page
-- **AND** P1 before the apply discards the plan and changes no pad
-
-#### Scenario: Apply by hand waits for the first target
-- **WHEN** the plan by hand has no target and the owner presses P4
-- **THEN** no pad changes and a notice says «hit a pad first»
 
 ### Requirement: Pattern has one action page
 
@@ -693,3 +675,28 @@ The owner selected this on 2026-12-01: a text layout with a short pad strip brok
 - **THEN** the panel shows the framed cells with `mark pads`, `clear 2 pads` and `mark off`
 - **AND** no text strip of pad names replaces the cells
 - **AND** after SMC-PAD input the help line names PAD BANK
+
+### Requirement: By hand places each slice at once
+
+In a placement by hand, a pad hit SHALL put the selected slice on that pad at once and play it. All playing pads and command pads 5 to 16 SHALL accept targets. Each hit SHALL be one undo step. A hit on a pad with a sound SHALL replace it without a question, because one Undo restores it. Before the hit, the pad SHALL show its target mark. P4 SHALL be empty. P1 SHALL read `place off` and SHALL end the placement. The slices that are on pads SHALL stay.
+
+#### Scenario: P4 opens the placement by hand
+- **WHEN** the owner presses `to pads` and then P4 `by hand` before a pad hit
+- **THEN** the header says «by hand» and P1 reads `place off`
+- **AND** hits on device pads 13 and 10 put slices 1 and 2 on those pads at once without a layer change
+
+#### Scenario: Each hit is one undo step
+- **WHEN** slices 1 and 2 are on pads 13 and 10 by hand and pad 10 held «kick» before
+- **THEN** one Undo gives «kick» back to pad 10 and selects slice 2, and a second Undo makes pad 13 empty
+
+#### Scenario: Place off keeps the slices
+- **WHEN** slices 1 and 2 are on pads by hand and the owner presses P1 `place off`
+- **THEN** the placement ends, both pads keep their slices and the panel shows the Chop page
+
+### Requirement: Tap tempo from the panel
+
+The Pattern panel SHALL have a `tap tempo` cell on cell 2 (P14), next to `metro`. A tap SHALL do the same as the tap tempo key.
+
+#### Scenario: Tap tempo from the panel
+- **WHEN** the owner taps `tap tempo` on the Pattern panel 4 times, 500 ms apart
+- **THEN** the tempo is 120 BPM
