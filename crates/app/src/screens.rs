@@ -5426,10 +5426,10 @@ L="none"
             let rows = drawn_rows(case, app, now);
             let all = rows.join("\n");
             if size == (120, 40) {
-                assert!(stacked(&rows, &["play", "range", "to end"]), "{all}");
+                assert!(stacked(&rows, &["play", "range", "slice"]), "{all}");
                 assert!(stacked(&rows, &["loop", "off"]), "{all}");
             } else {
-                assert!(stacked(&rows, &["play range", "to end"]), "{all}");
+                assert!(stacked(&rows, &["play range", "slice"]), "{all}");
                 assert!(stacked(&rows, &["loop", "off"]), "{all}");
             }
         }

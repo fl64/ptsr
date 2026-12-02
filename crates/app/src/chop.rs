@@ -116,20 +116,20 @@ impl Snap {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PlayMode {
     /// From the cursor to the end of the region.
-    #[default]
     ToEnd,
     /// From the cursor to the end of the slice the cursor is in.
     ToCut,
-    /// The whole slice the cursor is in.
+    /// The whole slice the cursor is in: a new chop starts here (225).
+    #[default]
     Slice,
 }
 
 impl PlayMode {
     pub fn next(self) -> Self {
         match self {
+            Self::Slice => Self::ToEnd,
             Self::ToEnd => Self::ToCut,
             Self::ToCut => Self::Slice,
-            Self::Slice => Self::ToEnd,
         }
     }
 
@@ -3221,6 +3221,7 @@ mod tests {
     #[test]
     fn play_the_region() {
         let mut c = chop(48_000 * 2);
+        c.play = PlayMode::ToEnd;
         c.set_cursor(30_000);
         c.set_region_start(30_000);
         c.set_cursor(60_000);
@@ -3536,6 +3537,15 @@ mod tests {
         assert_eq!(
             c.play_region(),
             Region {
+                start: 48_000,
+                end: 72_000
+            },
+            "the slice"
+        );
+        c.play = c.play.next();
+        assert_eq!(
+            c.play_region(),
+            Region {
                 start: 60_000,
                 end: 96_000
             },
@@ -3551,16 +3561,26 @@ mod tests {
             "to the cut"
         );
         c.play = c.play.next();
+        assert_eq!(c.play, PlayMode::Slice, "round and round");
+    }
+
+    /// Scenario "Chop opens in the slice play range" (chopping).
+    #[test]
+    fn chop_opens_in_the_slice_play_range() {
+        let mut c = chop(48_000 * 2);
+        c.next_parts();
+        c.next_parts(); // 4 slices of 24_000
+        c.set_cursor(36_000); // the middle of slice 2
+        assert_eq!(c.play, PlayMode::Slice);
         assert_eq!(
             c.play_region(),
             Region {
-                start: 48_000,
-                end: 72_000
-            },
-            "the slice"
+                start: 24_000,
+                end: 48_000
+            }
         );
         c.play = c.play.next();
-        assert_eq!(c.play, PlayMode::ToEnd, "round and round");
+        assert_eq!(c.play, PlayMode::ToEnd);
     }
 
     /// chopping 21 "Cut to cut" and "To the ends".

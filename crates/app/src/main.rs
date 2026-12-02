@@ -7615,13 +7615,13 @@ Enter = "browser.hold"
             let c = app.chop.as_ref().unwrap();
             super::chop_view(c, None, None, 48_000, &app.pads).play
         };
-        assert_eq!(bar(&app), Some((0.0, 0.5)), "to the cut of slice 1");
+        assert_eq!(bar(&app), Some((0.0, 1.0)), "from the slice to the end");
         let help = line(&super::help_groups(
             &keymap,
             input::Screen::Chop,
             &app.help_state(),
         ));
-        assert!(help.contains(&("O".into(), "to cut".into())), "{help:?}");
+        assert!(help.contains(&("O".into(), "to end".into())), "{help:?}");
         app.chop.as_mut().unwrap().set_cursor(60_000);
         let (from, to) = bar(&app).unwrap();
         assert!(
@@ -8863,9 +8863,9 @@ Enter = "browser.hold"
             .map(|(_, t)| t)
         };
         chop_key(&mut app, KeyCode::Char('p'), M::ALT);
-        assert_eq!(o_item(&app).as_deref(), Some("to end · as pad"));
+        assert_eq!(o_item(&app).as_deref(), Some("slice · as pad"));
         chop_key(&mut app, KeyCode::Char('p'), M::ALT);
-        assert_eq!(o_item(&app).as_deref(), Some("to end"));
+        assert_eq!(o_item(&app).as_deref(), Some("slice"));
     }
 
     /// 49: the help line names the loop by the play mode while it is on.
@@ -8881,7 +8881,7 @@ Enter = "browser.hold"
             &app.help_state(),
         ));
         assert!(
-            items.contains(&("O".into(), "to end · loop: on".into())),
+            items.contains(&("O".into(), "slice · loop: on".into())),
             "{items:?}"
         );
     }
@@ -9886,7 +9886,7 @@ Enter = "browser.hold"
         assert_eq!(app.plan, plan, "the plan stayed as it was");
         assert_eq!(
             app.chop.as_ref().unwrap().play,
-            super::chop::PlayMode::ToEnd,
+            super::chop::PlayMode::Slice,
             "the play mode stayed"
         );
         assert_eq!(flash(&app), "placing: Esc place off");

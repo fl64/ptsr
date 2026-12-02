@@ -390,6 +390,8 @@ fn cut_here_uses_the_stationary_cursor_while_preview_plays() {
 fn cut_here_availability_uses_the_stationary_cursor() {
     let mut drive = hold_drive();
     drive.prepare_chop(sound(), 1);
+    // play from the cursor, not from the slice start
+    drive.app.chop.as_mut().unwrap().play = chop::PlayMode::ToEnd;
     drive.app.chop.as_mut().unwrap().set_cursor(12_000);
     drive.tap(KeyCode::Char(' '), M::NONE);
     drive.render_blocks(48);
