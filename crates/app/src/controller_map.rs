@@ -453,7 +453,7 @@ impl App {
                     ("Chop", "Slice page", "cursor")
                 }
                 View::Chop | View::ChopEdit => ("Chop", "Bank", "cursor"),
-                View::Files => ("Files", "Folder", "file"),
+                View::Files => ("Files", "Folder", "pad"),
                 View::Settings => ("Settings", "Tab", "row"),
                 View::Fx => (["FX 1", "FX 2"][self.fx_slot], "Slot", "param"),
             }
@@ -535,6 +535,7 @@ impl App {
             ),
             Some("edit.page") if self.screen == input::Screen::Settings => ("tab", true),
             Some("files.scroll") => ("file", true),
+            Some("files.letter") => ("letter", self.screen == input::Screen::Files),
             Some("projects.scroll") => ("select", true),
             Some(action) => {
                 let (label, unavailable) = self
@@ -563,6 +564,7 @@ impl App {
             },
             Some("settings.row") if short == "folder" => "select a folder",
             Some("pattern.row") => "select a pad row",
+            Some("files.letter") => "jump to the next first letter",
             Some("pattern.view") => "change the view grid",
             Some("chop.region_start_pos") => "trim start",
             Some("chop.region_end_pos") => "trim end",

@@ -71,8 +71,8 @@ step and its cancel control. It stays after the PAD BANK release.
 | Play a beat | Hit playing pads. PLAY and STOP control transport (`1/1`). Hold PLAY for the metronome (`1/1`). On Pattern, E4 sets tempo (`0/0`). | A Gate release belongs to its original pad. |
 | Name a pad | Press `Ctrl+N` and type a name. | Keyboard-only text entry. |
 | Copy a pad without a growing name | Pad P11 Copy (`1/3`), then a target. Pad P8 Clear and P4 Yes (`2/4`). Screens P11 Save (`2/4`). P2 Undo (`1/3`). | Read the generated name. |
-| A project for a track | Screens P10 Project (`2/4`). Turn E1. P4 opens the project (`1/2`). With no project, P4 creates a date-named project (`1/2`). | A typed name needs keyboard text. |
-| Load a sound onto a pad | Screens P9 Files (`2/4`). E1 selects an entry. Files P13 Folder up or P14 Open folder (`1/3`). P5 Load or P6 Take file (`1/3`). | The filter needs keyboard text. Count the target separately. |
+| A project for a track | Screens P10 Project (`2/4`). Turn E1. P4 opens the project (`1/2`). P13 New project creates a date-named project (`1/2`). | A typed name needs keyboard text. |
+| Load a sound onto a pad | Screens P9 Files (`2/4`). E1 selects an entry, E2 jumps to the next first letter. E3 and E4 select the target pad (0). Files P13 Folder up or P14 Open folder (`1/3`). P5 Load or P6 Take file (`1/3`). | The filter needs keyboard text. Count the target separately. |
 | Set up a pad | Select a parameter page on Edit (`1/3`). Turn E7, E5, E3 and E6. Pad has Play mode, Pitch gate, Copy and Clear. | P1 Screens keeps values. P1/P4 answer a question. |
 | Mute groups: the closed hat stops the open hat | Pads Edit P13 Tone (`1/3`). Turn E3 for the mute group (`0/0`). | Listen to the pad hits. |
 | The pad panel in a small window | With the panel hidden, LEFT or RIGHT selects the edit page (`1/1`). Knobs 7, 5, 3 and 6 change values, also with the edit closed (`0/0`). | Read bank 1 and the master line at the bottom. |
@@ -161,7 +161,7 @@ The SMC-PAD counts give visible panel / PAD BANK held / reveal.
 | Play or reset the loop | Space (1) | PLAY to start, STOP twice while playing to reset (1 / 2) |
 | Pause or resume A1 | Alt+Y or Alt+T (1) | STOP or PLAY (1) |
 | Restart from the beginning while paused | Space (1) | STOP, then PLAY (2) |
-| Set tempo from two taps | Alt+B twice (2) | Turn Pattern E4 to set tempo (0). There is no Tap cell. |
+| Set tempo from two taps | Alt+B twice (2) | Turn Pattern E4 to set tempo (0), or tap Pattern P14 Tap tempo twice (2). |
 | Change bars, record quantize or strength | N, then K to select and J/L to change (2 + presses) | Pattern E3, E6 or E7 (0) |
 | Change tempo | Ctrl+Up or Ctrl+Down (1) | On the Pattern screen, turn E4 (0) |
 | Select a pad row | Select the pad (1) | Turn knob 2 one detent per row (0) |

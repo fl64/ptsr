@@ -2134,6 +2134,13 @@ impl App {
                 }
                 if self.project_picker.is_some() || self.path_picker.is_some() {
                     match cell {
+                        1 if self
+                            .project_picker
+                            .as_ref()
+                            .is_some_and(|p| p.naming.is_none()) =>
+                        {
+                            self.project_picker_new();
+                        }
                         13 => self.panel_back(),
                         16 => {
                             self.apply(Action::Confirm);
@@ -3182,6 +3189,11 @@ impl App {
             self.pads.selected = (self.pads.selected as i32 + steps).clamp(0, 15) as usize;
             return;
         }
+        // On Files, knob 3 selects the pad that gets the file (223).
+        if self.screen == Screen::Files {
+            self.pads.selected = (self.pads.selected as i32 + steps).clamp(0, 15) as usize;
+            return;
+        }
         if self.screen == Screen::Pads && self.pattern_view.overview {
             self.move_pattern_position(steps, false);
             return;
@@ -3319,6 +3331,17 @@ impl App {
             StepTarget::List(ListTarget::Files) if self.screen == Screen::Files => {
                 self.browser.step(steps as isize);
                 self.preview_selection();
+                return;
+            }
+            StepTarget::List(ListTarget::FilesLetter) if self.screen == Screen::Files => {
+                let mut letter = None;
+                for _ in 0..steps.unsigned_abs() {
+                    letter = self.browser.jump_letter(right).or(letter);
+                }
+                if let Some(letter) = letter {
+                    self.preview_selection();
+                    self.post_notice(Level::Info, (format!("letter {letter}"), Instant::now()));
+                }
                 return;
             }
             StepTarget::List(ListTarget::Projects) => {

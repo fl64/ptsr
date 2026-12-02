@@ -237,6 +237,8 @@ pub enum Param {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListTarget {
     Files,
+    /// Files: the first row of the next or previous first letter (223).
+    FilesLetter,
     Projects,
     Settings,
     Page,
@@ -252,6 +254,7 @@ impl ListTarget {
     fn action(self) -> &'static str {
         match self {
             Self::Files => "files.scroll",
+            Self::FilesLetter => "files.letter",
             Self::Projects => "projects.scroll",
             Self::Settings => "settings.row",
             Self::Page => "edit.page",
@@ -272,6 +275,7 @@ pub enum StepTarget {
 fn list_target_of(name: &str) -> Option<ListTarget> {
     match name {
         "files.scroll" => Some(ListTarget::Files),
+        "files.letter" => Some(ListTarget::FilesLetter),
         "projects.scroll" => Some(ListTarget::Projects),
         "settings.row" => Some(ListTarget::Settings),
         "edit.page" => Some(ListTarget::Page),

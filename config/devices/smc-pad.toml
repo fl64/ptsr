@@ -132,9 +132,16 @@ f7 = "smc.page_7"
 [screens.files]
 left = "smc.list_prev"
 right = "smc.list_next"
+# knob 1 the file, 2 the first letter, 3 the target pad, 4 its bank (223)
 e1 = "files.scroll"
+e2 = "files.letter"
+e3 = "smc.position"
+e4 = "bank"
 # bank 2 knobs 1 to 7 repeat bank 1 (221)
 f1 = "files.scroll"
+f2 = "files.letter"
+f3 = "smc.position"
+f4 = "bank"
 
 [screens.chop]
 left = "smc.list_prev"

@@ -71,6 +71,13 @@ const PREVIOUS: &[(Group, u8, &[Option<&str>])] = &[
     (Group::Pads, 43, &[None]),
     (Group::Pads, 44, &[None]),
     (Group::Files, 38, &[None]),
+    // 223: the letter, the target pad and its bank on Files.
+    (Group::Files, 31, &[None]),
+    (Group::Files, 32, &[None]),
+    (Group::Files, 33, &[None]),
+    (Group::Files, 39, &[None]),
+    (Group::Files, 40, &[None]),
+    (Group::Files, 41, &[None]),
     (Group::Chop, 38, &[None]),
     (Group::Chop, 39, &[None]),
     (Group::Chop, 40, &[None]),

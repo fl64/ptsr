@@ -62,6 +62,9 @@ mod pad_performance;
 #[path = "short_words.rs"]
 mod short_words;
 
+#[path = "short_routes.rs"]
+mod short_routes;
+
 #[path = "preset_walk.rs"]
 mod preset_walk;
 
@@ -549,6 +552,8 @@ fn every_current_controller_action_has_a_keyboard_route() {
             "pad.select_left" | "pad.select_right" => {
                 has("pad.select_left") && has("pad.select_right")
             }
+            // the keyboard finds a file by its letters with the filter line (223)
+            "files.letter" => has("browser.filter"),
             "files.scroll" | "projects.scroll" | "settings.row" => {
                 has("browser.up") && has("browser.down") || has("settings.row_prev")
             }
@@ -2997,7 +3002,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
             }
         }
     }
-    assert_eq!(checked + special, 54);
+    assert_eq!(checked + special, 55);
 
     for view in ALL_VIEWS {
         let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
@@ -4348,7 +4353,7 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 54);
+    assert_eq!(checked, 55);
 }
 
 /// Scenario "A hold takes LEFT and RIGHT over saved roles" (controller-reach).

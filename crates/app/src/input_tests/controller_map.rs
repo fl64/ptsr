@@ -749,7 +749,8 @@ fn a_knob_without_a_role_shows_no_name() {
         drive.tap(KeyCode::F(6), M::NONE);
         open(&mut drive, size);
         let shown = labels(&mut drive);
-        let knob_2 = shown.iter().find(|label| label.starts_with("e2")).unwrap();
-        assert!(knob_2.contains('-'), "{knob_2}");
+        // Files gives knobs 1 to 4 a role since 223; knob 5 has none.
+        let knob_5 = shown.iter().find(|label| label.starts_with("e5")).unwrap();
+        assert!(knob_5.contains('-'), "{knob_5}");
     }
 }

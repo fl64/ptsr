@@ -57,6 +57,7 @@ name = "pattern"
 page = 1
 cells = [
   { cell = 1, label = "metro", action = "metronome.toggle" },
+  { cell = 2, label = "tap tempo", action = "transport.tap" },
   { cell = 5, label = "pads are", action = "pattern.pads_mode" },
   { cell = 6, label = "next hit", action = "edit.param_next" },
   { cell = 7, label = "empty rows", action = "pattern.overview_empty_toggle" },

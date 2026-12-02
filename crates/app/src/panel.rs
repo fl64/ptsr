@@ -686,6 +686,16 @@ impl App {
                 "LIST · no projects yet",
                 &[(12, "close"), (15, "new project")],
             )
+        } else if self
+            .project_picker
+            .as_ref()
+            .is_some_and(|p| p.naming.is_none())
+        {
+            // a new project needs no typed name with projects in the list too (223)
+            (
+                "LIST · knob 1 moves",
+                &[(0, "new project"), (12, "close"), (15, "open")],
+            )
         } else if self.project_picker.is_some() || self.path_picker.is_some() {
             ("LIST · knob 1 moves", &[(12, "close"), (15, "open")])
         } else if self.screen_learn.is_some() || self.learning.is_some() || self.midi_run.is_some()
@@ -989,6 +999,7 @@ mod tests {
             "star folder",
             "listen",
             "load to pad",
+            "tap tempo",
             "take file",
             "chop file",
             "prev slot",
