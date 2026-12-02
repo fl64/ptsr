@@ -248,9 +248,10 @@ fn pad_corner_marks_respect_loading_cancellation_and_whole_file_identity() {
         assert_eq!(pad_feedback(&drive).corners[4], None);
         assert_silent_target(&drive.pad_press(source, 4));
         drive.pad_release(source, 4);
-        assert!(
-            drive.app.pad_in_hand.is_none(),
-            "the existing refused swap drops its hand"
+        assert_eq!(
+            drive.app.pad_in_hand,
+            Some(0),
+            "a refused swap keeps its source (233)"
         );
         drive.app.pads.loading[4] = None;
         drive.registry_command(controls, KeyCode::Esc, M::NONE, 104);
