@@ -99,7 +99,7 @@ A Roll hit does not toggle the loop.
 ### Saved state
 
 Format 5 saves `loop` (boolean, absent = false), `xfade_ms` (0–1000, absent = 10) and a hold up to 30000 ms or `no end`.
-Loading refuses values outside these ranges, as it refuses other invalid pad values.
+Loading refuses a non-boolean `loop`. It limits `xfade_ms` and hold to their ranges, as it limits pan and hold now (`PadShape::bounded` in `crates/app/src/session.rs`).
 Older files load with loop off and play as before.
 
 ### Scope
