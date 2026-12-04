@@ -865,11 +865,12 @@ Reset SHALL ask in the question box, naming `Reset pad Q to clean?` or `Reset 17
 - **THEN** nothing asks and nothing changes
 
 ### Requirement: The mode line of a pad
-Below the pad name, its mode line SHALL show `⇥` for a gate pad (play until release).
-A one-shot pad (play to end) is the default and SHALL show no mode glyph.
-It SHALL append nonzero volume, active `mute N`, then `✱` for extra settings per editing, "The pad marks its settings".
-No separators SHALL appear, so `⇥ -24 mute 8 ✱` fits 13 cells.
-The panel SHALL name the mode in words (`mode    one-shot`), and F1 SHALL name `⇥` and state that one-shot has no mark.
+Below the pad name, its mode line SHALL show `⇥` for a gate pad.
+A one-shot pad is the default and SHALL show no mode glyph.
+A loop pad SHALL add `↻`, and a reverse pad SHALL add `◂`, with no space.
+It SHALL append nonzero volume, active `mute N`, then `✱` for extra settings.
+When the line does not fit, `mute N` SHALL shorten to `mN`. Then the line SHALL be cut at the right end.
+F1 SHALL name `⇥`, `↻` and `◂` and state that one-shot has no mark.
 
 #### Scenario: The mode as a glyph
 - **WHEN** pad Q is one-shot at +1 dB and pad W is gate at 0 dB
@@ -877,7 +878,26 @@ The panel SHALL name the mode in words (`mode    one-shot`), and F1 SHALL name `
 
 #### Scenario: F1 names the mode glyphs
 - **WHEN** the owner opens the full help (F1) on the pads screen
-- **THEN** it names `⇥` gate and states that a one-shot pad has no mark
+- **THEN** it names `⇥` gate, `↻` loop and `◂` reverse and states that a one-shot pad has no mark
+
+#### Scenario: A loop pad shows its glyph
+- **WHEN** pad E is a gate loop at -24 dB in mute group 8 with a filter
+- **THEN** at 120x40 its mode line says `⇥↻ -24 mute 8 ✱` and the panel says `mode    gate loop`
+- **AND** at 80x26 its mode line starts with `⇥↻ -24 m8`
+
+#### Scenario: A reverse loop pad shows both glyphs
+- **WHEN** pad R is a gate reverse loop at -24 dB in mute group 8 with a filter
+- **THEN** at 120x40 its mode line says `⇥↻◂ -24 mute 8 ✱` and the panel says `mode    gate loop reverse`
+- **AND** at 80x26 its mode line starts with `⇥↻◂ -24 m8` and the panel says `gate loop rev`
+
+
+### Requirement: The panel names the pad mode
+
+The panel SHALL name the mode in words (`mode    one-shot` or `mode    gate loop reverse`). At 80 columns, `reverse` SHALL shorten to `rev` when the row does not fit. The Pitch Gate word SHALL give way to the mode words when the row does not fit. The next row names the Pitch Gate state.
+
+#### Scenario: The panel names a loop and reverse mode
+- **WHEN** pad R is a gate reverse loop with pitch +3 and the panel is 26 cells wide
+- **THEN** the panel says `mode   gate loop rev` and the next row names the Pitch Gate state
 
 ### Requirement: Name a pad
 
@@ -1236,6 +1256,22 @@ The pad SHALL have linear or exponential decay and Gate release. Hold SHALL run 
 - **THEN** the Gate uses the selected release curve
 - **AND** a group cut or Panic retains its normal stop timing
 
+### Requirement: A loop pad counts its envelope from the hit
+
+A loop pad SHALL always count its envelope in output time from the hit, also with linear decay and zero hold. Its decay SHALL NOT fade at each region end. A zero decay SHALL keep the level until the stop. On a loop pad, hold SHALL run from zero to 30 s, then `no end`. `no end` SHALL keep the level until the stop, and the panel SHALL show decay dim. When loop turns off, the pad SHALL use at most 2000 ms of its saved hold. The saved hold SHALL return when loop turns on.
+
+#### Scenario: A loop decays once from the hit
+- **WHEN** a one-shot loop pad with a 400 ms region, 1 s hold and 2 s linear decay is hit
+- **THEN** the level stays for 1 s, falls to silence 2 s later and shows no dip at the seams before that
+
+#### Scenario: A loop with no end hold plays until the stop
+- **WHEN** a one-shot loop pad has hold `no end` and is hit, then hit again after 40 s
+- **THEN** the loop keeps its level for 40 s and then fades through the release
+
+#### Scenario: Loop off limits the saved hold
+- **WHEN** a loop pad has a 10 s hold and the owner turns loop off, then on again
+- **THEN** the pad without loop holds for 2000 ms and the loop pad again holds for 10 s
+
 ### Requirement: A pad shapes positive hit velocity
 
 The velocity range SHALL run from zero to 60 dB. A new pad SHALL start with 30 dB. In the decibel curve, velocity 1 SHALL give unity minus the range and 127 SHALL give unity. Intermediate velocities SHALL vary linearly in decibels. Zero velocity remains silent. The Velocity control SHALL offer the Linear legacy value before zero dB. Raw A1 velocities SHALL remain available.
@@ -1257,3 +1293,63 @@ The SOURCE editor SHALL keep Start and End inside the sample. Its minimum length
 #### Scenario: Keep a short stored pad region
 - **WHEN** a pad has a region shorter than 10 ms inside a longer sample and the owner tries to shorten it
 - **THEN** the editor stays open and keeps the current region
+
+### Requirement: A pad loops its region
+
+Each pad SHALL have a `loop` setting, off for a new pad. A loop pad SHALL play its saved region from start to end, then again from start, until a stop. Loop SHALL work in one-shot and gate modes. Loop SHALL NOT change the sample data, the pad bounds or the chops. Pitch, volume, pan, filter, drive and sends SHALL apply as on other pads.
+
+#### Scenario: A one-shot loop plays past its region end
+- **WHEN** a one-shot loop pad with a 500 ms region is hit and plays for 2 s
+- **THEN** the region plays four times without silence between the laps
+
+#### Scenario: A gate loop plays while the owner holds the pad
+- **WHEN** the owner holds a gate loop pad for 1.5 s and releases it
+- **THEN** the loop plays until the release and then fades through the release envelope
+
+### Requirement: A loop stops by a hit, a release or a cut
+
+On a one-shot loop pad, a manual hit SHALL start a loop. A manual hit of the same pad while its manual loop sounds SHALL stop that loop through the pad release. That hit SHALL start no new loop. On a gate loop pad, the release SHALL stop the loop through the pad release. A zero release SHALL use the short click-free cut. A mute group cut, Panic and a voice steal SHALL stop a loop with their existing timing. A manual hit SHALL NOT stop a pattern loop note through its release.
+
+#### Scenario: A second hit stops a one-shot loop
+- **WHEN** keyboard or raw MIDI hits a one-shot loop pad, waits 1 s and hits it again
+- **THEN** the loop fades through the pad release and no new loop starts
+
+#### Scenario: A mute group stops a loop
+- **WHEN** a one-shot loop pad plays and another pad of its mute group is hit
+- **THEN** the loop stops with the group cut timing
+
+### Requirement: The loop seam crossfades
+
+A loop pad SHALL have an `xfade` value from 0 to 1000 ms, 10 ms for a new pad. Before the region end, the voice SHALL mix the region start in with an equal-power crossfade of that length. A zero value SHALL use a 2 ms crossfade. The crossfade SHALL be at most half of the region, and the panel SHALL show the length that plays. The audio thread SHALL NOT allocate for the crossfade.
+
+#### Scenario: The seam has no click
+- **WHEN** a loop pad with a region that ends on a loud sample plays eight laps with `xfade` 0, 10 and 100 ms
+- **THEN** the render has no click at any seam and the RMS of each lap stays within 0.5 dB of the first lap
+
+#### Scenario: The region length limits a long crossfade
+- **WHEN** the owner sets `xfade` to 1000 ms on a pad with a 300 ms region
+- **THEN** the panel shows 150 ms and the loop plays with a 150 ms crossfade
+
+### Requirement: A pad plays its region in reverse
+
+Each pad SHALL have a `reverse` setting, off for a new pad. A reverse pad SHALL read its saved region from end to start. Reverse SHALL work in one-shot and gate modes and with loop. Reverse SHALL NOT change the sample data, the pad bounds or the chops. Pitch SHALL change the read rate as on a forward pad.
+
+#### Scenario: A reverse pad plays its region backward
+- **WHEN** a one-shot reverse pad with a rising tone region is hit
+- **THEN** the render has the falling tone and the same length as the forward hit
+
+#### Scenario: A reverse loop repeats from the region end
+- **WHEN** a one-shot reverse loop pad plays four laps
+- **THEN** each lap reads from the region end to the region start, and the seams have no click
+
+### Requirement: The reverse envelope follows the heard sound
+
+On a reverse pad, the attack SHALL start at the first heard frame, the region end. The linear decay without hold SHALL fade toward the last heard frame, the region start. The timed envelope SHALL count output time from the hit. With zero attack, a reverse start SHALL use a 2 ms linear fade-in.
+
+#### Scenario: The first reverse frame does not click
+- **WHEN** a reverse pad with zero attack has a region that ends on a loud sample, and the pad is hit
+- **THEN** the render has no click at the start and reaches full level within 2 ms
+
+#### Scenario: The attack starts at the first heard frame
+- **WHEN** a reverse pad with a 200 ms attack is hit
+- **THEN** the level rises over the first 200 ms of output and the end fades toward the region start

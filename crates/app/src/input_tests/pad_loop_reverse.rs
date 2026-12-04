@@ -235,6 +235,7 @@ fn a_loop_pad_shows_its_glyph() {
 }
 
 /// Scenario "A reverse loop pad shows both glyphs" (236 pad-playback).
+/// Scenario "The panel names a loop and reverse mode" (pad-playback): the 80x26 panel.
 #[test]
 fn a_reverse_loop_pad_shows_both_glyphs() {
     shows(
