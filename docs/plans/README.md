@@ -411,5 +411,6 @@ answer, take the default and write the question into `design.md` under "Open que
 | 235 | What does a second hit do on a one-shot loop pad? | It stops the loop through the release (2026-12-04) |
 | 235 | How does a pattern play a loop pad? | As a note with a length. A pattern hit never toggles a loop. An unfinished recorded loop plays to the end of the pattern (2026-12-04) |
 | 235 | How does the envelope work on a loop pad? | Time from the hit, one decay for the whole sound. Hold goes to 30 s, then `no end`. The ENV knob order stays (2026-12-04) |
+| 236 | Is reverse a separate setting, and how does its envelope work? | A separate setting. The attack starts at the first heard frame. Sample data stays unchanged (2026-12-04) |
 | 235 | Ping-pong, tempo sync and hold in beats? | Later, in separate changes (2026-12-04) |
 | 104 (1.x) | Which parameters follow the minimum locks in 0.4b? | Decay and sends, with the exact extension set in its design |
