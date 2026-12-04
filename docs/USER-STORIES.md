@@ -88,12 +88,12 @@ PLAY starts a stopped preview. STOP ends it.
 ### Edit a pad
 
 **Keyboard:** Hit a pad and press `Enter` to open its inspector edit. Use `Tab` and
-`Shift+Tab` to select TONE, ENV, FILTER, SOURCE, PLAY, FX, or SOUND. Use `I` and `K` to select a
+`Shift+Tab` to select TONE, ENV, PLAY, FILTER, FX, HIT, or SOURCE. Use `I` and `K` to select a
 parameter. Use `J` and `L` to change its value. Hold Shift for a fine step. Press
 `Enter` or `Esc` to close the edit.
 
 **SMC-PAD:** Select a pad on the playing layer. Open the panel and press RIGHT for Edit.
-P13 Tone, P14 Hit, P15 Envelope, P16 Filter, P9 Pad FX, P10 Source and P12 Play select the knob page.
+P13 Tone, P14 Envelope, P15 Play, P16 Filter, P9 Pad FX, P10 Hit and P11 Source select the knob page.
 The selected cell is white. The line under the bank row names the page.
 These cells keep keyboard pad edit closed. Turn the shown knobs to change values.
 P1 opens Screens when no mode owns the input.
@@ -277,7 +277,7 @@ Sound stays unchanged. The local listening reference is `renders/83a-pad-copy.wa
 
 1. Press `F2`. Hit a pad. The pad is selected.
 2. Press `Enter`. Edit mode opens. The panel frame becomes magenta. The title shows `EDIT`
-   and all pages: `TONE ENV FILTER SOURCE`. The current page has a highlight.
+   and all pages: `TONE ENV PLAY FILTER FX HIT SOURCE`. The current page has a highlight.
    `[48]` The parameters are in blocks under lines with the page name. The line of the
    current page is bright.
    `[43]` The panel shows all parameters at the same time. The page changes only the knob

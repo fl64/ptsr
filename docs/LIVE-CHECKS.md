@@ -3078,17 +3078,17 @@ The monitor has the click on each beat. Both files have the pad and the outside 
 
 - [ ] Select an assigned pad. Press Enter, then Shift+Tab. Check the four SOUND rows.
 - [ ] Set Pan with Left or Right. Select Fine tune with Down. Compare normal and Shift steps.
-- [ ] Set Velocity and Curve. Press Tab twice, select Hold on ENV, and set a value.
+- [ ] Set Velocity and Curve. Press Tab three times, select Hold on ENV, and set a value.
 - [ ] Save and open the project again. Check the five values and play A1.
 
 ### SMC-PAD
 
 - [ ] Hold PAD BANK and press P5 Edit pad. Release PAD BANK.
 - [ ] Turn E3 and E6 on TONE. Check Pan and Fine tune.
-- [ ] Hold PAD BANK and press P14 Hit page. Release PAD BANK.
+- [ ] Hold PAD BANK and press P10 Hit page. Release PAD BANK.
 - [ ] Turn E7, E5 and E3. Check Velocity, Curve and Mute group.
 - [ ] Hold PAD BANK while you turn E6 on TONE. Check a one-cent step. Release PAD BANK.
-- [ ] Hold PAD BANK and press P10 ENV page. Release PAD BANK and turn E6 for Hold.
+- [ ] Hold PAD BANK and press P14 ENV page. Release PAD BANK and turn E6 for Hold.
 - [ ] Hold PAD BANK and press P1 Back. Release PAD BANK and play the pad.
 
 ### Sound
@@ -3429,7 +3429,7 @@ PAD BANK opens and closes the panel.
 - [ ] 235: On PADS, select the drum loop pad and press Alt+O. «↻» shows in the pad cell.
   Hit the pad. The loop plays without a gap. Hit it again. The loop fades out.
 - [ ] 235: Press H for gate. Hold the pad. The loop plays. Release it. The loop fades out.
-- [ ] 235: Press Enter and Tab to PLAY. Select `xfade` and hold L. The value moves in
+- [ ] 235: Press Enter and Tab twice to PLAY. Select `xfade` and hold L. The value moves in
   10 ms steps. A tap moves 1 ms. Listen to the seam at 0, 10 and 100 ms.
 - [ ] 235: On ENV, hold L on `hold`. After 30 s the value says «no end», and `decay` is
   grey. Hit the pad. The loop plays until the next hit.
@@ -3449,3 +3449,16 @@ PAD BANK opens and closes the panel.
 - [ ] Listen to `renders/235-pad-loop-seams.wav`, `renders/235-pad-loop-gate.wav`,
   `renders/235-pad-loop-no-end.wav`, `renders/235-pad-loop-pattern.wav` and
   `renders/236-pad-reverse.wav`.
+
+## 237: Pad pages in the order of use
+
+Folder: `changes/archive/2026-12-04-237-pad-page-order`
+
+- [ ] On PADS, press Enter. The title says `EDIT · TONE ENV PLAY FILTER FX HIT SOURCE`.
+  The blocks stand in the same order. SOURCE is at the bottom.
+- [ ] Press Tab twice. PLAY is lit and `loop` is selected. Press Shift+Tab three times.
+  SOURCE is lit.
+- [ ] On the SMC-PAD, PAD BANK, Edit page. The cells say «tone», «envelope», «play»,
+  «filter» on P13 to P16 and «pad fx», «hit», «source», «peak -1 dB» on P9 to P12.
+- [ ] Open the pad edit on TONE and hide the panel. Press LEFT on the controller.
+  SOURCE opens.
