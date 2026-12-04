@@ -3025,7 +3025,7 @@ fn shipped_panel_cells_match_keyboard_results_in_each_view() {
             }
         }
     }
-    assert_eq!(checked + special, 55);
+    assert_eq!(checked + special, 56);
 
     for view in ALL_VIEWS {
         let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
@@ -4387,7 +4387,7 @@ fn shipped_panel_cells_act_the_same_during_a_hold() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 55);
+    assert_eq!(checked, 56);
 }
 
 /// Scenario "A hold takes LEFT and RIGHT over saved roles" (controller-reach).
