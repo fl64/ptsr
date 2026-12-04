@@ -8,7 +8,7 @@ Verified baseline facts:
 - Attack starts at the first read frame: `initial_env` in `crates/engine/src/lib.rs`.
 - Pattern hits use the current pad settings: `patterns`, "Sequenced hits". A reverse pad therefore plays backward in A1 without a pattern change.
 - Roll hits are ordinary pad hits: `pad-performance`. A reverse pad rolls backward.
-- On Pads, `Alt+J` has no binding: `config/keymap.toml`.
+- `Alt+Comma` has no binding on any screen: `config/keymap.toml`.
 
 ## Decisions
 
@@ -35,7 +35,8 @@ The `xfade` limits of change 235 apply.
 
 ### Controls
 
-- Keyboard: `Alt+J` on Pads toggles reverse for the scope, edit open or closed. `J` points back, as on the arrow block.
+- Keyboard: `Alt+Comma` on Pads toggles reverse for the scope, edit open or closed. The key has `<`, which points back.
+  The Russian layout has `Б` on this key. Change 235, open question 4, gives the reason for this key.
 - Knobs: the PLAY page becomes `loop`, `xfade`, `reverse`. Knob 3 turns reverse off or on.
 - SMC-PAD: `PAD BANK`, Edit page, [P12] play, knob 3. No new panel cell.
 

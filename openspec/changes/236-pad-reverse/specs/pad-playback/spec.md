@@ -31,8 +31,8 @@ Below the pad name, its mode line SHALL show `⇥` for a gate pad (play until re
 A one-shot pad (play to end) is the default and SHALL show no mode glyph.
 A loop pad SHALL show `↻` after the mode glyph. A reverse pad SHALL show `◂` after the mode and loop glyphs.
 It SHALL append nonzero volume, active `mute N`, then `✱` for extra settings per editing, "The pad marks its settings".
-No separators SHALL appear, so `⇥ -24 mute 8 ✱` fits 13 cells. When the line does not fit, `mute N` SHALL shorten to `mN`.
-The panel SHALL name the mode in words (`mode    one-shot` or `mode    gate loop reverse`). At 80 columns, `reverse` SHALL shorten to `rev` when the row does not fit. F1 SHALL name `⇥`, `↻` and `◂` and state that one-shot has no mark.
+No separators SHALL appear, so `⇥ -24 mute 8 ✱` fits 13 cells. When the line does not fit, `mute N` SHALL shorten to `mN`. A line that still does not fit SHALL be cut at the right end.
+The panel SHALL name the mode in words (`mode    one-shot` or `mode    gate loop reverse`). At 80 columns, `reverse` SHALL shorten to `rev` when the row does not fit. The Pitch Gate word SHALL give way to the mode words when the row does not fit. The next row names the Pitch Gate state. F1 SHALL name `⇥`, `↻` and `◂` and state that one-shot has no mark.
 
 #### Scenario: The mode as a glyph
 - **WHEN** pad Q is one-shot at +1 dB and pad W is gate at 0 dB
@@ -44,8 +44,10 @@ The panel SHALL name the mode in words (`mode    one-shot` or `mode    gate loop
 
 #### Scenario: A loop pad shows its glyph
 - **WHEN** pad E is a gate loop at -24 dB in mute group 8 with a filter
-- **THEN** its mode line says `⇥↻ -24 m8 ✱` within 13 cells and the panel says `mode    gate loop`
+- **THEN** at 120x40 its mode line says `⇥↻ -24 mute 8 ✱` and the panel says `mode    gate loop`
+- **AND** at 80x26 its mode line starts with `⇥↻ -24 m8`
 
 #### Scenario: A reverse loop pad shows both glyphs
 - **WHEN** pad R is a gate reverse loop at -24 dB in mute group 8 with a filter
-- **THEN** its mode line says `⇥↻◂ -24 m8 ✱` within 13 cells and the panel names gate, loop and reverse
+- **THEN** at 120x40 its mode line says `⇥↻◂ -24 mute 8 ✱` and the panel says `mode    gate loop reverse`
+- **AND** at 80x26 its mode line starts with `⇥↻◂ -24 m8` and the panel says `gate loop rev`

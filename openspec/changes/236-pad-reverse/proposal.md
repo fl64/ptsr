@@ -18,7 +18,7 @@ The owner made these decisions on 2026-12-04:
 - A reverse start with zero attack gets a 2 ms fade-in, so the first frame does not click.
 - A reverse loop joins the region start to the region end with the crossfade of change 235.
 - The PLAY page gets `reverse` on knob 3.
-- `Alt+J` on Pads toggles reverse for the scope.
+- `Alt+Comma` on Pads toggles reverse for the scope. The key has `<` on it.
 - The pad mode line shows `◂` for a reverse pad. The panel and F1 name it.
 - Projects save `reverse`. Older projects load with reverse off.
 - Copy, swap, undo and redo keep the reverse setting.
@@ -34,7 +34,7 @@ None.
 
 - `pad-playback`: The reverse setting, its envelope, its start fade and the mode line.
 - `editing`: `reverse` on the PLAY page.
-- `keyboard`: The `Alt+J` toggle.
+- `keyboard`: The `Alt+Comma` toggle.
 - `pad-assignment`: Copy and swap keep the reverse setting.
 - `projects`: The saved reverse setting.
 
@@ -44,10 +44,10 @@ Level 2, about 10 minutes. Use a disposable project with a snare, a long chord a
 
 ### Keyboard
 
-1. `PADS` → select the snare pad → `Alt+J` → «◂» shows in the pad cell.
+1. `PADS` → select the snare pad → `Alt+Comma` → «◂» shows in the pad cell.
 2. Hit the pad → the snare plays backward and swells to the hit. No click at the start.
 3. `Enter` → ENV → attack 0, then 200 ms → the start becomes soft.
-4. Select the drum loop pad → `Alt+L` → `Alt+J` → hit → a reverse loop plays → hit → it fades out.
+4. Select the drum loop pad → `Alt+O` → `Alt+Comma` → hit → a reverse loop plays → hit → it fades out.
 5. `Ctrl+Z` → reverse is off again.
 
 ### SMC-PAD
@@ -59,4 +59,4 @@ Level 2, about 10 minutes. Use a disposable project with a snare, a long chord a
 ### Renders
 
 Listen to `renders/236-pad-reverse.wav`: each sound forward and backward, attack 0 and 200 ms, a reverse loop over four laps.
-New catalogue frames show a reverse pad and a reverse loop pad in the grid, each at 80x26 and 120x40. The code step adds their names here.
+The catalogue frames `renders/screens/pads-edit-play-80x26.ansi` and `renders/screens/pads-edit-play-120x40.ansi` show a gate reverse loop pad in the grid. The 120x40 frame also shows the `reverse` row of the PLAY page.

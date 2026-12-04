@@ -13,7 +13,8 @@ Verified baseline facts:
 - A1 saves a gate length on each raw hit. Gate pads release at that length. One-shot hits ignore it: `patterns`, "Sequenced gate lengths".
 - A manual release cannot release a newer pattern note: `patterns`, "Automatic releases retain note ownership".
 - The Edit panel page has a free cell 8 (device pad 12). Its cells 1–6 open knob pages: `config/panel.toml`.
-- On Pads, `Alt+L` and `Alt+J` have no binding: `config/keymap.toml`.
+- On Chop, `Alt+O` toggles the preview loop (`chop.loop_toggle`). On Pads, `Alt+O` and `Alt+Comma` have no binding: `config/keymap.toml`.
+- A Ctrl or Alt chord has one role on all screens: `keyboard`, "Key meaning is consistent".
 - Format 5 adds new per-pad values with an absent default, as `pitch_gate` did: `projects`, "Saved pattern and Pitch Gate state".
 
 ## Decisions
@@ -82,7 +83,8 @@ A Roll hit does not toggle the loop.
 
 ### Controls
 
-- Keyboard: `Alt+L` on Pads toggles loop for the scope, edit open or closed. It acts once per press.
+- Keyboard: `Alt+O` on Pads toggles loop for the scope, edit open or closed. It acts once per press.
+  On Chop, `Alt+O` already loops the preview. The chord keeps one role: loop on or off.
 - Knobs: the new PLAY page has `loop` (off, on) and `xfade`. `J`/`L` and the knobs change them.
 - SMC-PAD: the Edit page cell 8 (device pad 12) is `play`. It opens the PLAY page, as `source` opens SOURCE.
   Route: `PAD BANK`, Edit page, [P12] play, knob 1. This is the route of the other knob pages.
@@ -122,6 +124,9 @@ Ping-pong loops, tempo sync, hold in beats and loop points inside the region are
    A second hit, a mute group or Panic stops them.
 3. A zero-length pattern hit on a one-shot loop pad, for example from step input.
    Default: it plays to the end of the pattern, as an unfinished recorded loop.
-4. `Alt+L` and `Alt+J` have other meanings on Chop (slice end). Default: keep them, because the actions are on different screens.
+4. Keys for loop and reverse. The first draft had `Alt+L` and `Alt+J`. They move the slice end on Chop,
+   and the rule "Key meaning is consistent" does not permit a second role. All Alt letters on the right half are in use.
+   Default: `Alt+O` for loop (the Chop loop key) and `Alt+Comma` for reverse (the key with `<`, `Б` in the Russian layout).
+   The owner must confirm this change of the agreed keys.
 5. The Edit page cell 2 has the label `hit` in `config/panel.toml`, but the command-panel table says `sound`.
    This change copies the table and does not fix this difference. It goes to `docs/BACKLOG.md`.

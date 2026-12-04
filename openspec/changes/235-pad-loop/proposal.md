@@ -22,7 +22,7 @@ The owner made these decisions on 2026-12-04:
 - A pattern hit on a loop pad plays for its saved length. Recording turns a start hit and a stop hit into one hit with a length.
 - Roll hits on a loop pad restart the loop. The release ends it.
 - A new PLAY knob page holds `loop` and `xfade`. The free Edit panel cell opens it.
-- `Alt+L` on Pads toggles loop for the scope.
+- `Alt+O` on Pads toggles loop for the scope. On Chop, `Alt+O` already toggles the preview loop.
 - The pad mode line shows `↻` for a loop pad. The panel and F1 name it.
 - Projects save `loop`, `xfade` and the longer hold. Older projects load with loop off.
 - Copy, swap, undo and redo keep the loop settings.
@@ -40,7 +40,7 @@ None.
 - `editing`: The PLAY parameter page.
 - `command-panel`: The `play` cell on the Edit page.
 - `patterns`: Loop pads in pattern playback and recording.
-- `keyboard`: The `Alt+L` toggle.
+- `keyboard`: The `Alt+O` toggle.
 - `pad-assignment`: Copy and swap keep the loop settings.
 - `projects`: Saved loop settings.
 - `pad-performance`: Roll on a loop pad.
@@ -51,7 +51,7 @@ Level 2, about 15 minutes. Use a disposable project with a drum loop and a long 
 
 ### Keyboard
 
-1. `PADS` → select a pad → `Alt+L` → «↻» shows in the pad cell.
+1. `PADS` → select a pad → `Alt+O` → «↻» shows in the pad cell.
 2. Hit the pad → the loop plays. Hit it again → the loop fades out.
 3. `H` → gate → hold the pad → the loop plays → release → it fades out.
 4. `Enter` → `Tab` to PLAY → `J`/`L` on `xfade` → listen to the seam.
@@ -67,6 +67,11 @@ Level 2, about 15 minutes. Use a disposable project with a drum loop and a long 
 
 ### Renders
 
-Listen to `renders/235-pad-loop.wav`: one-shot loop over four laps, gate loop, three crossfade lengths, hold `no end`.
-Listen to `renders/235-pad-loop-pattern.wav`: a two-beat loop note in a pattern, at 120 and 172 BPM.
-New catalogue frames show a loop pad in the grid and the PLAY page, each at 80x26 and 120x40. The code step adds their names here.
+Listen to these files:
+
+- `renders/235-pad-loop-seams.wav`: a tone and a noise loop with `xfade` 0, 10 and 100 ms. No click at the seams.
+- `renders/235-pad-loop-gate.wav`: a gate loop held for 1.5 s, then the release fade.
+- `renders/235-pad-loop-no-end.wav`: the end of a 40 s loop with hold `no end`, then the stop hit.
+- `renders/235-pad-loop-pattern.wav`: a two-beat loop note in a pattern, at 120 and 172 BPM.
+
+New catalogue frames `renders/screens/pads-edit-play-80x26.ansi` and `renders/screens/pads-edit-play-120x40.ansi` show a gate reverse loop pad and a loop pad in the grid, and the PLAY page.
