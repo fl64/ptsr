@@ -272,13 +272,13 @@ const PAGES: [(&str, &[Param]); 7] = [
         "ENV",
         &[Param::Attack, Param::Decay, Param::Release, Param::Hold],
     ),
-    ("FILTER", &[Param::Filter, Param::Cutoff, Param::Reso]),
-    // the pad's own bounds after the sound: where it plays from (48)
-    ("SOURCE", &[Param::Source, Param::Start, Param::End]),
     // how the pad reads its region (235, 236)
     ("PLAY", &[Param::Loop, Param::Xfade, Param::Reverse]),
+    ("FILTER", &[Param::Filter, Param::Cutoff, Param::Reso]),
     ("FX", &[Param::Drive, Param::Send1, Param::Send2]),
     ("HIT", &[Param::Velocity, Param::Curve, Param::Group]),
+    // the pad's own bounds: Chop sets them more often, so the page is last (237)
+    ("SOURCE", &[Param::Source, Param::Start, Param::End]),
 ];
 
 /// The name of a pad parameter in the panel and the help line.
@@ -333,21 +333,21 @@ const ORDER: [Param; 23] = [
     Param::Decay,
     Param::Release,
     Param::Hold,
-    Param::Filter,
-    Param::Cutoff,
-    Param::Reso,
-    Param::Source,
-    Param::Start,
-    Param::End,
     Param::Loop,
     Param::Xfade,
     Param::Reverse,
+    Param::Filter,
+    Param::Cutoff,
+    Param::Reso,
     Param::Drive,
     Param::Send1,
     Param::Send2,
     Param::Velocity,
     Param::Curve,
     Param::Group,
+    Param::Source,
+    Param::Start,
+    Param::End,
 ];
 
 /// Mute groups 1…`GROUPS` (70); 0 is off.
@@ -3399,7 +3399,8 @@ mod tests {
                 semitones: 0
             }]
         ));
-        // the pick walks TONE, ENV, FILTER, SOURCE, PLAY, FX and HIT (226, 235), and comes back to volume
+        // the pick walks TONE, ENV, PLAY, FILTER, FX, HIT and SOURCE (226, 237), and comes back
+        // to volume
         for want in [
             Param::Pan,
             Param::FineTune,
@@ -3407,21 +3408,21 @@ mod tests {
             Param::Decay,
             Param::Release,
             Param::Hold,
-            Param::Filter,
-            Param::Cutoff,
-            Param::Reso,
-            Param::Source,
-            Param::Start,
-            Param::End,
             Param::Loop,
             Param::Xfade,
             Param::Reverse,
+            Param::Filter,
+            Param::Cutoff,
+            Param::Reso,
             Param::Drive,
             Param::Send1,
             Param::Send2,
             Param::Velocity,
             Param::Curve,
             Param::Group,
+            Param::Source,
+            Param::Start,
+            Param::End,
             Param::Volume,
         ] {
             assert!(p.apply(Action::PadParamNext).is_empty());
@@ -3945,15 +3946,15 @@ mod tests {
         };
         p.apply(Action::PageNext);
         p.apply(Action::PageNext);
-        assert_eq!(p.page().0, "FILTER");
-        assert_eq!(p.param, Param::Filter, "the first parameter of the page");
+        assert_eq!(p.page().0, "PLAY");
+        assert_eq!(p.param, Param::Loop, "the first parameter of the page");
     }
 
     #[test]
     fn shift_tab_turns_back() {
         let mut p = Pads::default();
         p.apply(Action::PagePrev);
-        assert_eq!(p.page().0, "HIT");
-        assert_eq!(p.param, Param::Velocity);
+        assert_eq!(p.page().0, "SOURCE");
+        assert_eq!(p.param, Param::Source);
     }
 }

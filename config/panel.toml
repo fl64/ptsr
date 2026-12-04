@@ -23,13 +23,13 @@ name = "pad_edit"
 page = 1
 cells = [
   { cell = 1, label = "tone", action = "edit.page_tone" },
-  { cell = 2, label = "hit", action = "edit.page_sound" },
-  { cell = 3, label = "envelope", action = "edit.page_env" },
+  { cell = 2, label = "envelope", action = "edit.page_env" },
+  { cell = 3, label = "play", action = "edit.page_play" },
   { cell = 4, label = "filter", action = "edit.page_filter" },
   { cell = 5, label = "pad fx", action = "edit.page_fx" },
-  { cell = 6, label = "source", action = "edit.page_source" },
-  { cell = 7, label = "peak -1 dB", action = "chop.normalize" },
-  { cell = 8, label = "play", action = "edit.page_play" },
+  { cell = 6, label = "hit", action = "edit.page_sound" },
+  { cell = 7, label = "source", action = "edit.page_source" },
+  { cell = 8, label = "peak -1 dB", action = "chop.normalize" },
   { cell = 9, label = "pad grid", action = "ui.pads_toggle" },
   { cell = 10, label = "wave / rhythm", action = "pad.strip_toggle" },
   { cell = 11, label = "pin wave", action = "pad.source_pin" },

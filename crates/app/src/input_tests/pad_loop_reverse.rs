@@ -26,21 +26,21 @@ fn tab_moves_to_the_tone_page() {
             (Param::Decay, "ENV"),
             (Param::Release, "ENV"),
             (Param::Hold, "ENV"),
-            (Param::Filter, "FILTER"),
-            (Param::Cutoff, "FILTER"),
-            (Param::Reso, "FILTER"),
-            (Param::Source, "SOURCE"),
-            (Param::Start, "SOURCE"),
-            (Param::End, "SOURCE"),
             (Param::Loop, "PLAY"),
             (Param::Xfade, "PLAY"),
             (Param::Reverse, "PLAY"),
+            (Param::Filter, "FILTER"),
+            (Param::Cutoff, "FILTER"),
+            (Param::Reso, "FILTER"),
             (Param::Drive, "FX"),
             (Param::Send1, "FX"),
             (Param::Send2, "FX"),
             (Param::Velocity, "HIT"),
             (Param::Curve, "HIT"),
             (Param::Group, "HIT"),
+            (Param::Source, "SOURCE"),
+            (Param::Start, "SOURCE"),
+            (Param::End, "SOURCE"),
             (Param::Volume, "TONE"),
         ]
     );
@@ -50,8 +50,8 @@ fn tab_moves_to_the_tone_page() {
     );
 }
 
-/// 56 "SOURCE last" (as 56 has it): K from the reso of FILTER picks the source. K past
-/// SOURCE picks loop on PLAY, then the drive on FX. HIT comes after FX and before TONE.
+/// 56 and 237 "SOURCE last": K past the hold of ENV picks loop on PLAY, K past the reso of
+/// FILTER picks the drive on FX, HIT follows FX, and SOURCE is last before TONE.
 #[test]
 fn source_last() {
     let mut app = test_app();
@@ -63,14 +63,18 @@ fn source_last() {
         app.apply(input::Action::ParamNext);
         (app.pads.param, app.pads.page().0)
     };
-    assert_eq!(walk_past(&mut app, Param::Reso), (Param::Source, "SOURCE"));
-    assert_eq!(walk_past(&mut app, Param::End), (Param::Loop, "PLAY"));
-    assert_eq!(walk_past(&mut app, Param::Reverse), (Param::Drive, "FX"));
+    assert_eq!(walk_past(&mut app, Param::Hold), (Param::Loop, "PLAY"));
+    assert_eq!(
+        walk_past(&mut app, Param::Reverse),
+        (Param::Filter, "FILTER")
+    );
+    assert_eq!(walk_past(&mut app, Param::Reso), (Param::Drive, "FX"));
     assert_eq!(walk_past(&mut app, Param::Send2), (Param::Velocity, "HIT"));
-    assert_eq!(walk_past(&mut app, Param::Group).0, Param::Volume);
+    assert_eq!(walk_past(&mut app, Param::Group), (Param::Source, "SOURCE"));
+    assert_eq!(walk_past(&mut app, Param::End).0, Param::Volume);
     assert_eq!(
         crate::pads::page_names(),
-        ["TONE", "ENV", "FILTER", "SOURCE", "PLAY", "FX", "HIT"]
+        ["TONE", "ENV", "PLAY", "FILTER", "FX", "HIT", "SOURCE"]
     );
 }
 
@@ -291,11 +295,11 @@ fn the_play_cell_opens_the_play_page() {
     assert!(drive.app.pads.play_shape(abs).xfade_ms > xfade);
 }
 
-/// Scenario "The PLAY page follows SOURCE" (235 and 236 editing).
+/// Scenario "The PLAY page follows ENV" (237 editing).
 #[test]
-fn the_play_page_follows_source() {
+fn the_play_page_follows_env() {
     let mut keyboard = reach_drive(panel::View::PadEdit, tone());
-    keyboard.app.pads.param = Param::End;
+    keyboard.app.pads.param = Param::Hold;
     keyboard.tap(KeyCode::Tab, M::NONE);
     assert_eq!(keyboard.app.pads.page().0, "PLAY");
     assert_eq!(keyboard.app.pads.param, Param::Loop);

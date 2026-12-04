@@ -308,12 +308,12 @@ fn every_current_keyboard_action_has_a_controller_route() {
                     .cell(View::Chop, 12)
                     .is_some_and(|cell| cell.action == Action::ChopToPads),
                 Action::ChopNormalize => panel
-                    .cell(View::PadEdit, 7)
+                    .cell(View::PadEdit, 8)
                     .is_some_and(|cell| cell.action == Action::ChopNormalize),
                 // The play cell opens PLAY: knob 1 turns loop, knob 3 reverse (235, 236).
                 Action::PadLoopToggle | Action::PadReverseToggle => panel
-                    .cell(View::PadEdit, 8)
-                    .is_some_and(|cell| cell.action == Action::PadPage(4)),
+                    .cell(View::PadEdit, 3)
+                    .is_some_and(|cell| cell.action == Action::PadPage(2)),
                 Action::ChopEdit => {
                     profile.control_action(screen, false, "e3") == Some("slice.start")
                 }
@@ -3574,7 +3574,7 @@ fn pad_edit_knobs_follow_the_screen_rows() {
     }
     assert_eq!(
         names,
-        ["TONE", "ENV", "FILTER", "SOURCE", "PLAY", "FX", "HIT"]
+        ["TONE", "ENV", "PLAY", "FILTER", "FX", "HIT", "SOURCE"]
     );
 }
 
@@ -3608,7 +3608,7 @@ fn pad_edit_pages_move_with_the_hidden_panel() {
     list_button(&mut drive, true);
     assert_eq!(drive.app.pads.page().0, "ENV");
     list_button(&mut drive, true);
-    assert_eq!(drive.app.pads.page().0, "FILTER");
+    assert_eq!(drive.app.pads.page().0, "PLAY");
     list_button(&mut drive, false);
     assert_eq!(drive.app.pads.page().0, "ENV");
     turn(&mut drive, 36, 65);
@@ -3639,24 +3639,25 @@ fn the_fx_page_cell_opens_fx_in_one_press() {
     for (label, page) in [
         ("tone", "TONE"),
         ("envelope", "ENV"),
+        ("play", "PLAY"),
         ("filter", "FILTER"),
-        ("source", "SOURCE"),
         ("hit", "HIT"),
+        ("source", "SOURCE"),
     ] {
         cell(&mut drive, panel_note(slot_of(panel::View::PadEdit, label)));
         assert_eq!(drive.app.pads.page().0, page);
     }
 }
 
-/// Scenario "LEFT on TONE opens FX" (pad-playback).
+/// Scenario "LEFT on TONE opens the last page" (pad-playback).
 #[test]
-fn left_on_tone_opens_hit() {
+fn left_on_tone_opens_the_last_page() {
     let sound = Arc::new(Sample::mono(vec![0.2; 4_800]));
     let mut drive = reach_drive(panel::View::PadEdit, sound);
     assert!(!drive.app.panel.visible());
     assert_eq!(drive.app.pads.page().0, "TONE");
     list_button(&mut drive, false);
-    assert_eq!(drive.app.pads.page().0, "HIT");
+    assert_eq!(drive.app.pads.page().0, "SOURCE");
     list_button(&mut drive, true);
     assert_eq!(drive.app.pads.page().0, "TONE");
 }
@@ -6226,6 +6227,8 @@ fn keyboard_and_raw_controller_events_change_the_same_sound_shape() {
     k.load_pad(0, sound.clone(), "source");
     let mut m = reach_drive_from(hold_drive(), panel::View::Pads, sound);
     k.tap(KeyCode::Enter, M::NONE);
+    // SOURCE is the last page, HIT the one before it (237)
+    k.tap(KeyCode::BackTab, M::SHIFT);
     k.tap(KeyCode::BackTab, M::SHIFT);
     hold(&mut m, true);
     panel_page(&mut m, 2);
@@ -6254,6 +6257,8 @@ fn keyboard_and_raw_controller_events_change_the_same_sound_shape() {
     let shape = m.app.pads.play_shape(0);
     assert_eq!((shape.velocity_db, shape.exponential), (Some(0), true));
 
+    // HIT, SOURCE, then TONE (237)
+    k.tap(KeyCode::Tab, M::NONE);
     k.tap(KeyCode::Tab, M::NONE);
     hold(&mut m, true);
     panel_page(&mut m, 2);

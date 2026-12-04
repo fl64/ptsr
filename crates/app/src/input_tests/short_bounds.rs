@@ -11,9 +11,8 @@ fn short_pad_drive(source: Source, frames: usize, region: Region) -> Drive {
     match source {
         Source::Keyboard => {
             drive.tap(KeyCode::Enter, M::NONE);
-            for _ in 0..3 {
-                drive.tap(KeyCode::Tab, M::NONE);
-            }
+            // SOURCE is the last page (237)
+            drive.tap(KeyCode::BackTab, M::SHIFT);
             drive.tap(KeyCode::Down, M::NONE);
             drive.tap(KeyCode::Down, M::NONE);
             assert!(drive.app.edit);

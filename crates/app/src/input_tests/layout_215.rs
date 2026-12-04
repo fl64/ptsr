@@ -48,12 +48,12 @@ fn peak_adjustment_follows_the_selected_pad() {
         hold(&mut drive, true);
         panel_page(&mut drive, 2);
         let panel = drive.app.panel_snapshot().unwrap();
-        assert!(panel.states[6].is_none());
+        assert!(panel.states[7].is_none());
         let before = drive.app.pads.sound[0].clone().unwrap();
         if keyboard {
             drive.tap(KeyCode::Char('g'), M::CONTROL);
         } else {
-            cell(&mut drive, panel_note(7));
+            cell(&mut drive, panel_note(8));
         }
         assert!((drive.app.pads.sound_gain_db[0] - 5.0).abs() < 0.05);
         assert_eq!(
@@ -78,8 +78,8 @@ fn empty_pads_cannot_change_the_peak() {
     let mut drive = hold_drive();
     hold(&mut drive, true);
     panel_page(&mut drive, 2);
-    assert!(drive.app.panel_snapshot().unwrap().dim[6]);
-    cell(&mut drive, panel_note(7));
+    assert!(drive.app.panel_snapshot().unwrap().dim[7]);
+    cell(&mut drive, panel_note(8));
     assert_eq!(drive.last_notice().text, "select a loaded slice pad");
     drive.tap(KeyCode::Char('g'), M::CONTROL);
     assert_eq!(drive.last_notice().text, "select a loaded slice pad");
@@ -256,7 +256,7 @@ fn long_labels_and_peak_counts_fit_both_terminal_sizes() {
             super::mode_lines::strip_rows_at(&mut drive, width, height, Instant::now(), panel)
                 .join("\n");
         assert!(rows.contains("-1 dB"), "{width}x{height}: {rows}");
-        assert!(drive.app.panel_snapshot().unwrap().states[6].is_none());
+        assert!(drive.app.panel_snapshot().unwrap().states[7].is_none());
     }
 }
 

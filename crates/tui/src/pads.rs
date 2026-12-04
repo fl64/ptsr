@@ -884,6 +884,9 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                 ],
             ));
         }
+        // the blocks stand in the page order of use after TONE (237)
+        const BLOCK_ORDER: [&str; 6] = ["ENV", "PLAY", "FILTER", "FX", "HIT", "SOURCE"];
+        blocks.sort_by_key(|b| BLOCK_ORDER.iter().position(|name| *name == b.0));
         // the pad rows: TONE stands under the mode
         let mut lines = lines;
         let tone = lines.split_off(5);

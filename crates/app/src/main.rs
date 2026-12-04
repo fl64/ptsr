@@ -10339,8 +10339,8 @@ Enter = "browser.hold"
         };
         let mut app = test_app();
         app.apply(input::Action::PadEdit);
-        // past the end of ENV
-        while app.pads.param != Param::Hold {
+        // past the end of PLAY (237)
+        while app.pads.param != Param::Reverse {
             app.apply(input::Action::ParamNext);
         }
         app.apply(input::Action::ParamNext);
@@ -11118,7 +11118,7 @@ Enter = "browser.hold"
             assert!(app.pads.attack_ms[0] > 0);
             assert_eq!(app.lit_now(), Some(super::Lit::Pad(P::Attack)));
             xs_button(&mut app, B1);
-            assert_eq!(app.pads.page().0, "FILTER");
+            assert_eq!(app.pads.page().0, "PLAY");
             xs_button(&mut app, B4);
             assert_eq!(app.pads.page().0, "ENV");
             for note in [B9, B10] {
@@ -11739,7 +11739,7 @@ Enter = "browser.hold"
             xsession(&mut app, press(b));
             pages.push(app.pads.page().0);
         }
-        assert_eq!(pages, ["ENV", "FILTER", "ENV"]);
+        assert_eq!(pages, ["ENV", "PLAY", "ENV"]);
         // the knobs turn the page shown: k3 is the release
         xsession(&mut app, knob(K3, 0));
         xsession(&mut app, knob(K3, 64));
@@ -11762,16 +11762,16 @@ Enter = "browser.hold"
                 takeover: true,
             })
         };
-        // The third of seven parts selects FILTER without pickup.
-        page(&mut app, 0.35);
+        // The fourth of seven parts selects FILTER without pickup.
+        page(&mut app, 0.47);
         assert_eq!(app.pads.page().0, "FILTER");
         assert_eq!(app.pads.param, P::Filter);
         // a turn inside the same part keeps the pick
         app.apply(input::Action::ParamNext);
-        page(&mut app, 0.37);
+        page(&mut app, 0.49);
         assert_eq!(app.pads.param, P::Cutoff);
         page(&mut app, 1.0);
-        assert_eq!(app.pads.page().0, "HIT");
+        assert_eq!(app.pads.page().0, "SOURCE");
         // a slice has one page: the knob keeps it
         app.apply(input::Action::Back);
         app.screen = input::Screen::Chop;
@@ -13289,7 +13289,7 @@ Enter = "browser.hold"
     }
 
     /// 70 editing "Tab with the edit closed": Tab Tab Shift+Tab with the pad edit closed
-    /// turn the pages: ENV, FILTER, back to ENV; Shift+Tab as Tab with Shift alike.
+    /// turn the pages: ENV, PLAY, back to ENV; Shift+Tab as Tab with Shift alike.
     #[test]
     fn tab_with_the_edit_closed() {
         use super::pads::Param;
@@ -13299,7 +13299,7 @@ Enter = "browser.hold"
         pads_key(&mut app, KeyCode::Tab, M::NONE);
         assert_eq!(app.pads.param, Param::Attack);
         pads_key(&mut app, KeyCode::Tab, M::NONE);
-        assert_eq!(app.pads.param, Param::Filter);
+        assert_eq!(app.pads.param, Param::Loop);
         pads_key(&mut app, KeyCode::BackTab, M::SHIFT);
         assert_eq!(app.pads.param, Param::Attack, "back to ENV");
         pads_key(&mut app, KeyCode::Tab, M::SHIFT);
@@ -17463,9 +17463,8 @@ Enter = "browser.hold"
         for (page, param) in [
             ("TONE", Param::Volume),
             ("ENV", Param::Attack),
-            ("FILTER", Param::Filter),
-            ("SOURCE", Param::Source),
             ("PLAY", Param::Loop),
+            ("FILTER", Param::Filter),
             ("FX", Param::Drive),
         ] {
             assert_eq!(app.pads.page().0, page);
@@ -17513,9 +17512,12 @@ Enter = "browser.hold"
         recorded_workflow_key(&mut app, K::Tab, M::NONE);
         assert_eq!(app.pads.page().0, "HIT");
         recorded_workflow_key(&mut app, K::Tab, M::NONE);
+        assert_eq!(app.pads.page().0, "SOURCE");
+        recorded_workflow_key(&mut app, K::Tab, M::NONE);
         assert_eq!(app.pads.page().0, "TONE");
-        recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
-        recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
+        for _ in 0..3 {
+            recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
+        }
         assert_eq!(app.pads.page().0, "FX");
         recorded_workflow_key(&mut app, K::Esc, M::NONE);
 
@@ -17760,8 +17762,10 @@ Enter = "browser.hold"
         let scope = app.pads.scope_pads();
         let selected = app.pads.selected_abs();
         recorded_workflow_key(&mut app, K::Enter, M::NONE);
-        recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
-        recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
+        // back over SOURCE and HIT to FX (237)
+        for _ in 0..3 {
+            recorded_workflow_key(&mut app, K::BackTab, M::SHIFT);
+        }
         recorded_workflow_key(&mut app, K::Char('k'), M::NONE);
         let pad_param = app.pads.param;
         recorded_workflow_key(&mut app, K::F(1), M::NONE);

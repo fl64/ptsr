@@ -4084,6 +4084,8 @@ mod relative_tests {
         let before = app.pads.attack_ms[0];
         turn(&mut app, StepTarget::Param(Param::Slot(0)), 1, false);
         assert_eq!(app.pads.attack_ms[0], before + 1);
+        // PLAY comes before FILTER (237)
+        app.apply(Action::PageNext);
         app.apply(Action::PageNext);
         assert_eq!(app.slot_param(0), Some(Param::PadFilter));
         let before_filter = app.pads.filter[0];
