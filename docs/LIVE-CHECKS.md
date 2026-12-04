@@ -3417,3 +3417,35 @@ Use preset 3: PAD BANK opens and closes the panel.
   turn knob 1 of bank 2. The recipe changes.
 - [ ] Press Ctrl+Q. While the question shows, turn E8. The master value changes. Press
   Esc.
+
+## 235 and 236: Loop and reverse pads
+
+Folders: `changes/archive/2026-12-04-235-pad-loop` and
+`changes/archive/2026-12-04-236-pad-reverse`
+
+Use a disposable project with a drum loop, a snare and a long pad sound. Use preset 3:
+PAD BANK opens and closes the panel.
+
+- [ ] 235: On PADS, select the drum loop pad and press Alt+O. «↻» shows in the pad cell.
+  Hit the pad. The loop plays without a gap. Hit it again. The loop fades out.
+- [ ] 235: Press H for gate. Hold the pad. The loop plays. Release it. The loop fades out.
+- [ ] 235: Press Enter and Tab to PLAY. Select `xfade` and hold L. The value moves in
+  10 ms steps. A tap moves 1 ms. Listen to the seam at 0, 10 and 100 ms.
+- [ ] 235: On ENV, hold L on `hold`. After 30 s the value says «no end», and `decay` is
+  grey. Hit the pad. The loop plays until the next hit.
+- [ ] 235: Press Alt+O again. The loop is off and `hold` shows 2000 ms. Press Alt+O. The
+  hold is «no end» again.
+- [ ] 235: Press Ctrl+R. Hit the loop pad on beat 1 and again on beat 3. Finish the pass.
+  The pattern plays a two-beat loop on each lap.
+- [ ] 235: On the SMC-PAD, PAD BANK, Edit page, «play». Knob 1 turns loop on, knob 2
+  changes `xfade`. Hit the pad twice. Record a pattern pass from the controller.
+- [ ] 236: Select the snare pad and press Alt+Comma (Alt+Б in the Russian layout). «◂»
+  shows. Hit the pad. The snare plays backward and swells to the hit, without a click.
+- [ ] 236: On ENV, set attack 200 ms. The backward start becomes soft.
+- [ ] 236: Select the drum loop pad. Press Alt+O and Alt+Comma. Hit the pad. A reverse
+  loop plays. Hit it again. It fades out. Press Ctrl+Z. Reverse is off.
+- [ ] 236: On the SMC-PAD, «play», knob 3. The panel says «reverse on».
+- [ ] On Chop, Alt+O still loops the preview, and Alt+Comma does nothing.
+- [ ] Listen to `renders/235-pad-loop-seams.wav`, `renders/235-pad-loop-gate.wav`,
+  `renders/235-pad-loop-no-end.wav`, `renders/235-pad-loop-pattern.wav` and
+  `renders/236-pad-reverse.wav`.
