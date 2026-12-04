@@ -180,6 +180,9 @@ pub const PARAMS: &[(&str, Param)] = &[
     ("pad.velocity", Param::PadShape(2)),
     ("pad.curve", Param::PadShape(3)),
     ("pad.hold", Param::PadShape(4)),
+    ("pad.loop", Param::PadShape(5)),
+    ("pad.xfade", Param::PadShape(6)),
+    ("pad.reverse", Param::PadShape(7)),
 ];
 
 /// The parameter a knob action drives.

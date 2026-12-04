@@ -5,10 +5,14 @@ use crate::{Engine, PadMode, Voice};
 pub const PAN_LIMIT: i8 = 100;
 pub const CENT_LIMIT: i8 = 100;
 pub const HOLD_LIMIT_MS: u16 = 2000;
+/// A loop pad holds longer (235); `HOLD_NO_END` keeps the level until the stop.
+pub const HOLD_LOOP_LIMIT_MS: u16 = 30_000;
+pub const HOLD_NO_END: u16 = u16::MAX;
+pub const XFADE_LIMIT_MS: u16 = 1000;
 pub const VELOCITY_LIMIT_DB: u8 = 60;
 pub const DEFAULT_VELOCITY_DB: u8 = 30;
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Shape {
     pub pan: i8,
     pub cents: i8,
@@ -16,6 +20,29 @@ pub struct Shape {
     pub exponential: bool,
     /// None keeps the original linear amplitude response.
     pub velocity_db: Option<u8>,
+    /// The pad plays its region again and again (235).
+    pub looped: bool,
+    /// Crossfade at the loop seam; zero still uses a 2 ms crossfade.
+    pub xfade_ms: u16,
+    /// The pad reads its region from end to start (236).
+    pub reverse: bool,
+}
+
+pub const DEFAULT_XFADE_MS: u16 = 10;
+
+impl Default for Shape {
+    fn default() -> Self {
+        Self {
+            pan: 0,
+            cents: 0,
+            hold_ms: 0,
+            exponential: false,
+            velocity_db: None,
+            looped: false,
+            xfade_ms: DEFAULT_XFADE_MS,
+            reverse: false,
+        }
+    }
 }
 
 impl Shape {
@@ -23,8 +50,13 @@ impl Shape {
         Self {
             pan: self.pan.clamp(-PAN_LIMIT, PAN_LIMIT),
             cents: self.cents.clamp(-CENT_LIMIT, CENT_LIMIT),
-            hold_ms: self.hold_ms.min(HOLD_LIMIT_MS),
+            hold_ms: match self.hold_ms {
+                HOLD_NO_END if self.looped => HOLD_NO_END,
+                hold if self.looped => hold.min(HOLD_LOOP_LIMIT_MS),
+                hold => hold.min(HOLD_LIMIT_MS),
+            },
             velocity_db: self.velocity_db.map(|db| db.min(VELOCITY_LIMIT_DB)),
+            xfade_ms: self.xfade_ms.min(XFADE_LIMIT_MS),
             ..self
         }
     }
@@ -90,9 +122,14 @@ pub(super) struct TimedEnvelope {
 
 impl TimedEnvelope {
     fn new(shape: Shape, attack: f32, decay: f32, sample_rate: f32) -> Option<Self> {
-        (shape.exponential || shape.hold_ms > 0).then(|| Self {
+        // A loop pad counts its envelope from the hit, never from the region end (235).
+        (shape.exponential || shape.hold_ms > 0 || shape.looped).then(|| Self {
             attack: attack.round() as u32,
-            hold: (f32::from(shape.hold_ms) * sample_rate / 1000.0).round() as u32,
+            hold: if shape.hold_ms == HOLD_NO_END {
+                u32::MAX
+            } else {
+                (f32::from(shape.hold_ms) * sample_rate / 1000.0).round() as u32
+            },
             decay: decay.round() as u32,
             tail: tail_frames(sample_rate),
             exponential: shape.exponential,
@@ -102,17 +139,18 @@ impl TimedEnvelope {
     pub(super) fn finished(self, age: u32) -> bool {
         self.decay != 0
             && age
-                >= self.attack
-                    + self.hold
-                    + self.decay
-                    + if self.exponential { self.tail } else { 0 }
+                >= self
+                    .attack
+                    .saturating_add(self.hold)
+                    .saturating_add(self.decay)
+                    .saturating_add(if self.exponential { self.tail } else { 0 })
     }
 
     pub(super) fn gain(self, age: u32) -> f32 {
         if age < self.attack {
             return age as f32 / self.attack as f32;
         }
-        let elapsed = age.saturating_sub(self.attack + self.hold);
+        let elapsed = age.saturating_sub(self.attack.saturating_add(self.hold));
         if elapsed == 0 || self.decay == 0 {
             return 1.0;
         }
@@ -186,6 +224,12 @@ impl Engine {
         let retune = state.shape.cents != shape.cents;
         state.pan = Pan::new(shape.pan);
         state.shape = shape;
+        // A loop turned off lets the sounding voices play to their region end.
+        if !shape.looped {
+            for voice in self.voices.iter_mut().filter(|v| v.pad == Some(pad)) {
+                voice.looped = false;
+            }
+        }
         if retune {
             self.retune_pad(pad);
         }

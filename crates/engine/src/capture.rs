@@ -684,6 +684,8 @@ pub(crate) struct Recorder {
     recovery: Option<Arc<Recovery>>,
     pending: [Option<Event>; crate::PADS],
     ordinary: [bool; crate::PADS],
+    /// An open one-shot loop note ends at the end of its lap when the pass ends (235).
+    lap_notes: [bool; crate::PADS],
     targets: [Option<HeldErase>; crate::PADS],
     gate_slots: Slots,
     erase_slots: Slots,
@@ -706,6 +708,7 @@ impl Default for Recorder {
             recovery: None,
             pending: [None; crate::PADS],
             ordinary: [false; crate::PADS],
+            lap_notes: [false; crate::PADS],
             targets: [None; crate::PADS],
             gate_slots: Slots::new(),
             erase_slots: Slots::new(),
@@ -739,6 +742,7 @@ impl Recorder {
 
     pub fn reset(&mut self, epoch: u64) {
         self.pending.fill(None);
+        self.lap_notes.fill(false);
         self.ordinary.fill(false);
         self.targets.fill(None);
         self.gate_slots.reset();
@@ -867,7 +871,14 @@ impl Recorder {
         } else if self.state.phase == Phase::Recording {
             for pad in 0..crate::PADS {
                 self.close_target(pad, ticks);
-                self.close(pad, ticks);
+                let end = match self.pending[pad] {
+                    Some(onset) if self.lap_notes[pad] && self.state.loop_ticks > 0 => {
+                        let lap = f64::from(self.state.loop_ticks);
+                        ticks.min(((onset.ticks + 1e-9) / lap).floor() * lap + lap)
+                    }
+                    _ => ticks,
+                };
+                self.close(pad, end);
             }
             self.state.erasing = false;
             self.state.phase = Phase::Finishing;
@@ -902,6 +913,7 @@ impl Recorder {
         }
         // The UI already completed the accepted prefix. Discard the rest of the take.
         self.pending.fill(None);
+        self.lap_notes.fill(false);
         self.targets.fill(None);
         self.windows.reset();
         self.unconfirmed = 0;
@@ -980,6 +992,21 @@ impl Recorder {
             if let Some(event) = self.event(ticks, Kind::Release { pad }) {
                 self.push(event);
             }
+        }
+    }
+
+    /// The key of a one-shot loop pad comes up: the loop note stays open until its stop.
+    pub fn release_key(&mut self, pad: usize, ticks: f64) {
+        if pad < crate::PADS {
+            self.ordinary[pad] = false;
+            self.close_target(pad, ticks);
+        }
+    }
+
+    /// The note just started on a one-shot loop pad: a pass end closes it at its lap end.
+    pub fn end_at_lap(&mut self, pad: usize) {
+        if pad < crate::PADS && self.pending[pad].is_some() {
+            self.lap_notes[pad] = true;
         }
     }
 
@@ -1277,6 +1304,7 @@ impl Recorder {
     }
 
     fn close(&mut self, pad: usize, ticks: f64) {
+        self.lap_notes[pad] = false;
         let Some(onset) = self.pending[pad].take() else {
             return;
         };

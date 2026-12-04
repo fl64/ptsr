@@ -531,7 +531,8 @@ impl App {
                 }
             }
             Action::PadRename => {}
-            Action::PadPitchGateToggle if self.screen != Screen::Pads => {}
+            Action::PadPitchGateToggle | Action::PadLoopToggle | Action::PadReverseToggle
+                if self.screen != Screen::Pads => {}
             Action::ProjectPick => {
                 if !self.refuse_pattern_project_change() {
                     self.project_picker = Some(ProjectPicker::new(&self.paths.projects));
@@ -1438,7 +1439,15 @@ impl App {
                     self.send(cmd);
                 }
                 let value = matches!(pad_action, Action::PadParam(_) | Action::EditValue { .. });
-                if value || matches!(pad_action, Action::PadModeNext | Action::PadPitchGateToggle) {
+                if value
+                    || matches!(
+                        pad_action,
+                        Action::PadModeNext
+                            | Action::PadPitchGateToggle
+                            | Action::PadLoopToggle
+                            | Action::PadReverseToggle
+                    )
+                {
                     self.dirty();
                 }
                 if value {
@@ -1495,6 +1504,8 @@ impl App {
             | Action::PadParam(_)
             | Action::PadParamNext
             | Action::PadPitchGateToggle
+            | Action::PadLoopToggle
+            | Action::PadReverseToggle
             | Action::PadRename
             | Action::PadTake
             | Action::PageNext

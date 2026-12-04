@@ -169,6 +169,11 @@ const PADS: [Recipe; 6] = [
                 "knobs 7 5 3 6",
             ),
             step("Pitch Gate on / off", &[A::PadPitchGateToggle], ""),
+            step(
+                "loop / reverse on / off",
+                &[A::PadLoopToggle, A::PadReverseToggle],
+                "PLAY knobs 1 / 3",
+            ),
         ],
         more: &PITCH_GATE_MORE,
     },

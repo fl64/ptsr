@@ -2503,7 +2503,7 @@ fn record_controls_erase(drive: &mut Drive, source: Source) -> Frame {
     drive.registry_command(source, KeyCode::Char('e'), M::ALT, 107)
 }
 
-fn record_controls_idle(drive: &mut Drive) {
+pub(super) fn record_controls_idle(drive: &mut Drive) {
     for _ in 0..16 {
         drive.app.flush_audio();
         app_capture_frames(drive, 0);
@@ -4904,7 +4904,7 @@ fn app_erasure_sparse_reused_interval_slots_do_not_finish_or_confirm_twice() {
     assert!(drive.app.pads.pattern.as_ref().unwrap().hits.is_empty());
 }
 
-fn app_capture_drive(hits: Vec<[u32; 4]>) -> Drive {
+pub(super) fn app_capture_drive(hits: Vec<[u32; 4]>) -> Drive {
     let mut drive = Drive::offline();
     drive.app.apply_session(session::Session {
         pattern: Some("A1".into()),
@@ -4986,7 +4986,7 @@ pub(super) fn app_capture_finish(drive: &mut Drive, pass: u64) {
     );
 }
 
-fn app_capture_sound(drive: &mut Drive, pad: usize, sound: Arc<Sample>, gate: bool) {
+pub(super) fn app_capture_sound(drive: &mut Drive, pad: usize, sound: Arc<Sample>, gate: bool) {
     drive.load_pad(pad, sound.clone(), "capture");
     drive.app.pads.gate[pad] = gate;
     drive.app.pads.pitch[pad] = 0;

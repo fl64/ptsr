@@ -30,9 +30,13 @@ impl App {
             }
             (_, Action::Undo) => (!self.undo_waits()).then(|| Grey::Why("nothing to undo".into())),
             (_, Action::Redo) => self.redo_refusal().map(|text| Grey::Why(text.into())),
-            (View::Pads | View::PadEdit, Action::PadModeNext | Action::PadPitchGateToggle)
-                if self.pads.marked.is_empty() && self.pads.file[abs].is_none() =>
-            {
+            (
+                View::Pads | View::PadEdit,
+                Action::PadModeNext
+                | Action::PadPitchGateToggle
+                | Action::PadLoopToggle
+                | Action::PadReverseToggle,
+            ) if self.pads.marked.is_empty() && self.pads.file[abs].is_none() => {
                 why("the pad is empty")
             }
             (View::Pads | View::PadEdit, Action::PadCopy) => (self.pads.sound[abs].is_none()

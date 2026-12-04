@@ -170,6 +170,12 @@ impl App {
                 abs: self.pads.selected_abs(),
                 scope: self.pads.scope_pads(),
             },
+            Action::PadLoopToggle if self.screen == Screen::Pads => {
+                self.pad_value_target(pads::Param::Loop)
+            }
+            Action::PadReverseToggle if self.screen == Screen::Pads => {
+                self.pad_value_target(pads::Param::Reverse)
+            }
             Action::ChopSnapToggle if self.screen == Screen::Chop => chop(C::Snap),
             Action::ChopPlayMode if self.screen == Screen::Chop => chop(C::Play),
             Action::PadParam(_) | Action::EditValue { .. } if self.screen == Screen::Fx => {

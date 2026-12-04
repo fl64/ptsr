@@ -972,6 +972,7 @@ mod tests {
             "pad fx",
             "source",
             "peak -1 dB",
+            "play",
             "pad grid",
             "wave / rhythm",
             "pin wave",

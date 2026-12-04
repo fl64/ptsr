@@ -56,6 +56,8 @@ impl App {
                             action,
                             Action::PadModeNext
                                 | Action::PadPitchGateToggle
+                                | Action::PadLoopToggle
+                                | Action::PadReverseToggle
                                 | Action::PadClear
                                 | Action::PadPage(_)
                                 | Action::ChopNormalize

@@ -2354,7 +2354,9 @@ pub(super) fn pad_changes(p: &pads::Pads, abs: usize) -> Vec<tui::PadParam> {
     );
     add(p.group[abs] != 0, W::Group);
     add(p.attack_ms[abs] != 0, W::Attack);
-    add(p.decay_ms[abs] != 0, W::Decay);
+    // a loop held with no end never reaches its decay: the panel shows it dim (235)
+    let endless = shape.looped && shape.hold_ms == engine::pad_shape::HOLD_NO_END;
+    add(p.decay_ms[abs] != 0 && !endless, W::Decay);
     add(p.release_ms[abs] != 0, W::Release);
     // a filter that is off counts for nothing, whatever its cutoff and reso (55)
     let on = p.filter[abs] != engine::filter::FilterKind::Off;
@@ -2368,6 +2370,9 @@ pub(super) fn pad_changes(p: &pads::Pads, abs: usize) -> Vec<tui::PadParam> {
     add(p.drive[abs] != 0, W::Drive);
     add(p.sends[abs][0] != 0, W::Send1);
     add(p.sends[abs][1] != 0, W::Send2);
+    add(shape.looped, W::Loop);
+    add(shape.xfade_ms != crate::session::DEFAULT_XFADE_MS, W::Xfade);
+    add(shape.reverse, W::Reverse);
     out
 }
 
@@ -2442,7 +2447,10 @@ pub(super) fn pads_view(
                 gate: p.gate[abs],
                 volume_db: p.volume_db[abs] as f32,
                 pitch: p.pitch[abs],
-                shape: pad_shape_view(p, abs),
+                shape: tui::PadShapeView {
+                    xfade_ms: p.xfade_heard_ms(abs, rate),
+                    ..pad_shape_view(p, abs)
+                },
                 attack_ms: p.attack_ms[abs],
                 decay_ms: p.decay_ms[abs],
                 release_ms: p.release_ms[abs],
@@ -2582,6 +2590,9 @@ pub(super) fn tui_param(p: pads::Param) -> tui::PadParam {
         pads::Param::Velocity => tui::PadParam::Velocity,
         pads::Param::Curve => tui::PadParam::Curve,
         pads::Param::Hold => tui::PadParam::Hold,
+        pads::Param::Loop => tui::PadParam::Loop,
+        pads::Param::Xfade => tui::PadParam::Xfade,
+        pads::Param::Reverse => tui::PadParam::Reverse,
     }
 }
 
@@ -2593,5 +2604,8 @@ pub(super) fn pad_shape_view(pads: &pads::Pads, abs: usize) -> tui::PadShapeView
         hold_ms: shape.hold_ms,
         exponential: shape.exponential,
         velocity_db: shape.velocity_db,
+        looped: shape.looped,
+        reverse: shape.reverse,
+        xfade_ms: shape.xfade_ms,
     }
 }

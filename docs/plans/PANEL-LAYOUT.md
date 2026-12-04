@@ -23,7 +23,7 @@ Read each row from left to right in the order printed on the controller. A dash 
 | --- | --- | --- | --- |
 | Screens | pads · chop · pattern · fx | files · project · save · — | settings · help · — · exit |
 | Pads: Pad | chop pad · — · rec mic · rec output | play mode · pitch gate · copy pad · swap pads | mark pads · mark all 16 · roll · clear pad |
-| Pads: Edit | tone · hit · envelope · filter | pad fx · source · peak −1 dB · — | pad grid · wave / rhythm · pin wave · — |
+| Pads: Edit | tone · hit · envelope · filter | pad fx · source · peak −1 dB · play | pad grid · wave / rhythm · pin wave · — |
 | Chop | auto cut · trim silence · hear as pad · clear cuts | cursor step · next slice · play range · loop | cut here · join left · join right · to pads |
 | Pattern | metro · tap tempo · — · — | pads are · next hit · empty rows · — | place hits · `erase hits` · roll · clear pattern |
 | Files | folder up · open folder · star folder · — | listen · — · — · — | load to pad · take file · chop file · — |

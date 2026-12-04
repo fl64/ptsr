@@ -346,6 +346,8 @@ impl crate::Engine {
                 continue;
             }
             let p = &self.pads[hit.pad()];
+            // A loop pad plays a note with a length in both modes (235).
+            let looped = p.shape.looped;
             if (p.mode == crate::PadMode::Gate && hit.gate_ticks() == 0)
                 || p.sound
                     .as_ref()
@@ -357,7 +359,16 @@ impl crate::Engine {
                 self.sequencer.dropped = self.sequencer.dropped.saturating_add(1);
                 continue;
             }
-            let gate = (p.mode == crate::PadMode::Gate).then_some(p.release_frames);
+            let gate = (p.mode == crate::PadMode::Gate || looped).then_some(p.release_frames);
+            // An open one-shot loop note plays to the end of the pattern.
+            let gate_ticks = match hit.gate_ticks() {
+                0 if looped => self
+                    .sequencer
+                    .pattern
+                    .as_ref()
+                    .map_or(0, |p| p.loop_ticks().saturating_sub(hit.tick())),
+                ticks => ticks,
+            };
             let pg = p.pitch_gate && p.linked_slice && p.rate > 1.0;
             let spacing = self
                 .sequencer
@@ -373,7 +384,7 @@ impl crate::Engine {
                 let cut_tick = pg.then(|| {
                     (tick / f64::from(spacing)).floor() * f64::from(spacing) + f64::from(spacing)
                 });
-                let gate_tick = gate.map(|_| tick + f64::from(hit.gate_ticks()));
+                let gate_tick = gate.map(|_| tick + f64::from(gate_ticks));
                 // At a shared deadline the short cut has priority over ordinary release.
                 if let Some(release) = gate_tick.filter(|g| cut_tick != Some(*g)) {
                     self.add_release(Release {

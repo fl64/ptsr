@@ -399,19 +399,33 @@ pub(super) fn pad_cell(
     // gate as a glyph, the volume, the mute group (77): `⇥ +1 mute 2`; no separator, so
     // `⇥ -24 mute 8` fits the 13 cells of the narrowest pad. One-shot is the default and
     // has no mark (98b): an arrow on every pad read as a position
+    // Loop `↻` and reverse `◂` follow the mode glyph without a space (235, 236).
     let mut parts: Vec<String> = Vec::new();
-    if pad.gate {
-        parts.push("⇥".into());
+    let marks: String = [
+        (pad.gate, '⇥'),
+        (pad.shape.looped, '↻'),
+        (pad.shape.reverse, '◂'),
+    ]
+    .iter()
+    .filter_map(|&(on, mark)| on.then_some(mark))
+    .collect();
+    if !marks.is_empty() {
+        parts.push(marks);
     }
     if pad.volume_db != 0.0 {
         parts.push(format!("{:+.0}", pad.volume_db));
     }
+    let group = parts.len();
     if pad.group > 0 {
         parts.push(format!("mute {}", pad.group));
     }
     // `✱`: the pad has more settings, the panel names them (77); the frame stays clean
     if !pad.glyphs.is_empty() {
         parts.push(pad.glyphs.clone());
+    }
+    let room = area.width.saturating_sub(3) as usize;
+    if pad.group > 0 && Span::raw(parts.join(" ")).width() + 1 > room {
+        parts[group] = format!("m{}", pad.group);
     }
     let second = parts.join(" ");
     let second = match (pad.missing, pad.loading, &pad.note) {

@@ -24,6 +24,7 @@ enum Mode {
     Source,
     Sends,
     HitEdit,
+    PlayEdit,
     Bounds,
     Fx2,
     Mark,
@@ -184,6 +185,7 @@ impl Mode {
         Self::Source,
         Self::Sends,
         Self::HitEdit,
+        Self::PlayEdit,
         Self::Bounds,
         Self::Fx2,
         Self::Mark,
@@ -375,6 +377,7 @@ impl Mode {
             Self::Source => "edit-source",
             Self::Sends => "edit-fx",
             Self::HitEdit => "edit-hit",
+            Self::PlayEdit => "edit-play",
             Self::Bounds => "edit-bounds",
             Self::Fx2 => "fx-2",
             Self::Mark => "mark",
@@ -577,6 +580,7 @@ impl Mode {
             | Self::Source
             | Self::Sends
             | Self::HitEdit
+            | Self::PlayEdit
             | Self::PitchGateOff
             | Self::PitchGateA1
             | Self::PitchGateSource
@@ -1089,7 +1093,23 @@ fn fixture(case: Case, now: Instant) -> App {
                 hold_ms: 80,
                 exponential: true,
                 velocity_db: Some(30),
+                ..Default::default()
             };
+        }
+        Mode::PlayEdit => {
+            // a gate reverse loop pad with an endless hold, and a loop pad beside it (235, 236)
+            app.edit = true;
+            app.pads.param = pads::Param::Loop;
+            let abs = app.pads.selected_abs();
+            app.pads.gate[abs] = true;
+            app.pads.shape[abs] = session::PadShape {
+                hold_ms: engine::pad_shape::HOLD_NO_END,
+                looped: true,
+                xfade_ms: 40,
+                reverse: true,
+                ..Default::default()
+            };
+            app.pads.shape[abs + 1].looped = true;
         }
         Mode::Bounds => app.edit = true,
         Mode::Fx2 => app.fx_slot = 1,
@@ -5334,6 +5354,7 @@ L="none"
                         hold_ms: 2000,
                         exponential: true,
                         velocity_db: Some(30),
+                        ..Default::default()
                     };
                     let rows = drawn_rows(case, app, at);
                     let fine = if smc {

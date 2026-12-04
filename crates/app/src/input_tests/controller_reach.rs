@@ -89,6 +89,9 @@ pub(crate) mod smc_frames;
 #[path = "knob_roles.rs"]
 mod knob_roles;
 
+#[path = "pad_loop_reverse.rs"]
+mod pad_loop_reverse;
+
 const SMC: &str = "SINCO SMC-PAD-Master 28:1";
 
 /// A verified SMC-PAD with the PAD BANK shortcut off: second-bank hits reach the panel.
@@ -307,6 +310,10 @@ fn every_current_keyboard_action_has_a_controller_route() {
                 Action::ChopNormalize => panel
                     .cell(View::PadEdit, 7)
                     .is_some_and(|cell| cell.action == Action::ChopNormalize),
+                // The play cell opens PLAY: knob 1 turns loop, knob 3 reverse (235, 236).
+                Action::PadLoopToggle | Action::PadReverseToggle => panel
+                    .cell(View::PadEdit, 8)
+                    .is_some_and(|cell| cell.action == Action::PadPage(4)),
                 Action::ChopEdit => {
                     profile.control_action(screen, false, "e3") == Some("slice.start")
                 }
@@ -3520,7 +3527,7 @@ fn pad_edit_knobs_follow_the_screen_rows() {
     drive.app.pads.param = pads::Param::Volume;
     let abs = drive.app.pads.selected_abs();
     let mut names = Vec::new();
-    for _ in 0..6 {
+    for _ in 0..7 {
         let (name, params) = drive.app.pads.page();
         names.push(name);
         for (index, cc) in [36, 34, 32, 35].into_iter().take(params.len()).enumerate() {
@@ -3565,7 +3572,10 @@ fn pad_edit_knobs_follow_the_screen_rows() {
         assert!(drive.app.pads.snapshot(abs) == pad, "{name}");
         list_button(&mut drive, true);
     }
-    assert_eq!(names, ["TONE", "ENV", "FILTER", "SOURCE", "FX", "HIT"]);
+    assert_eq!(
+        names,
+        ["TONE", "ENV", "FILTER", "SOURCE", "PLAY", "FX", "HIT"]
+    );
 }
 
 #[test]
@@ -6369,6 +6379,7 @@ fn copy_and_undo_preserve_the_pad_sound_shape() {
         hold_ms: 170,
         exponential: true,
         velocity_db: Some(22),
+        ..Default::default()
     };
     let original = drive.app.pads.play_shape(0);
     drive.tap(KeyCode::Char('c'), M::CONTROL);

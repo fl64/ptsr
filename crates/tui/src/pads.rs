@@ -14,6 +14,11 @@ pub struct PadShapeView {
     pub hold_ms: u16,
     pub exponential: bool,
     pub velocity_db: Option<u8>,
+    /// Loop (235) and reverse (236): `↻` and `◂` on the pad, words in the panel.
+    pub looped: bool,
+    pub reverse: bool,
+    /// The loop crossfade that plays, in ms.
+    pub xfade_ms: u16,
 }
 
 pub struct PadView {
@@ -99,6 +104,9 @@ pub enum PadParam {
     Velocity,
     Curve,
     Hold,
+    Loop,
+    Xfade,
+    Reverse,
 }
 
 /// The current command labels for the SMC-PAD second bank.
@@ -482,9 +490,13 @@ fn page_of(param: PadParam) -> &'static str {
         PadParam::Filter | PadParam::Cutoff | PadParam::Reso => "FILTER",
         PadParam::Velocity | PadParam::Curve | PadParam::Group => "HIT",
         PadParam::Source | PadParam::Start | PadParam::End => "SOURCE",
+        PadParam::Loop | PadParam::Xfade | PadParam::Reverse => "PLAY",
         _ => "FX",
     }
 }
+
+/// The PLAY rows: how the pad reads its region (235, 236).
+const PLAY_PARAMS: [PadParam; 3] = [PadParam::Loop, PadParam::Xfade, PadParam::Reverse];
 
 /// The TONE rows: how the pad sounds (226).
 const TONE_PARAMS: [PadParam; 4] = [
@@ -639,28 +651,40 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                     clip_name(&detail, width)
                 }
             }),
-            Line::from(vec![
-                if panel.width < 28 {
+            {
+                let label = if panel.width < 28 {
                     "  mode   "
                 } else {
                     "  mode    "
-                }
-                .fg(DIM),
-                mode(sel.gate).into(),
-                " ".fg(DIM),
-                Span::styled(
-                    if sel.pitch == 0 {
-                        ""
-                    } else {
-                        sel.pitch_gate.label()
-                    },
-                    Style::new().fg(if sel.pitch_gate == PitchGate::A1 {
-                        TEXT
-                    } else {
-                        DIM
-                    }),
-                ),
-            ]),
+                };
+                // the frame and the label; the Pitch Gate word goes when it does not fit,
+                // the next row names its state
+                let room = (panel.width as usize).saturating_sub(2 + label.len());
+                let words = mode_words(sel, room);
+                let gate_word = if sel.pitch == 0 {
+                    ""
+                } else {
+                    sel.pitch_gate.label()
+                };
+                let gate_word = if words.len() + 1 + gate_word.len() <= room {
+                    gate_word
+                } else {
+                    ""
+                };
+                Line::from(vec![
+                    label.fg(DIM),
+                    words.into(),
+                    " ".fg(DIM),
+                    Span::styled(
+                        gate_word,
+                        Style::new().fg(if sel.pitch_gate == PitchGate::A1 {
+                            TEXT
+                        } else {
+                            DIM
+                        }),
+                    ),
+                ])
+            },
             Line::from(format!(
                 "  {}",
                 if panel.width < 30 && sel.pitch_gate == PitchGate::NeedsSlice {
@@ -711,6 +735,7 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                 "HIT" => &[PadParam::Velocity, PadParam::Curve, PadParam::Group],
                 "FILTER" => &[PadParam::Filter, PadParam::Cutoff, PadParam::Reso],
                 "FX" => &[PadParam::Drive, PadParam::Send1, PadParam::Send2],
+                "PLAY" => &PLAY_PARAMS,
                 _ => &[PadParam::Source, PadParam::Start, PadParam::End],
             };
             let mut name = if params.iter().any(|w| sel.changed.contains(w)) {
@@ -755,12 +780,7 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                         format!("{} ms", sel.decay_ms),
                     ),
                     release_line(p, sel),
-                    param_line(
-                        p,
-                        PadParam::Hold,
-                        "hold    ",
-                        format!("{} ms", sel.shape.hold_ms),
-                    ),
+                    param_line(p, PadParam::Hold, "hold    ", hold_text(sel.shape.hold_ms)),
                 ],
             ),
             (
@@ -792,6 +812,22 @@ fn draw_side(frame: &mut Frame, info: Rect, p: &Pads) {
                 ],
             ),
         ];
+        if p.pages.contains(&"PLAY") || PLAY_PARAMS.contains(&p.param) {
+            blocks.push((
+                "PLAY",
+                PLAY_PARAMS.to_vec(),
+                vec![
+                    param_line(p, PadParam::Loop, "loop    ", on_off(sel.shape.looped)),
+                    param_line(
+                        p,
+                        PadParam::Xfade,
+                        "xfade   ",
+                        format!("{} ms", sel.shape.xfade_ms),
+                    ),
+                    param_line(p, PadParam::Reverse, "reverse ", on_off(sel.shape.reverse)),
+                ],
+            ));
+        }
         if p.edit != Some("ENV") && p.param != PadParam::Hold && sel.shape.hold_ms == 0 {
             let (_, params, rows) = &mut blocks[0];
             params.pop();
@@ -981,6 +1017,9 @@ fn short_label(label: &str) -> Option<&'static str> {
         "decay   " => "dec  ",
         "release " => "rel  ",
         "hold    " => "hold ",
+        "loop    " => "loop ",
+        "xfade   " => "xfd  ",
+        "reverse " => "rev  ",
         "pan     " => "pan  ",
         "fine    " => "fine ",
         "velocity  " => "vel  ",
@@ -1275,6 +1314,32 @@ fn envelope_cell(
 
 fn mode(gate: bool) -> &'static str {
     if gate { "gate" } else { "one-shot" }
+}
+
+/// `gate loop reverse`; when that does not fit, `rev` (236).
+fn mode_words(pad: &PadView, room: usize) -> String {
+    let mut words = mode(pad.gate).to_string();
+    if pad.shape.looped {
+        words.push_str(" loop");
+    }
+    if pad.shape.reverse {
+        let full = words.len() + " reverse".len() <= room;
+        words.push_str(if full { " reverse" } else { " rev" });
+    }
+    words
+}
+
+fn on_off(on: bool) -> String {
+    if on { "on" } else { "off" }.into()
+}
+
+/// The hold of a loop pad can be endless (235); `u16::MAX` is the engine's `HOLD_NO_END`.
+fn hold_text(hold_ms: u16) -> String {
+    if hold_ms == u16::MAX {
+        "no end".into()
+    } else {
+        format!("{hold_ms} ms")
+    }
 }
 
 #[cfg(test)]

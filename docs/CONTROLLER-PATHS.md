@@ -167,6 +167,17 @@ Start with a swap source in hand and a target that loads. Hit the target once. T
 
 Both controls stay on Edit. Each takes one hit with that page visible.
 
+## Loop and reverse pads
+
+| Action | Keyboard | Visible panel / reveal |
+| --- | --- | --- |
+| Turn loop on or off for the scope | Alt+O (1) | Pads Edit P12 Play (`1/3`), then turn knob 1 (0) |
+| Turn reverse on or off for the scope | Alt+Comma (1) | Pads Edit P12 Play (`1/3`), then turn knob 3 (0) |
+| Change the loop crossfade | Enter, Tab to PLAY, K, J/L (4 + presses) | Pads Edit P12 Play (`1/3`), then turn knob 2 (0) |
+| Stop a one-shot loop | Hit the pad again (1) | Hit the pad again (1) |
+
+The PLAY page stays on the knobs after the panel closes. Knob 1, 2 and 3 are the shown rows.
+
 ## First A1 recording
 
 An A1 recording can run during Roll. Each roll hit becomes an ordinary A1 hit.

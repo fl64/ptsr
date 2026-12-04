@@ -92,6 +92,8 @@ pub(super) fn describe(a: Action) -> String {
         Action::PadSelect(d) => format!("select pad {}", format!("{d:?}").to_lowercase()),
         Action::PadModeNext => "pad mode: one-shot / gate".into(),
         Action::PadPitchGateToggle => "Pitch Gate: on / off for sequenced pitched slices".into(),
+        Action::PadLoopToggle => "loop: the pad plays its region again and again".into(),
+        Action::PadReverseToggle => "reverse: the pad plays its region backward".into(),
         Action::PadEdit => "pads: edit the selected pad; Esc closes".into(),
         Action::PadEditOnly => "pads: open edit only; do not place or confirm".into(),
         Action::PadParamNext => "pads: the next parameter".into(),
@@ -332,6 +334,8 @@ pub(super) fn key_rows(
                 "its group: a hit stops the other pads of the group",
             ),
             ("⇥", "gate: plays until the release stops it"),
+            ("↻", "loop: plays its region again until a stop"),
+            ("◂", "reverse: plays its region backward"),
             ("no mark", "one-shot: pressed, it goes on to the end"),
             (
                 "●",
