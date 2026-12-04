@@ -529,21 +529,21 @@ Other pages SHALL show the wave with its envelope as before.
 
 ### Requirement: The pad panel in blocks
 
-The system SHALL group the parameter rows in this order: TONE, ENV, FILTER, SOURCE, FX, HIT.
+The system SHALL group the parameter rows in this order: TONE, ENV, PLAY, FILTER, FX, HIT, SOURCE.
 Each block SHALL show its page name. Only the block of the knob page SHALL show its rows, with the pad edit open or closed. Its name SHALL be bright. The other blocks SHALL show only their `▸` title lines. `Tab` turns the pages in this order, `I` `K` walk
 the parameters in this order, and the frame title names the pages in this order.
 
 #### Scenario: Blocks
 - **WHEN** the pad edit is open
-- **THEN** the panel shows the lines TONE, ENV, FILTER, SOURCE, FX, HIT in this order
+- **THEN** the panel shows the lines TONE, ENV, PLAY, FILTER, FX, HIT, SOURCE in this order
 - **AND** only the block of the knob page shows its rows, and its name is bright
 
 #### Scenario: SOURCE last
 - **WHEN** the edit is on the reso of the FILTER page and the owner presses `K`
-- **THEN** the program selects Source on SOURCE.
-- **AND** `K` moves from the last row of SOURCE to Drive on FX.
-- **AND** `K` moves from the last row of FX to Velocity on HIT.
-- **AND** `K` moves from the last row of HIT to Volume on TONE.
+- **THEN** the program selects Drive on FX
+- **AND** `K` moves from the last row of FX to Velocity on HIT
+- **AND** `K` moves from the last row of HIT to Source on SOURCE
+- **AND** `K` moves from the last row of SOURCE to Volume on TONE
 
 ### Requirement: Pad drive
 The system SHALL give every pad a drive from 0 to 100 %: turning it up adds grit and keeps
@@ -752,7 +752,7 @@ Top pad, scope, file and mode rows SHALL always stay visible.
 #### Scenario: A shorter window folds the blocks
 - **WHEN** the window is 100×40, the edit of a pad with effects is open on TONE
 - **THEN** the TONE rows and the scope row are seen
-- **AND** ENV, FILTER, SOURCE, FX and HIT show only their titles with `▸`
+- **AND** ENV, PLAY, FILTER, FX, HIT and SOURCE show only their titles with `▸`
 - **AND** on SOURCE the SOURCE rows are seen and TONE folds
 
 ### Requirement: Folded pad panel scrolls when necessary
@@ -889,7 +889,6 @@ F1 SHALL name `⇥`, `↻` and `◂` and state that one-shot has no mark.
 - **WHEN** pad R is a gate reverse loop at -24 dB in mute group 8 with a filter
 - **THEN** at 120x40 its mode line says `⇥↻◂ -24 mute 8 ✱` and the panel says `mode    gate loop reverse`
 - **AND** at 80x26 its mode line starts with `⇥↻◂ -24 m8` and the panel says `gate loop rev`
-
 
 ### Requirement: The panel names the pad mode
 
@@ -1189,24 +1188,6 @@ Other pads SHALL flash and show marks as before.
 - **WHEN** marking is on and the selected pad is marked
 - **THEN** the selected pad has a cyan frame and a dark yellow inside, and another marked pad has a yellow frame
 
-### Requirement: Pad edit page cells
-
-The Edit page SHALL have six page cells: `tone`, `hit`, `envelope` and `filter` on device pads 13 to 16, `pad fx` on pad 9 and `source` on pad 10. A press SHALL select that page for the knobs and SHALL NOT open or close pad edit. The selected cell SHALL be bright white. The line under the bank row SHALL name the page. In an open pad edit, LEFT and RIGHT with the panel closed SHALL go around the pages as Tab and Shift+Tab do.
-
-#### Scenario: The fx page cell opens FX in one press
-- **WHEN** the selected page is TONE and the owner presses device pad 9 on the Edit page
-- **THEN** the page is FX and the `pad fx` cell is bright white
-- **AND** the knobs change the pad sends
-
-#### Scenario: LEFT on TONE opens FX
-- **WHEN** pad edit is open on TONE, the panel is hidden and the owner presses LEFT
-- **THEN** the page is HIT
-
-#### Scenario: A page cell does not open pad edit
-- **WHEN** pad edit is closed and the owner presses `envelope` on the Edit page
-- **THEN** pad edit stays closed and the line under the bank row names ENV
-- **AND** a knob turn changes an envelope value of the selected pad
-
 ### Requirement: Pads keep a sound gain
 
 Each pad SHALL have a sound gain in dB, 0 dB by default, from −30 to +30 dB. The engine SHALL apply it before the pad volume, with the same smoothing as the volume, so a change makes no click. The audio thread SHALL get the gain through the existing pad parameter path, with no allocation and no lock. The pad volume range SHALL stay −40 to +6 dB. A clear, a new file or a new slice on the pad SHALL set the sound gain to 0 dB, because the gain was measured on the old sound.
@@ -1353,3 +1334,21 @@ On a reverse pad, the attack SHALL start at the first heard frame, the region en
 #### Scenario: The attack starts at the first heard frame
 - **WHEN** a reverse pad with a 200 ms attack is hit
 - **THEN** the level rises over the first 200 ms of output and the end fades toward the region start
+
+### Requirement: Pad edit page cells in the page order
+
+The Edit page SHALL have seven page cells in the page order: `tone`, `envelope`, `play` and `filter` on device pads 13 to 16, then `pad fx`, `hit` and `source` on pads 9 to 11. A press SHALL select that page for the knobs and SHALL NOT open or close pad edit. The selected cell SHALL be bright white. The line under the bank row SHALL name the page. In an open pad edit, LEFT and RIGHT with the panel closed SHALL go around the pages as Tab and Shift+Tab do.
+
+#### Scenario: The fx page cell opens FX in one press
+- **WHEN** the selected page is TONE and the owner presses device pad 9 on the Edit page
+- **THEN** the page is FX and the `pad fx` cell is bright white
+- **AND** the knobs change the pad sends
+
+#### Scenario: LEFT on TONE opens the last page
+- **WHEN** pad edit is open on TONE, the panel is hidden and the owner presses LEFT
+- **THEN** the page is SOURCE
+
+#### Scenario: A page cell does not open pad edit
+- **WHEN** pad edit is closed and the owner presses `envelope` on the Edit page
+- **THEN** pad edit stays closed and the line under the bank row names ENV
+- **AND** a knob turn changes an envelope value of the selected pad
