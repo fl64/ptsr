@@ -7,6 +7,7 @@ pub mod filter;
 pub mod fx;
 mod master;
 pub mod offline;
+mod pad_loop;
 pub mod pad_shape;
 pub mod pattern;
 pub mod performance;
@@ -421,8 +422,15 @@ struct Voice {
     filter: filter::VoiceFilter,
     /// Fade length for the current turn; an edge edit takes effect at the next seam.
     seam_frames: u32,
-    /// Frames left of the fade-in after a loop seam (49).
+    /// Frames left of the fade-in after a loop seam (49) or a reverse start (236).
     fade_in: u32,
+    fade_in_total: u32,
+    /// A loop pad voice (235): its crossfade length in frames.
+    looped: bool,
+    xfade: u32,
+    /// A reverse voice (236) reads `mirror - pos`.
+    reverse: bool,
+    mirror: usize,
     /// A preview that plays as this pad does (50); it is not the pad: a hit on the pad does
     /// not cut it.
     as_pad: Option<usize>,
@@ -1355,16 +1363,25 @@ impl Engine {
                 self.capture
                     .target(self.recording().pass, pad, ticks, false);
             }
+        } else if self.stop_manual_loop(pad) {
+            self.capture.release(pad, ticks);
         } else {
             self.capture
-                .onset(pad, velocity, self.pads[pad].mode, ticks, step);
+                .onset(pad, velocity, self.note_mode(pad), ticks, step);
+            if self.one_shot_loop(pad) {
+                self.capture.end_at_lap(pad);
+            }
             self.trigger_pad(pad, offset, velocity);
         }
     }
 
     fn manual_pad_release(&mut self, offset: usize, pad: usize) {
         let ticks = self.transport.state.ticks + offset as f64 * self.tick_step();
-        self.capture.release(pad, ticks);
+        if self.keeps_note_open(pad) {
+            self.capture.release_key(pad, ticks);
+        } else {
+            self.capture.release(pad, ticks);
+        }
         self.release_manual_gate(pad);
     }
 
@@ -1525,6 +1542,11 @@ impl Engine {
                 self.fade_len
             },
             fade_in: 0,
+            fade_in_total: 0,
+            looped: false,
+            xfade: 0,
+            reverse: false,
+            mirror: 0,
             as_pad: None,
             sequenced: false,
             audible: false,
@@ -1535,6 +1557,7 @@ impl Engine {
                 self.sample_rate,
             ),
         };
+        self.shape_voice(slot);
         slot
     }
 
@@ -1636,7 +1659,7 @@ impl Engine {
                 None
             };
             // only a slice that stops before the sample end needs its own fade-out
-            let mut tail = if v.end < l.len() || looping.is_some() {
+            let mut tail = if (v.end < l.len() || looping.is_some() || v.reverse) && !v.looped {
                 v.end
             } else {
                 usize::MAX
@@ -1651,6 +1674,7 @@ impl Engine {
                     (v.pos, v.pos0, v.end, v.frac) = (r.start, r.start, r.end, 0.0);
                     v.seam_frames = loop_fade_frames(r.start, r.end, self.fade_len);
                     v.fade_in = v.seam_frames;
+                    v.fade_in_total = v.seam_frames;
                     v.age = 0;
                     v.env_correction = 0.0;
                     tail = r.end;
@@ -1680,7 +1704,7 @@ impl Engine {
                     g *= (tail - v.pos) as f32 / v.seam_frames as f32;
                 }
                 if v.fade_in > 0 {
-                    g *= 1.0 - v.fade_in as f32 / v.seam_frames as f32;
+                    g *= 1.0 - v.fade_in as f32 / v.fade_in_total.max(1) as f32;
                     v.fade_in -= 1;
                 }
                 if let Some(f) = v.fade {
@@ -1688,16 +1712,7 @@ impl Engine {
                     v.fade = Some(f - 1);
                 }
                 // linear interpolation between the frames around the read position
-                let f = v.frac;
-                let p1 = (v.pos + 1).min(v.end - 1);
-                let (s0, s1) = (l[v.pos], l[p1]);
-                let (t0, t1) = (
-                    r.get(v.pos).copied().unwrap_or(0.0),
-                    r.get(p1).copied().unwrap_or(0.0),
-                );
-                let [mut sl, mut sr_] =
-                    v.filter
-                        .tick(&target, [s0 + (s1 - s0) * f, t0 + (t1 - t0) * f], glide, sr);
+                let [mut sl, mut sr_] = v.filter.tick(&target, v.read(l, r), glide, sr);
                 let t = i as f32 / n as f32;
                 // the sound gain comes before the drive, as if the file were louder (138)
                 let k = k0 + (k1 - k0) * t;
@@ -1748,6 +1763,7 @@ impl Engine {
                 let whole = v.frac as usize;
                 v.frac -= whole as f32;
                 v.pos += whole;
+                v.pos = pad_loop::wrap(v);
                 i += 1;
             }
             v.delay = 0;

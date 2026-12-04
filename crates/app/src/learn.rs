@@ -615,6 +615,9 @@ impl App {
                 ("pad.velocity", "velocity"),
                 ("pad.curve", "curve"),
                 ("pad.hold", "hold"),
+                ("pad.loop", "loop"),
+                ("pad.xfade", "xfade"),
+                ("pad.reverse", "reverse"),
             ],
             Screen::Chop => &[
                 ("slice.start", "slice start"),

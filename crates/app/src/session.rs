@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use engine::pad_shape::{DEFAULT_VELOCITY_DB, Shape, VELOCITY_LIMIT_DB};
+use engine::pad_shape::{
+    DEFAULT_VELOCITY_DB, HOLD_LOOP_LIMIT_MS, HOLD_NO_END, Shape, VELOCITY_LIMIT_DB,
+};
 use serde::{Deserialize, Serialize};
 
 /// Bumped when the format changes; an older file is migrated, a newer one is refused.
@@ -259,20 +261,82 @@ impl Default for PadState {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(default)]
 pub struct PadShape {
     #[serde(skip_serializing_if = "is_zero_i8")]
     pub pan: i8,
     #[serde(skip_serializing_if = "is_zero_i8")]
     pub cents: i8,
-    #[serde(skip_serializing_if = "is_zero_u16")]
+    /// `HOLD_NO_END` is saved as `"no end"`.
+    #[serde(skip_serializing_if = "is_zero_u16", with = "hold_field")]
     pub hold_ms: u16,
     #[serde(skip_serializing_if = "is_false")]
     pub exponential: bool,
     /// Absent inherits the project default. Minus one explicitly keeps linear velocity.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub velocity_db: Option<i8>,
+    /// The pad loops its region (235).
+    #[serde(rename = "loop", skip_serializing_if = "is_false")]
+    pub looped: bool,
+    #[serde(skip_serializing_if = "is_default_xfade")]
+    pub xfade_ms: u16,
+    /// The pad plays its region backward (236).
+    #[serde(skip_serializing_if = "is_false")]
+    pub reverse: bool,
+}
+
+pub use engine::pad_shape::DEFAULT_XFADE_MS;
+
+impl Default for PadShape {
+    fn default() -> Self {
+        Self {
+            pan: 0,
+            cents: 0,
+            hold_ms: 0,
+            exponential: false,
+            velocity_db: None,
+            looped: false,
+            xfade_ms: DEFAULT_XFADE_MS,
+            reverse: false,
+        }
+    }
+}
+
+fn is_default_xfade(ms: &u16) -> bool {
+    *ms == DEFAULT_XFADE_MS
+}
+
+mod hold_field {
+    use engine::pad_shape::HOLD_NO_END;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    const NO_END: &str = "no end";
+
+    pub fn serialize<S: Serializer>(hold: &u16, s: S) -> Result<S::Ok, S::Error> {
+        if *hold == HOLD_NO_END {
+            s.serialize_str(NO_END)
+        } else {
+            s.serialize_u16(*hold)
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Hold {
+        Ms(u16),
+        Text(String),
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
+        match Hold::deserialize(d)? {
+            Hold::Ms(ms) => Ok(ms),
+            Hold::Text(text) if text == NO_END => Ok(HOLD_NO_END),
+            Hold::Text(text) => Err(serde::de::Error::custom(format!(
+                "hold must be milliseconds or \"{NO_END}\", not \"{text}\""
+            ))),
+        }
+    }
 }
 
 impl PadShape {
@@ -285,6 +349,9 @@ impl PadShape {
             velocity_db: self
                 .velocity_db
                 .map_or(velocity, |db| u8::try_from(db).ok()),
+            looped: self.looped,
+            xfade_ms: self.xfade_ms,
+            reverse: self.reverse,
         }
         .bounded()
     }
@@ -293,7 +360,11 @@ impl PadShape {
         let shape = self.with_default(None);
         self.pan = shape.pan;
         self.cents = shape.cents;
-        self.hold_ms = shape.hold_ms;
+        // The saved hold outlives a loop that is off: the engine plays at most 2000 ms of it.
+        if self.hold_ms != HOLD_NO_END {
+            self.hold_ms = self.hold_ms.min(HOLD_LOOP_LIMIT_MS);
+        }
+        self.xfade_ms = shape.xfade_ms;
         self.velocity_db = self
             .velocity_db
             .map(|db| db.clamp(-1, VELOCITY_LIMIT_DB as i8));
@@ -496,6 +567,9 @@ pub fn from_stored_path(project: &Path, stored: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod pattern_tests;
+
+#[cfg(test)]
+mod pad_loop_tests;
 
 #[cfg(test)]
 mod tests {

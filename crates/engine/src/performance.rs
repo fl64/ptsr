@@ -298,7 +298,7 @@ impl Engine {
     fn performance_end(&mut self, pad: usize) {
         self.performance.runs[pad] = Run::default();
         self.capture.release(pad, self.transport.state.ticks);
-        if self.pads[pad].mode == crate::PadMode::Gate {
+        if !self.release_rolled_loop(pad) && self.pads[pad].mode == crate::PadMode::Gate {
             self.performance_fade(Some(pad));
         }
     }
@@ -347,7 +347,7 @@ impl Engine {
             self.capture.onset(
                 pad,
                 velocity,
-                self.pads[pad].mode,
+                self.note_mode(pad),
                 self.transport.state.ticks,
                 step,
             );

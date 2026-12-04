@@ -55,6 +55,13 @@ This is one owner-approved change. It precedes the remaining roadmap items below
 The older Note Repeat and pad-loop sections remain broader plans, not requirements for this step.
 The requirements are in `openspec/specs/pad-performance/spec.md`.
 
+## Next owner priority: pad loop and reverse (235, 236)
+
+The owner selected a loop pad and a reverse pad, as on an SP-404, on 2026-12-04.
+These two changes move `pad-loop` from phase F and `pad-reverse` from phase B to the front.
+Change 235 adds loop with a crossfade. Change 236 adds reverse and reverse loops.
+The decisions are in the design of each change and in [the decisions table](#decisions-to-get-from-the-owner).
+
 ## Broader planning context
 
 These plans were imported from the owner's eight planning documents on 2026-11-03.
@@ -400,4 +407,10 @@ answer, take the default and write the question into `design.md` under "Open que
 | 99 | Default slot switch boundary | 8 bars |
 | 102 | Pad fit default for a new slice | Off. The owner enables it |
 | 102 | Automatic tempo detection library | aubio (GPL-3.0, compatible). Proposal only. Check the version and wrapper before code |
+| 235 | Is loop a third step of `H` or a separate setting? | A separate setting beside one-shot and gate, as on the SP-404 (2026-12-04) |
+| 235 | What does a second hit do on a one-shot loop pad? | It stops the loop through the release (2026-12-04) |
+| 235 | How does a pattern play a loop pad? | As a note with a length. A pattern hit never toggles a loop. An unfinished recorded loop plays to the end of the pattern (2026-12-04) |
+| 235 | How does the envelope work on a loop pad? | Time from the hit, one decay for the whole sound. Hold goes to 30 s, then `no end`. The ENV knob order stays (2026-12-04) |
+| 236 | Is reverse a separate setting, and how does its envelope work? | A separate setting. The attack starts at the first heard frame. Sample data stays unchanged (2026-12-04) |
+| 235 | Ping-pong, tempo sync and hold in beats? | Later, in separate changes (2026-12-04) |
 | 104 (1.x) | Which parameters follow the minimum locks in 0.4b? | Decay and sends, with the exact extension set in its design |

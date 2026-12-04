@@ -140,6 +140,7 @@ fn main() -> io::Result<()> {
     let switch_p99 = bench_switch(budget, &mut trace, switches)?;
     let (pattern_p99, dropped) = bench_pattern(budget, &mut trace, blocks)?;
     let (tails_mean, tails_p99) = bench_tails(budget, &mut trace, blocks)?;
+    let loops_p99 = bench_loops(budget, &mut trace, blocks)?;
     let recording_exceeded = bench_recording(budget, &mut trace, blocks)?;
     let performance_exceeded = performance::run(budget, &mut trace, blocks, |send| setup(send))?;
     let directory =
@@ -148,7 +149,7 @@ fn main() -> io::Result<()> {
     println!("Local callback trace: {}", path.display());
     if std::env::var_os("PTSR_BENCH_REPORT_ONLY").is_some() {
         println!(
-            "CI report only: steady p99 {p99:.2} %, switch p99 {switch_p99:.2} %, dense pattern p99 {pattern_p99:.2} %, dropped hits {dropped}, tails mean {tails_mean:.2} %, recording/erasure limit exceeded {recording_exceeded}, performance limit exceeded {performance_exceeded}"
+            "CI report only: steady p99 {p99:.2} %, switch p99 {switch_p99:.2} %, dense pattern p99 {pattern_p99:.2} %, dropped hits {dropped}, tails mean {tails_mean:.2} %, loops p99 {loops_p99:.2} %, recording/erasure limit exceeded {recording_exceeded}, performance limit exceeded {performance_exceeded}"
         );
         return Ok(());
     }
@@ -163,6 +164,10 @@ fn main() -> io::Result<()> {
     // Subnormal tails gave about 11 % mean; flushed tails give about 0.3 % (129).
     if tails_mean > 2.0 || tails_p99 > 50.0 {
         eprintln!("EXCEEDED: decaying reverb tails mean is over 2 % or p99 is over 50 %");
+        std::process::exit(1);
+    }
+    if loops_p99 > 50.0 {
+        eprintln!("EXCEEDED: reverse loop crossfade wall p99 is over 50 % of the budget");
         std::process::exit(1);
     }
     if recording_exceeded {
@@ -303,6 +308,54 @@ fn bench_tails(budget: f64, trace: &mut Trace, blocks: usize) -> io::Result<(f64
         report.wall.mean / budget * 100.0,
         report.wall.p99 / budget * 100.0,
     ))
+}
+
+/// 32 reverse loop voices on a 20 ms region with the longest crossfade: every voice
+/// reads two positions in every frame (235, 236).
+fn bench_loops(budget: f64, trace: &mut Trace, blocks: usize) -> io::Result<f64> {
+    let region: Arc<engine::Sample> = Arc::new(engine::Sample::mono(
+        (0..960).map(|i| (i as f32 * 0.07).sin() * 0.01).collect(),
+    ));
+    let (mut tx, rx) = rtrb::RingBuffer::new(16 * MAX_VOICES);
+    setup(|cmd| tx.push(cmd).unwrap());
+    for pad in 0..MAX_VOICES {
+        let mut send = |cmd| tx.push(cmd).unwrap();
+        send(Command::SetPadSound {
+            pad,
+            sound: Some(region.clone()),
+        });
+        send(Command::SetPadShape {
+            pad,
+            shape: engine::pad_shape::Shape {
+                looped: true,
+                reverse: true,
+                xfade_ms: engine::pad_shape::XFADE_LIMIT_MS,
+                // the shared setup decays in 100 ms; the loops must sound all the run
+                hold_ms: engine::pad_shape::HOLD_NO_END,
+                ..Default::default()
+            },
+        });
+        send(Command::PadPress { pad, velocity: 1.0 });
+    }
+    let mut engine = Engine::with_sounds(SR, engine::click(SR), vec![]);
+    engine.enable_master_output();
+    let mut rt = Realtime::new(engine, vec![rx], Arc::new(Stats::default()), SR);
+    let (mut left, mut right) = ([0.0; BLOCK], [0.0; BLOCK]);
+    let samples = (0..blocks)
+        .map(|block| {
+            trace.measure("reverse loop crossfades", 0, block, || {
+                rt.process(&mut left, &mut right)
+            })
+        })
+        .collect::<io::Result<Vec<_>>>()?;
+    assert!(
+        left.iter().any(|s| *s != 0.0),
+        "the loop voices sound to the end"
+    );
+    let report = Report::new(&samples, budget)?;
+    println!("{MAX_VOICES} reverse loop voices in their crossfade, block {BLOCK} @ {SR} Hz");
+    report.write("reverse loop crossfades", &mut io::stdout().lock())?;
+    Ok(report.wall.p99 / budget * 100.0)
 }
 
 fn bench_pattern(budget: f64, trace: &mut Trace, blocks: usize) -> io::Result<(f64, u64)> {

@@ -18,6 +18,8 @@ pub(super) fn is_pad_edit_action(action: input::Action) -> bool {
             | Action::PadParam(_)
             | Action::PadParamNext
             | Action::PadPitchGateToggle
+            | Action::PadLoopToggle
+            | Action::PadReverseToggle
             | Action::PadRename
             | Action::PadTake
             | Action::PadsSourcePin

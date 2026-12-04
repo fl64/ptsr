@@ -235,6 +235,10 @@ pub enum Param {
     Velocity,
     Curve,
     Hold,
+    /// The PLAY page (235, 236): loop on / off, its crossfade and the direction.
+    Loop,
+    Xfade,
+    Reverse,
 }
 
 impl Param {
@@ -258,7 +262,7 @@ pub const ENV_STEP_MS: i32 = 5;
 const ENV_FINE_MS: i32 = 1;
 
 /// The pages of the pad edit mode: knob k turns the k-th parameter of the page.
-const PAGES: [(&str, &[Param]); 6] = [
+const PAGES: [(&str, &[Param]); 7] = [
     // the sound of the pad, then how it answers a hit (226)
     (
         "TONE",
@@ -268,11 +272,13 @@ const PAGES: [(&str, &[Param]); 6] = [
         "ENV",
         &[Param::Attack, Param::Decay, Param::Release, Param::Hold],
     ),
+    // how the pad reads its region (235, 236)
+    ("PLAY", &[Param::Loop, Param::Xfade, Param::Reverse]),
     ("FILTER", &[Param::Filter, Param::Cutoff, Param::Reso]),
-    // the pad's own bounds after the sound: where it plays from (48)
-    ("SOURCE", &[Param::Source, Param::Start, Param::End]),
     ("FX", &[Param::Drive, Param::Send1, Param::Send2]),
     ("HIT", &[Param::Velocity, Param::Curve, Param::Group]),
+    // the pad's own bounds: Chop sets them more often, so the page is last (237)
+    ("SOURCE", &[Param::Source, Param::Start, Param::End]),
 ];
 
 /// The name of a pad parameter in the panel and the help line.
@@ -289,6 +295,9 @@ pub fn name_of(p: Param) -> &'static str {
         Param::Velocity => "velocity",
         Param::Curve => "curve",
         Param::Hold => "hold",
+        Param::Loop => "loop",
+        Param::Xfade => "xfade",
+        Param::Reverse => "reverse",
         Param::Source => "source",
         Param::Start => "start",
         Param::End => "end",
@@ -312,10 +321,10 @@ pub fn page_names() -> Vec<&'static str> {
 }
 
 /// All parameters in `Tab` order, for the learn mode's panel (47).
-pub const ORDER_ALL: [Param; 20] = ORDER;
+pub const ORDER_ALL: [Param; 23] = ORDER;
 
 /// All parameters in `I` `K` order.
-const ORDER: [Param; 20] = [
+const ORDER: [Param; 23] = [
     Param::Volume,
     Param::Pitch,
     Param::Pan,
@@ -324,18 +333,21 @@ const ORDER: [Param; 20] = [
     Param::Decay,
     Param::Release,
     Param::Hold,
+    Param::Loop,
+    Param::Xfade,
+    Param::Reverse,
     Param::Filter,
     Param::Cutoff,
     Param::Reso,
-    Param::Source,
-    Param::Start,
-    Param::End,
     Param::Drive,
     Param::Send1,
     Param::Send2,
     Param::Velocity,
     Param::Curve,
     Param::Group,
+    Param::Source,
+    Param::Start,
+    Param::End,
 ];
 
 /// Mute groups 1…`GROUPS` (70); 0 is off.
@@ -1662,6 +1674,8 @@ impl Pads {
                 self.selected = row * 4 + col;
                 Vec::new()
             }
+            Action::PadLoopToggle => self.toggle_shape(Param::Loop),
+            Action::PadReverseToggle => self.toggle_shape(Param::Reverse),
             Action::PadPitchGateToggle => {
                 let enabled = !self.pitch_gate[self.selected_abs()];
                 self.scope_pads()
@@ -1787,7 +1801,10 @@ impl Pads {
                     | Param::Pan
                     | Param::FineTune
                     | Param::Velocity
-                    | Param::Curve) => {
+                    | Param::Curve
+                    | Param::Loop
+                    | Param::Xfade
+                    | Param::Reverse) => {
                         for abs in scope(self) {
                             if let Some(command) = self.step_shape(abs, p, step, fine) {
                                 cmds.push(command);
@@ -2580,6 +2597,8 @@ impl App {
             Action::FxMute => format!("FX {} return mute", self.fx_slot + 1),
             Action::PadModeNext => "mode".into(),
             Action::PadPitchGateToggle => "Pitch Gate".into(),
+            Action::PadLoopToggle => "loop".into(),
+            Action::PadReverseToggle => "reverse".into(),
             Action::PadClear => "clear".into(),
             Action::PadEdit if matches!(self.ask, Some(Ask::ResetPads { .. })) => "reset".into(),
             Action::PadEdit | Action::Confirm
@@ -3380,7 +3399,8 @@ mod tests {
                 semitones: 0
             }]
         ));
-        // the pick walks TONE, ENV, FILTER, SOURCE, FX and HIT (226), and comes back to volume
+        // the pick walks TONE, ENV, PLAY, FILTER, FX, HIT and SOURCE (226, 237), and comes back
+        // to volume
         for want in [
             Param::Pan,
             Param::FineTune,
@@ -3388,18 +3408,21 @@ mod tests {
             Param::Decay,
             Param::Release,
             Param::Hold,
+            Param::Loop,
+            Param::Xfade,
+            Param::Reverse,
             Param::Filter,
             Param::Cutoff,
             Param::Reso,
-            Param::Source,
-            Param::Start,
-            Param::End,
             Param::Drive,
             Param::Send1,
             Param::Send2,
             Param::Velocity,
             Param::Curve,
             Param::Group,
+            Param::Source,
+            Param::Start,
+            Param::End,
             Param::Volume,
         ] {
             assert!(p.apply(Action::PadParamNext).is_empty());
@@ -3923,15 +3946,15 @@ mod tests {
         };
         p.apply(Action::PageNext);
         p.apply(Action::PageNext);
-        assert_eq!(p.page().0, "FILTER");
-        assert_eq!(p.param, Param::Filter, "the first parameter of the page");
+        assert_eq!(p.page().0, "PLAY");
+        assert_eq!(p.param, Param::Loop, "the first parameter of the page");
     }
 
     #[test]
     fn shift_tab_turns_back() {
         let mut p = Pads::default();
         p.apply(Action::PagePrev);
-        assert_eq!(p.page().0, "HIT");
-        assert_eq!(p.param, Param::Velocity);
+        assert_eq!(p.page().0, "SOURCE");
+        assert_eq!(p.param, Param::Source);
     }
 }

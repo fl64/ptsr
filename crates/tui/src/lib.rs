@@ -4405,13 +4405,13 @@ mod tests {
         assert!(text.contains("───"), "the other pads keep their lines");
     }
 
-    /// 48 "Blocks": the panel's blocks stand under the lines TONE, ENV, FILTER, SOURCE,
-    /// FX, HIT in this order; only the block of the knob page shows rows, its line is lit.
+    /// 48, 237 "Blocks": blocks stand under TONE, ENV, PLAY, FILTER, FX, HIT, SOURCE in this
+    /// order; only the block of the knob page shows rows, its line is lit.
     #[test]
     fn the_panel_in_blocks() {
         let mut p = idle_pads();
         p.edit = Some("FILTER");
-        p.pages = vec!["TONE", "ENV", "FILTER", "SOURCE", "HIT"];
+        p.pages = vec!["TONE", "ENV", "PLAY", "FILTER", "HIT", "SOURCE"];
         p.param = PadParam::Filter;
         let rows = render_pads_at(p, 100, TALL);
         let text: Vec<String> = rows
@@ -4424,11 +4424,11 @@ mod tests {
                 .unwrap_or_else(|| panic!("no {name} line:\n{}", text.join("\n")))
         };
         let (tone, env, filter, source) = (at("TONE"), at("ENV"), at("FILTER"), at("SOURCE"));
-        let hit = at("HIT");
-        assert!(tone < env && env < filter && filter < source && source < hit);
+        let (play, hit) = (at("PLAY"), at("HIT"));
+        assert!(tone < env && env < play && play < filter && filter < hit && hit < source);
         let row = |name: &str| text.iter().position(|r| r.contains(name));
         assert!(
-            filter < row("reso").unwrap() && row("reso").unwrap() < source,
+            filter < row("reso").unwrap() && row("reso").unwrap() < hit,
             "reso under FILTER"
         );
         for folded in ["volume", "attack", "start ", "drive", "velocity"] {
